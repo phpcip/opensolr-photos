@@ -40,6 +40,21 @@ object AppLanguage {
             activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, clean).commit()
             activity.recreate()
         }
+        com.opensolr.photos.data.AccountSettings.changed(activity)
+    }
+
+    /** The language taken from the account: Android 13+ switches the open screens itself, older ones at the next start. */
+    fun set(context: Context, tag: String) {
+        val clean = tag.takeIf { t -> SUPPORTED.any { it.first == t } } ?: ""
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val app = context.applicationContext
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                app.getSystemService(LocaleManager::class.java)?.applicationLocales =
+                    if (clean.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(clean)
+            }
+        } else {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, clean).commit()
+        }
     }
 
     fun wrap(base: Context): Context {

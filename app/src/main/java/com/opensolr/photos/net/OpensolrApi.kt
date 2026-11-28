@@ -586,6 +586,23 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         Unit
     }
 
+    /** The app settings of the account as (settings, updated ms); settings null when none were stored yet. */
+    suspend fun photosSettingsGet(session: Session): Pair<JSONObject?, Long> = withContext(Dispatchers.IO) {
+        val msg = storageAnswer(post(MANAGEMENT + "photos_settings_get", form(session))).optJSONObject("msg") ?: JSONObject()
+        msg.optJSONObject("settings") to msg.optLong("updated")
+    }
+
+    /** Sends this phone's settings changed at [updated]; the answer is what the account holds now (a newer change from another phone wins). */
+    suspend fun photosSettingsSave(session: Session, settings: JSONObject, updated: Long, device: String): Pair<JSONObject?, Long> = withContext(Dispatchers.IO) {
+        val msg = storageAnswer(post(MANAGEMENT + "photos_settings_save", form(session) {
+            // base64: the site's input filter would rewrite some characters
+            add("settings", android.util.Base64.encodeToString(settings.toString().toByteArray(), android.util.Base64.NO_WRAP))
+            add("updated", updated.toString())
+            add("device", device)
+        })).optJSONObject("msg") ?: JSONObject()
+        msg.optJSONObject("settings") to msg.optLong("updated")
+    }
+
     suspend fun photosStorageDelete(session: Session, name: String) = withContext(Dispatchers.IO) {
         storageAnswer(post(MANAGEMENT + "photos_storage_delete", form(session) { add("core_name", name) }))
         Unit

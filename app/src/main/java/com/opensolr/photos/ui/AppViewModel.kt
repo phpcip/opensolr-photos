@@ -308,6 +308,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             com.opensolr.photos.data.CloneChanges.tick.drop(1).collect { refreshLocalQuietly() }
         }
+        // settings changed on another phone of the account reached this one: the screens take them
+        viewModelScope.launch {
+            com.opensolr.photos.data.AccountSettings.applied.drop(1).collect { settingsFromAccount() }
+        }
         viewModelScope.launch {
             var wasBusy = false
             var lastStep = -1 to -1
@@ -598,7 +602,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** What the account's settings changed here, put on screen. */
+    private fun settingsFromAccount() {
+        val group = GroupBy.of(prefs.groupBy)
+        val regroup = group != _state.value.groupBy
+        _state.update {
+            it.copy(
+                schedule = prefs.schedule, includeVideos = prefs.includeVideos, includePdfs = prefs.includePdfs, pdfMaxPages = prefs.pdfMaxPages,
+                groupBy = group, useMobileData = prefs.useMobileData, ocrOnPhone = prefs.ocrOnPhone, hapticsEnabled = prefs.hapticsEnabled,
+                lexicalWeight = prefs.lexicalWeight, matchLevel = prefs.matchLevel, cacheSeconds = prefs.cacheSeconds, autoPlace = prefs.autoPlaceSince > 0,
+            )
+        }
+        if (regroup && _state.value.screen == Screen.Search) search(reset = true)
+    }
+
     fun onAppResumed() {
+        if (prefs.session != null) viewModelScope.launch(Dispatchers.IO) { runCatching { com.opensolr.photos.data.AccountSettings.sync(context) } }
         if (prefs.session == null || prefs.connection == null) return
         // the people are learned from the newest tags; no photo is read here
         com.opensolr.photos.sync.FaceWorker.next(context)
@@ -1707,6 +1726,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 prefs.deviceKey = signIn.deviceKey
                 prefs.account = limits
                 _state.update { it.copy(busy = false, email = session.email, account = limits, screen = Screen.Welcome) }
+                // the account's settings come to this phone at once
+                launch(Dispatchers.IO) { runCatching { com.opensolr.photos.data.AccountSettings.sync(context, force = true) } }
             } catch (e: Exception) {
                 _state.update { it.copy(busy = false, screen = Screen.SignIn, signInError = friendlyMessage(e, AppText.s(R.string.vm_signin_failed))) }
             }
@@ -3044,6 +3065,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun signedOut(message: String? = null) {
         prefs.signOut()
+        com.opensolr.photos.data.AccountSettings.forget(context)
         _state.update {
             UiState(screen = Screen.SignIn, notice = message, schedule = prefs.schedule, selectedFolders = prefs.folders, sync = it.sync)
         }

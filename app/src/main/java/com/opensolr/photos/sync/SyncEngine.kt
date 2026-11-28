@@ -101,6 +101,8 @@ class SyncEngine(private val context: Context) {
 
     // A sync right after a full index check skips it; if the quick run cannot write, it runs again with the check.
     suspend fun run(onProgress: suspend (Progress) -> Unit): SyncReport {
+        // a run in the background takes what another phone of the account changed in the settings first
+        runCatching { com.opensolr.photos.data.AccountSettings.sync(context) }
         val quick = indexRecentlyChecked()
         val report = runOnce(onProgress, quick)
         if (quick && (report.status == "failed" || (report.failed > 0 && report.added == 0))) {
