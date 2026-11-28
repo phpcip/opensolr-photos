@@ -374,11 +374,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun onMediaChanged(uris: Collection<Uri>) {
-        if (prefs.session == null || prefs.connection == null) return
+        // runs on the main thread for every change, thousands in a burst: only note it here; the account check
+        // reads keys from the keystore, so it waits for the burst to settle and runs off the main thread
         changedUris.addAll(uris)
         mediaChangeJob?.cancel()
         mediaChangeJob = viewModelScope.launch {
             kotlinx.coroutines.delay(MEDIA_SETTLE_MS)
+            if (withContext(Dispatchers.IO) { prefs.session == null || prefs.connection == null }) { changedUris.clear(); return@launch }
             val batch = changedUris.toList()
             changedUris.clear()
             val relevant = withContext(Dispatchers.IO) { MediaScanner.touchesFolders(context, batch, prefs.folders, prefs.folderStamp) }

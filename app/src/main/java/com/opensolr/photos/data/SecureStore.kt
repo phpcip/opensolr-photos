@@ -39,12 +39,21 @@ object SecureStore {
         return Base64.encodeToString(sealed, Base64.NO_WRAP)
     }
 
-    fun decrypt(sealed: String): String? = try {
-        val bytes = Base64.decode(sealed, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-        String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
-    } catch (e: Exception) {
-        null
+    // each keystore operation is a slow call to a system service: a value is opened once, then read from memory
+    private val opened = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun decrypt(sealed: String): String? {
+        opened[sealed]?.let { return it }
+        return try {
+            val bytes = Base64.decode(sealed, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+            String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8).also {
+                if (opened.size > 64) opened.clear()
+                opened[sealed] = it
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 }
