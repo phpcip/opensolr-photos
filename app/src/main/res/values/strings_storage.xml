@@ -125,4 +125,21 @@
     <string name="stg_size_here">On this phone · %1$s</string>
     <string name="stg_copy_here">720p copy on this phone · %1$s</string>
     <string name="stg_not_backed_up">Not in the backend yet</string>
+    <string name="stg_export">Export settings</string>
+    <string name="stg_export_text">The backend settings, keys included, go into one file locked with the password you choose here. Open it on another phone with Import settings and the same password. Without the password the file cannot be opened.</string>
+    <string name="stg_export_save">Choose where to save</string>
+    <string name="stg_export_done">Settings exported</string>
+    <string name="stg_export_failed">Could not export</string>
+    <string name="stg_import">Import settings</string>
+    <string name="stg_import_text">Type the password the file was exported with.</string>
+    <string name="stg_import_open">Open</string>
+    <string name="stg_import_opening">Opening…</string>
+    <string name="stg_import_done">Settings imported, testing them now</string>
+    <string name="stg_import_wrong_password">Wrong password, try again.</string>
+    <string name="stg_import_not_file">This is not an Opensolr Photos backend file</string>
+    <string name="stg_import_failed">Could not import</string>
+    <string name="stg_file_password">Password</string>
+    <string name="stg_file_password_again">Password again</string>
+    <string name="stg_file_password_short">At least %1$d characters</string>
+    <string name="stg_file_password_mismatch">The two passwords are not the same</string>
 </resources>

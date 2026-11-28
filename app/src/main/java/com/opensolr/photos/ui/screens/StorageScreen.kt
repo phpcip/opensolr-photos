@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.opensolr.photos.R
 import com.opensolr.photos.data.StorageConfig
 import com.opensolr.photos.ui.AccentButton
@@ -93,6 +94,33 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
         viewModel.spaceSaverDone(done)
     }
     var typed by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var askExport by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf<CharArray?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    val exportFailed = stringResource(R.string.stg_export_failed)
+    val exportDone = stringResource(R.string.stg_export_done)
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument(com.opensolr.photos.storage.BackendFile.MIME)
+    ) { uri ->
+        val password = exportPassword
+        exportPassword = null
+        if (uri == null || password == null) { password?.fill(' '); return@rememberLauncherForActivityResult }
+        scope.launch {
+            val error = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val bytes = com.opensolr.photos.storage.BackendFile.encrypt(storage, password)
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw java.io.IOException()
+                    null
+                } catch (e: Exception) {
+                    e.message ?: e.javaClass.simpleName
+                } finally {
+                    password.fill(' ')
+                }
+            }
+            exportMessage = if (error == null) exportDone else "$exportFailed: $error"
+        }
+    }
 
     SectionLabel(stringResource(R.string.stg_status))
     Spacer(Modifier.height(10.dp))
@@ -148,6 +176,9 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
     Spacer(Modifier.height(16.dp))
     GhostButton(stringResource(R.string.stg_read_manifests), onClick = { viewModel.rereadBackend() }, enabled = !status.busy, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(10.dp))
+    exportMessage?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
+    GhostButton(stringResource(R.string.stg_export), onClick = { exportMessage = null; askExport = true }, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(10.dp))
     val cloudOnly = stats?.cloudOnly ?: 0L
     // every photo held here only as its 720p copy brought down at its backup quality, after a look at the free space
     if (cloudOnly > 0) {
@@ -194,6 +225,20 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
     Spacer(Modifier.height(10.dp))
     GhostButton(if (state.storageClearing) stringResource(R.string.stg_saving) else stringResource(R.string.stg_clear), onClick = { typed = ""; confirmClear = true }, enabled = !status.busy && !state.storageClearing, modifier = Modifier.fillMaxWidth())
 
+    if (askExport) {
+        PasswordDialog(
+            title = stringResource(R.string.stg_export),
+            text = stringResource(R.string.stg_export_text),
+            confirm = stringResource(R.string.stg_export_save),
+            repeat = true,
+            onDismiss = { askExport = false },
+            onConfirm = { password ->
+                askExport = false
+                exportPassword = password
+                exportLauncher.launch(com.opensolr.photos.storage.BackendFile.FILE_NAME)
+            },
+        )
+    }
     if (confirmDownloadAll) {
         val need = stats?.cloudOnlyBytes ?: 0L
         val free = remember { Actions.freeBytes() }
@@ -283,6 +328,80 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
     fun set(name: String, value: String) { fields[name] = value }
     // anything typed again has to be tested again
     LaunchedEffect(kind, label, fields.toMap()) { if (state.storageTested != null) viewModel.editStorage(true) }
+    // settings brought in from a file are tried at once, after the reset above
+    var imported by remember { mutableStateOf<StorageConfig?>(null) }
+    LaunchedEffect(imported) { imported?.let { viewModel.testStorage(it); imported = null } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var importBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var importMessage by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    val msgNotFile = stringResource(R.string.stg_import_not_file)
+    val msgWrong = stringResource(R.string.stg_import_wrong_password)
+    val msgFailed = stringResource(R.string.stg_import_failed)
+    val msgDone = stringResource(R.string.stg_import_done)
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > 64 * 1024) return@use null
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                }.getOrNull()
+            }
+            if (bytes == null) importMessage = msgNotFile else importBytes = bytes
+        }
+    }
+    fun importWith(password: CharArray) {
+        val bytes = importBytes ?: return
+        importing = true
+        scope.launch {
+            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try { runCatching { com.opensolr.photos.storage.BackendFile.decrypt(bytes, password) } } finally { password.fill(' ') }
+            }
+            importing = false
+            outcome.onSuccess { config ->
+                importBytes = null
+                importMessage = msgDone
+                kind = config.kind
+                label = config.label
+                quality = config.quality
+                fields.clear()
+                fields.putAll(config.fields)
+                imported = config
+            }.onFailure { e ->
+                when (e) {
+                    is com.opensolr.photos.storage.BackendFile.WrongPassword -> importMessage = msgWrong
+                    is com.opensolr.photos.storage.BackendFile.NotABackendFile -> { importBytes = null; importMessage = msgNotFile }
+                    else -> { importBytes = null; importMessage = msgFailed + ": " + (e.message ?: e.javaClass.simpleName) }
+                }
+            }
+        }
+    }
+    if (importBytes != null) {
+        PasswordDialog(
+            title = stringResource(R.string.stg_import),
+            text = importMessage.takeIf { it == msgWrong } ?: stringResource(R.string.stg_import_text),
+            confirm = if (importing) stringResource(R.string.stg_import_opening) else stringResource(R.string.stg_import_open),
+            repeat = false,
+            busy = importing,
+            onDismiss = { if (!importing) { importBytes = null; importMessage = null } },
+            onConfirm = { importWith(it) },
+        )
+    }
 
 
     if (current == null) {
@@ -291,6 +410,9 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
         Text(stringResource(R.string.stg_none_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
         Spacer(Modifier.height(16.dp))
     }
+    importMessage?.takeIf { importBytes == null }?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
+    GhostButton(stringResource(R.string.stg_import), onClick = { importMessage = null; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, enabled = !state.storageTesting && !state.storageSaving, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.stg_backend))
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -376,6 +498,37 @@ private fun Field(value: String, onChange: (String) -> Unit, label: String, keyb
         keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else keyboard, autoCorrectEnabled = false),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = p.accent, unfocusedBorderColor = p.hairline, cursorColor = p.accent, focusedTextColor = p.ink, unfocusedTextColor = p.ink, focusedLabelColor = p.accent, unfocusedLabelColor = p.muted),
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+    )
+}
+
+/** A password typed for the backend file: twice when it is being chosen, once when a file is opened. */
+@Composable
+private fun PasswordDialog(title: String, text: String, confirm: String, repeat: Boolean, busy: Boolean = false, onDismiss: () -> Unit, onConfirm: (CharArray) -> Unit) {
+    val p = LocalPalette.current
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    val min = com.opensolr.photos.storage.BackendFile.MIN_PASSWORD
+    val longEnough = first.length >= min
+    val matches = !repeat || first == second
+    val ok = longEnough && matches && !busy
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { com.opensolr.photos.ui.KeyboardBack()
+            Column {
+                Text(text)
+                Spacer(Modifier.height(12.dp))
+                Field(first, { first = it }, stringResource(R.string.stg_file_password), secret = true)
+                if (repeat) {
+                    Field(second, { second = it }, stringResource(R.string.stg_file_password_again), secret = true)
+                    if (first.isNotEmpty() && !longEnough) Text(stringResource(R.string.stg_file_password_short, min), style = MaterialTheme.typography.bodySmall, color = p.accent)
+                    else if (second.isNotEmpty() && !matches) Text(stringResource(R.string.stg_file_password_mismatch), style = MaterialTheme.typography.bodySmall, color = p.accent)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(first.toCharArray()) }, enabled = ok) { Text(confirm, color = if (ok) p.accent else p.muted) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
+        containerColor = p.paper,
     )
 }
 
