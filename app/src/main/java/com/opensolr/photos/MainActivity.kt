@@ -33,9 +33,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppShown(true)
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.onAppResumed()
+    }
+
+    override fun onStop() {
+        viewModel.onAppShown(false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

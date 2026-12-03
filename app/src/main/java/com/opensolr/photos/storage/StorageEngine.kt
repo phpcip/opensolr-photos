@@ -19,6 +19,9 @@ import com.opensolr.photos.net.OpensolrApi
 import com.opensolr.photos.net.SignInRequiredException
 import com.opensolr.photos.ui.Actions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
 import java.security.DigestInputStream
@@ -105,18 +108,16 @@ class StorageEngine(private val context: Context) {
                 // a name saved again after its deletion is a new item: its files stay
                 val alive = Deletions.revive(context, cache.deletedAmong(listed.map { it.id }))
                 val gone = listed.filter { it.id !in alive }
-                for (r in gone) {
-                    guard()
-                    onProgress(Progress(AppText.s(R.string.stg_removing), removed, 0))
-                    runCatching { backend.delete(layout.restoreCopy(r.id)) }
-                    runCatching { backend.delete(layout.webThumb(r.id)) }
-                    removed++
-                }
+                guard()
+                onProgress(Progress(AppText.s(R.string.stg_removing), removed, 0))
+                // the batch's small copies and web pictures go together: one request where the backend takes many
+                runCatching { backend.deleteMany(gone.flatMap { listOf(layout.restoreCopy(it.id), layout.webThumb(it.id)) }) }
+                removed += gone.size
                 cache.removeRemote(gone.map { it.id })
                 // a PDF's file goes with its last page
-                gone.map { it.path }.distinct().filter { !cache.remotePathInUse(it) }.forEach { path ->
-                    runCatching { backend.delete(layout.main(path.substringBeforeLast('/', ""), path.substringAfterLast('/'))) }
-                }
+                gone.map { it.path }.distinct().filter { !cache.remotePathInUse(it) }
+                    .map { path -> layout.main(path.substringBeforeLast('/', ""), path.substringAfterLast('/')) }
+                    .takeIf { it.isNotEmpty() }?.let { paths -> runCatching { backend.deleteMany(paths) } }
                 if (gone.any { it.device == device }) ownGone = true
                 if (listed.size < BATCH) break
             }
@@ -151,16 +152,20 @@ class StorageEngine(private val context: Context) {
                     val batch = cache.cloudOnlyIds(BATCH, after)
                     if (batch.isEmpty()) break
                     after = batch.last()
-                    for (id in batch) {
+                    // the pages of one PDF share their file: they go down in one lane, the file once
+                    inLanes(batch, { cache.remote(it)?.path ?: it }) { id ->
                         guard()
-                        try {
+                        val ok = try {
                             downloadOriginal(backend, layout, id)
-                            done++
+                            true
                         } catch (e: NotFoundException) {
                             // the full copy is not up there: the 720p copy stays, nothing is removed on a miss
-                            failed++
+                            false
                         }
-                        onProgress(Progress(AppText.s(R.string.stg_downloading_originals), done + failed, total))
+                        tally.withLock {
+                            if (ok) done++ else failed++
+                            onProgress(Progress(AppText.s(R.string.stg_downloading_originals), done + failed, total))
+                        }
                     }
                     if (batch.size < BATCH) break
                 }
@@ -181,7 +186,8 @@ class StorageEngine(private val context: Context) {
                 if (page.isEmpty()) break
                 afterTaken = page.last().second
                 afterId = page.last().first.id
-                for ((remote, _) in page) {
+                // several at once: the same requests, one per photo, made side by side; a PDF's pages share one lane
+                inLanes(page.map { it.first }, { it.path.ifBlank { it.id } }) { remote ->
                     // on this phone already, or a page of a PDF whose file just came down with an earlier page
                     // a clip brought back earlier without its picture: the backend's picture is fetched, nothing drawn here
                     if (remote.id !in localIds && LocalFiles.has(remote.id) && !ClipThumbs.has(context, remote.id) &&
@@ -193,30 +199,33 @@ class StorageEngine(private val context: Context) {
                             if (out.size() > 0) ClipThumbs.save(context, remote.id, out.toByteArray())
                         }
                     }
-                    if (remote.id in localIds || remote.id in missing || LocalFiles.has(remote.id)) continue
+                    if (remote.id in localIds || remote.id in missing || LocalFiles.has(remote.id)) return@inLanes
                     guard()
                     // videos and PDFs come back as the original file; photos as 720 px copies
                     val doc = cache.doc(remote.id)?.json?.let { runCatching { JSONObject(it) }.getOrNull() }
                     val kind = doc?.optString("kind_s").orEmpty()
                     if ((kind == "video" && clipFiles) || (kind == "pdf_page" && pageFiles)) {
-                        try {
+                        val ok = try {
                             downloadOriginal(backend, layout, remote.id)
-                            restored++
+                            true
                         } catch (e: NotFoundException) {
-                            failed++
                             missing += remote.id
+                            false
                         }
-                        onProgress(Progress(AppText.s(R.string.stg_restoring), restored + failed, maxOf(toRestore, restored + failed)))
-                        continue
+                        tally.withLock {
+                            if (ok) restored++ else failed++
+                            onProgress(Progress(AppText.s(R.string.stg_restoring), restored + failed, maxOf(toRestore, restored + failed)))
+                        }
+                        return@inLanes
                     }
                     val target = File(cloudDir, remote.id + ".jpg")
                     val tmp = File(cloudDir, remote.id + ".part")
-                    try {
+                    val ok = try {
                         tmp.outputStream().use { backend.get(layout.restoreCopy(remote.id), it) }
                         if (!tmp.renameTo(target)) throw BackendException("cannot write")
                         cache.putCloud(remote.id, remote.bytes)
                         CloudFiles.add(remote.id)
-                        restored++
+                        true
                     } catch (e: NotFoundException) {
                         tmp.delete()
                         // no 720 px copy up there (an older backup): the full copy stands in for it
@@ -227,17 +236,20 @@ class StorageEngine(private val context: Context) {
                             if (!shrunk) throw NotFoundException(remote.id)
                             cache.putCloud(remote.id, remote.bytes)
                             CloudFiles.add(remote.id)
-                            restored++
+                            true
                         } catch (e2: NotFoundException) {
                             tmp.delete()
-                            failed++
                             missing += remote.id
+                            false
                         }
                     } catch (e: BackendException) {
                         tmp.delete()
                         throw e
                     }
-                    onProgress(Progress(AppText.s(R.string.stg_restoring), restored + failed, maxOf(toRestore, restored + failed)))
+                    tally.withLock {
+                        if (ok) restored++ else failed++
+                        onProgress(Progress(AppText.s(R.string.stg_restoring), restored + failed, maxOf(toRestore, restored + failed)))
+                    }
                 }
                 if (page.size < BATCH) break
             }
@@ -250,10 +262,11 @@ class StorageEngine(private val context: Context) {
                 val batch = cache.backupCandidates(localIds, BATCH).filter { it.id !in unreadable }
                 if (batch.isEmpty()) break
                 if (toSend < 0) toSend = cache.backupPendingCount(localIds)
-                for (item in batch) {
+                // several at once; the pages of one PDF share their file and go up in one lane, the file once
+                inLanes(batch, { it.folder.trim('/') + "/" + it.fileName }) { item ->
                     guard()
-                    val photo = local[item.id] ?: continue
-                    try {
+                    val photo = local[item.id] ?: return@inLanes
+                    val ok = try {
                         val changed = Changed.has(context, item.id)
                         val sent = upload(backend, layout, photo, quality, changed)
                         if (changed) {
@@ -262,17 +275,22 @@ class StorageEngine(private val context: Context) {
                         }
                         cache.putRemote(listOf(PhotoCache.Remote(item.id, device, sent.first, sent.second, item.folder.trim('/') + "/" + item.fileName, sent.third, System.currentTimeMillis())))
                         Changed.manifestOwed(context, true)
-                        uploaded++
-                        sinceManifest++
+                        true
                     } catch (e: UnreadableException) {
                         unreadable += item.id
-                        failed++
+                        false
                     }
-                    if (sinceManifest >= MANIFEST_EVERY) {
-                        writeManifest(backend, layout, device)
-                        sinceManifest = 0
+                    tally.withLock {
+                        if (ok) {
+                            uploaded++
+                            sinceManifest++
+                        } else failed++
+                        if (sinceManifest >= MANIFEST_EVERY) {
+                            writeManifest(backend, layout, device)
+                            sinceManifest = 0
+                        }
+                        onProgress(Progress(AppText.s(R.string.stg_backing_up), uploaded + failed, maxOf(toSend, uploaded + failed)))
                     }
-                    onProgress(Progress(AppText.s(R.string.stg_backing_up), uploaded + failed, maxOf(toSend, uploaded + failed)))
                 }
             }
             if (sinceManifest > 0 || Changed.manifestOwed(context)) writeManifest(backend, layout, device)
@@ -298,8 +316,34 @@ class StorageEngine(private val context: Context) {
         }
     }
 
-    private val missing = HashSet<String>()
-    private val unreadable = HashSet<String>()
+    private val missing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val unreadable: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    // the counts and the progress line, shared by the lanes
+    private val tally = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * [items] worked on [LANES] at a time, on the IO threads; those with the same [key] in one lane, one after
+     * another, in their order. The first error stops every lane and is thrown here.
+     */
+    private suspend fun <T> inLanes(items: List<T>, key: (T) -> String, work: suspend (T) -> Unit) {
+        val lanes = items.groupBy(key).values.toList()
+        if (lanes.isEmpty()) return
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        kotlinx.coroutines.coroutineScope {
+            repeat(minOf(LANES, lanes.size)) {
+                launch(kotlinx.coroutines.Dispatchers.IO) {
+                    while (true) {
+                        val lane = lanes.getOrNull(next.getAndIncrement()) ?: break
+                        for (item in lane) {
+                            ensureActive()
+                            work(item)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private class UnreadableException : Exception()
 
@@ -393,6 +437,8 @@ class StorageEngine(private val context: Context) {
     /** This phone's manifest, rewritten whole from the clone: one line per photo it sent. */
     private fun writeManifest(backend: Backend, layout: Layout, device: String) {
         val tmp = File.createTempFile("manifest", ".jsonl", context.cacheDir)
+        // cleared before the rows are read: a row another lane adds meanwhile marks it owed again
+        Changed.manifestOwed(context, false)
         try {
             tmp.bufferedWriter().use { out ->
                 cache.forEachRemoteOfDevice(device) { r ->
@@ -401,7 +447,9 @@ class StorageEngine(private val context: Context) {
                 }
             }
             backend.put(layout.manifest(device), tmp.length()) { tmp.inputStream() }
-            Changed.manifestOwed(context, false)
+        } catch (e: Exception) {
+            Changed.manifestOwed(context, true)
+            throw e
         } finally {
             tmp.delete()
         }
@@ -409,7 +457,7 @@ class StorageEngine(private val context: Context) {
 
     /** The photo sent up: (kind, bytes of the full copy, md5 of it). */
     // the files sent up in this run: the pages of one PDF share their file, which goes up once
-    private val sentFiles = HashMap<String, Pair<Long, String?>>()
+    private val sentFiles = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
 
     private fun upload(backend: Backend, layout: Layout, photo: LocalPhoto, quality: String, changed: Boolean): Triple<String, Long, String?> {
         val mainPath = layout.main(photo.folder, photo.fileName)
@@ -486,42 +534,47 @@ class StorageEngine(private val context: Context) {
         val remote = cache.remote(id) ?: throw NotFoundException(id)
         val folder = remote.path.substringBeforeLast('/', "").trim('/')
         val name = remote.path.substringAfterLast('/')
-        val tmp = File.createTempFile("original", ".bin", context.cacheDir)
-        try {
-            tmp.outputStream().use { backend.get(layout.main(folder, name), it) }
-            val isClip = cache.doc(id)?.json?.let { runCatching { org.json.JSONObject(it).optString("kind_s") }.getOrNull() } == "video"
-            // the file's identity as the sync reads it: a clip's partial hash, the md5 of anything else
-            val md5 = (if (isClip) com.opensolr.photos.media.PartialHash.of(context, Uri.fromFile(tmp)) else null) ?: md5Of(tmp)
-            val written = writeIntoFolders(tmp, folder, name)
-            val fileId = MediaScanner.photoId(MediaScanner.folderKey(folder) + name)
-            val newFileId = MediaScanner.photoId(MediaScanner.folderKey(written.folder) + written.name)
-            // a PDF: every page of it is back with the file; a photo or clip: the one document
-            val pages = if (id != fileId) cache.docIdsOfParent(fileId).ifEmpty { listOf(id) } else listOf(id)
-            if (newFileId != fileId) {
-                cache.putAlias(newFileId, fileId)
-                for (pageId in pages) {
-                    val n = cache.doc(pageId)?.json?.let { runCatching { org.json.JSONObject(it).optInt("page_i") }.getOrNull() } ?: continue
-                    if (n > 0) cache.putAlias(MediaScanner.pageId(newFileId, n), pageId)
-                }
+        val mainPath = layout.main(folder, name)
+        val isClip = cache.doc(id)?.json?.let { runCatching { org.json.JSONObject(it).optString("kind_s") }.getOrNull() } == "video"
+        // the size the backend holds: the file already on the phone at that size is used as it is, nothing comes down
+        val size = remote.bytes.takeIf { it > 0 } ?: backend.stat(mainPath) ?: throw NotFoundException(mainPath)
+        // the md5 is worked out as the bytes come down (a clip is known by its partial hash, read after)
+        val digest = if (isClip) null else MessageDigest.getInstance("MD5")
+        val written = writeIntoFolders(folder, name, size) { out ->
+            backend.get(mainPath, digest?.let { java.security.DigestOutputStream(out, it) } ?: out)
+        }
+        // the file's identity as the sync reads it: a clip's partial hash, the md5 of anything else
+        val md5 = when {
+            isClip -> com.opensolr.photos.media.PartialHash.of(context, written.uri)
+            written.fetched && digest != null -> digest.digest().joinToString("") { "%02x".format(it) }
+            else -> PhotoReader.fileMd5(context, written.uri)
+        }
+        val fileId = MediaScanner.photoId(MediaScanner.folderKey(folder) + name)
+        val newFileId = MediaScanner.photoId(MediaScanner.folderKey(written.folder) + written.name)
+        // a PDF: every page of it is back with the file; a photo or clip: the one document
+        val pages = if (id != fileId) cache.docIdsOfParent(fileId).ifEmpty { listOf(id) } else listOf(id)
+        if (newFileId != fileId) {
+            cache.putAlias(newFileId, fileId)
+            for (pageId in pages) {
+                val n = cache.doc(pageId)?.json?.let { runCatching { org.json.JSONObject(it).optInt("page_i") }.getOrNull() } ?: continue
+                if (n > 0) cache.putAlias(MediaScanner.pageId(newFileId, n), pageId)
             }
-            LocalFiles.add(pages.associateWith { written.mediaId })
-            // a clip keeps the picture the backend holds for it: the grid shows that one, nothing is drawn here
-            if (isClip && !ClipThumbs.has(context, id)) {
-                runCatching {
-                    val out = java.io.ByteArrayOutputStream()
-                    backend.get(layout.restoreCopy(id), out)
-                    if (out.size() > 0) ClipThumbs.save(context, id, out.toByteArray())
-                }
+        }
+        LocalFiles.add(pages.associateWith { written.mediaId })
+        // a clip keeps the picture the backend holds for it: the grid shows that one, nothing is drawn here
+        if (isClip && !ClipThumbs.has(context, id)) {
+            runCatching {
+                val out = java.io.ByteArrayOutputStream()
+                backend.get(layout.restoreCopy(id), out)
+                if (out.size() > 0) ClipThumbs.save(context, id, out.toByteArray())
             }
-            for (docId in pages) {
-                // the file on the phone is now the one the index knows: its size and hash, so the sync reads nothing
-                cache.updateDocSize(docId, tmp.length(), 0L, md5)
-                cache.relocateDoc(docId, written.mediaId, written.absolutePath)
-                cache.removeCloud(docId)
-                CloudFiles.remove(context, docId)
-            }
-        } finally {
-            tmp.delete()
+        }
+        for (docId in pages) {
+            // the file on the phone is now the one the index knows: its size and hash, so the sync reads nothing
+            cache.updateDocSize(docId, written.bytes, 0L, md5)
+            cache.relocateDoc(docId, written.mediaId, written.absolutePath)
+            cache.removeCloud(docId)
+            CloudFiles.remove(context, docId)
         }
     }
 
@@ -627,9 +680,14 @@ class StorageEngine(private val context: Context) {
         }
     }
 
-    private data class Written(val folder: String, val name: String, val mediaId: Long, val absolutePath: String)
+    /** Where the file landed; [fetched]: it came down in this call (false: the same file was already there). */
+    private data class Written(val folder: String, val name: String, val mediaId: Long, val absolutePath: String, val bytes: Long, val fetched: Boolean, val uri: Uri)
 
-    private fun writeIntoFolders(file: File, folder: String, name: String): Written {
+    /**
+     * The file of [folder]/[name], [size] bytes, in the phone's folders: the same file already there is used as it
+     * is; else [fill] writes it, straight into its place where Android hands one out.
+     */
+    private fun writeIntoFolders(folder: String, name: String, size: Long, fill: (java.io.OutputStream) -> Unit): Written {
         val mime = mimeOf(name)
         val target = placedFolder(folder, name)
         val resolver = context.contentResolver
@@ -638,16 +696,23 @@ class StorageEngine(private val context: Context) {
             val root = android.os.Environment.getExternalStorageDirectory()
             val dir = File(root, target).apply { mkdirs() }
             // the same file already there (an earlier run, or the phone had it): used as it is, never written twice
-            File(dir, name).takeIf { it.exists() && it.length() == file.length() }?.let { same ->
+            File(dir, name).takeIf { it.exists() && it.length() == size }?.let { same ->
                 val found = MediaScanner.findByPath(context, same.absolutePath)
-                if (found != null) return Written(target, same.name, found.mediaId, same.absolutePath)
+                if (found != null) return Written(target, same.name, found.mediaId, same.absolutePath, same.length(), false, Uri.fromFile(same))
             }
-            var out = File(dir, name)
-            var n = 1
-            while (out.exists()) out = File(dir, name.substringBeforeLast('.') + " (" + n++ + ")" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" })
-            file.copyTo(out, overwrite = false)
-            // Android is told of the file and its id is known before the run goes on
-            return Written(target, out.name, scanNow(out.absolutePath, mime), out.absolutePath)
+            // brought into the app's own space first: a run cut short leaves nothing half-written among the photos
+            val tmp = File.createTempFile("original", ".bin", context.cacheDir)
+            try {
+                tmp.outputStream().use { fill(it) }
+                var out = File(dir, name)
+                var n = 1
+                while (out.exists()) out = File(dir, name.substringBeforeLast('.') + " (" + n++ + ")" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" })
+                tmp.copyTo(out, overwrite = false)
+                // Android is told of the file and its id is known before the run goes on
+                return Written(target, out.name, scanNow(out.absolutePath, mime), out.absolutePath, out.length(), true, Uri.fromFile(out))
+            } finally {
+                tmp.delete()
+            }
         }
         val collection = when {
             mime.startsWith("video/") -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -663,16 +728,28 @@ class StorageEngine(private val context: Context) {
         // the same file already there (written by an earlier run): used as it is, never written twice
         resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA),
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(target, name), null)?.use { c ->
-            if (c.moveToFirst() && c.getLong(1) == file.length()) {
+            if (c.moveToFirst() && c.getLong(1) == size) {
                 @Suppress("DEPRECATION")
-                return Written(target, name, c.getLong(0), c.getString(2).orEmpty())
+                return Written(target, name, c.getLong(0), c.getString(2).orEmpty(), size, false, android.content.ContentUris.withAppendedId(collection, c.getLong(0)))
             }
         }
+        // written straight into the pending item: a run cut short leaves it pending, and the next run removes it
         val created = resolver.insert(collection, values) ?: throw BackendException("cannot write into $target")
+        var bytes = 0L
         try {
             val out = resolver.openOutputStream(created, "w") ?: throw java.io.IOException("no output stream")
-            out.use { stream -> file.inputStream().use { it.copyTo(stream, 64 * 1024) } }
+            val counted = object : java.io.FilterOutputStream(out) {
+                override fun write(b: Int) { out.write(b); bytes++ }
+                override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len); bytes += len }
+            }
+            counted.use { fill(it) }
             resolver.update(created, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: NotFoundException) {
+            runCatching { resolver.delete(created, null, null) }
+            throw e
+        } catch (e: BackendException) {
+            runCatching { resolver.delete(created, null, null) }
+            throw e
         } catch (e: Exception) {
             runCatching { resolver.delete(created, null, null) }
             throw BackendException(e.message ?: "cannot write")
@@ -688,7 +765,7 @@ class StorageEngine(private val context: Context) {
                 c.getString(2)?.let { absolute = it }
             }
         }
-        return Written(shownFolder, shownName, android.content.ContentUris.parseId(created), absolute)
+        return Written(shownFolder, shownName, android.content.ContentUris.parseId(created), absolute, bytes, true, created)
     }
 
     /** The file at [path] added to Android's media list now; its id (0 when Android did not answer within a few seconds). */
@@ -708,10 +785,16 @@ class StorageEngine(private val context: Context) {
         return androidx.core.content.ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
+    @Volatile private var checkedAt = 0L
+
+    // the stop is seen at once; the battery and the network are asked of the system every few seconds, not per file
     private fun guard() {
         if (StorageWorker.stopRequested.get()) throw StoppedException()
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - checkedAt < GUARD_EVERY_MS) return
         checkBattery()
         if (!networkAllowed()) throw MeteredException()
+        checkedAt = now
     }
 
     private fun checkBattery() {
@@ -786,6 +869,10 @@ class StorageEngine(private val context: Context) {
         const val FULL_HD_EDGE = 1920
         const val BATTERY_PAUSE_PERCENT = 10
         private const val BATCH = 200
+
+        // files moved at once: enough to fill the line on small files, few enough not to crowd the phone
+        private const val LANES = 4
+        private const val GUARD_EVERY_MS = 3_000L
         private const val MANIFEST_EVERY = 200
         private const val MANIFEST_MAX_AGE_MS = 24 * 60 * 60 * 1000L
         private const val CONFIG_MAX_AGE_MS = 24 * 60 * 60 * 1000L

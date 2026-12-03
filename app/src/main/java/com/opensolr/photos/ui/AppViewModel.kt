@@ -321,9 +321,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 sayWaiting(com.opensolr.photos.sync.Notifier.SYNC_STATE_ID, R.string.run_sync_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onSyncFinished()
                 wasBusy = status.busy
-                // every batch the sync sends shows up in the list as it lands, not at the end
+                // every batch the sync sends shows up in the list as it lands, not at the end (at most every few seconds)
                 val step = status.done to status.total
-                if (status.running && status.total > 0 && step != lastStep) refreshLocalQuietly()
+                if (status.running && status.total > 0 && step != lastStep) refreshDuringRun()
                 lastStep = step
             }
         }
@@ -336,8 +336,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (wasBusy && !status.busy) onStorageFinished()
                 wasBusy = status.busy
                 val step = status.done to status.total
-                // photos coming back from the backend show in the list as they land
-                if (status.running && status.total > 0 && step != lastStep) refreshLocalQuietly()
+                // photos coming back from the backend show in the list as they land (at most every few seconds)
+                if (status.running && status.total > 0 && step != lastStep) refreshDuringRun()
                 lastStep = step
             }
         }
@@ -444,6 +444,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // The local list re-read in place: same position, no spinner.
     private var quietRefreshOwed = false
+
+    private var runRefreshAt = 0L
+    private var runRefreshJob: Job? = null
+
+    /**
+     * The list read again while a sync or a backup run moves: a run of thousands of photos would otherwise read the whole
+     * list again for every one of them. At most once every few seconds, the last step always shown.
+     */
+    // the app on screen or not: a run in the background only marks the list as owed, read once the app is back
+    @Volatile private var onScreen = false
+    @Volatile private var listOwed = false
+
+    fun onAppShown(shown: Boolean) {
+        onScreen = shown
+    }
+
+    private fun refreshDuringRun() {
+        if (!onScreen) { listOwed = true; return }
+        val wait = RUN_REFRESH_MS - (System.currentTimeMillis() - runRefreshAt)
+        if (wait <= 0) { runRefreshAt = System.currentTimeMillis(); refreshLocalQuietly(); return }
+        if (runRefreshJob?.isActive == true) return
+        runRefreshJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(wait)
+            runRefreshAt = System.currentTimeMillis()
+            refreshLocalQuietly()
+        }
+    }
 
     private fun refreshLocalQuietly() {
         val s = _state.value
@@ -619,6 +646,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppResumed() {
+        if (listOwed) { listOwed = false; refreshLocalQuietly() }
         if (prefs.session != null) viewModelScope.launch(Dispatchers.IO) { runCatching { com.opensolr.photos.data.AccountSettings.sync(context) } }
         if (prefs.session == null || prefs.connection == null) return
         // the people are learned from the newest tags; no photo is read here
@@ -3074,6 +3102,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        /** How often a running sync or backup may read the list again. */
+        private const val RUN_REFRESH_MS = 3_000L
         /** Most files one of Android's "allow changes" requests covers. */
         private const val FILE_WRITE_BATCH = 2000
 

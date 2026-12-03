@@ -17,7 +17,9 @@ import java.util.concurrent.TimeUnit
 /** A WebDAV folder (Nextcloud, ownCloud, a NAS): the folder's URL, user and password. Paths are full URLs. */
 class WebDavBackend(private val config: StorageConfig) : Backend {
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    // the app's own connections, pool and threads, with this backend's timeouts: one pool for everything the app asks
+    private val http: OkHttpClient = com.opensolr.photos.net.Http.client.newBuilder()
+        .followRedirects(true).followSslRedirects(true)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(300, TimeUnit.SECONDS)
@@ -37,16 +39,21 @@ class WebDavBackend(private val config: StorageConfig) : Backend {
         }
     }
 
+    // the folders made (or found) by this connection: a folder is asked for once, not before every file put into it
+    private val made = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     override fun mkdirs(path: String) {
         val below = path.trimEnd('/').removePrefix(root).trim('/')
         if (below.isEmpty()) return
         var current = root
         for (part in below.split('/')) {
             current = "$current/$part"
+            if (current in made) continue
             request("MKCOL", "$current/").use { r ->
                 // 405: already there
                 if (!r.isSuccessful && r.code != 405) throw BackendException("MKCOL ${r.code}")
             }
+            made += current
         }
     }
 
@@ -127,6 +134,8 @@ class WebDavBackend(private val config: StorageConfig) : Backend {
         request("DELETE", path.trimEnd('/') + "/").use { r ->
             if (!r.isSuccessful && r.code != 404) throw BackendException("DELETE ${r.code}")
         }
+        val gone = path.trimEnd('/')
+        made.removeAll { it == gone || it.startsWith("$gone/") }
     }
 
     override fun close() {}

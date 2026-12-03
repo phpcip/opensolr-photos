@@ -37,7 +37,9 @@ class FaceWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val edits = EditRepository(ctx)
         val local = MediaScanner.scan(ctx, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(ctx))?.filterValues { it.kind != com.opensolr.photos.media.Kind.PDF } ?: return Result.success()
         // faces read for these files under an earlier id are taken over first, so nothing named is dropped
-        val adopted = local.values.filter { cache.adoptFaces(it.id, it.mediaId) }.map { it.id }
+        // which files have faces kept under another id: one read, then only those are taken over
+        val owners = cache.faceOwners()
+        val adopted = local.values.filter { p -> owners[p.mediaId]?.any { it != p.id } == true && cache.adoptFaces(p.id, p.mediaId) }.map { it.id }
         if (adopted.isNotEmpty()) { cache.queueActions(adopted, PhotoCache.ACTION_WORDS); SyncScheduler.runNow(ctx) }
         cache.dropFacesExcept(local.keys)
         // once: faces read on another phone (kept in the clone's documents) that earlier versions dropped come back

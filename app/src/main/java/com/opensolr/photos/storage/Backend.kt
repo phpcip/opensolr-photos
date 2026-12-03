@@ -36,6 +36,11 @@ interface Backend : Closeable {
     /** Everything under [path] removed, then [path] itself. */
     fun deleteTree(path: String)
 
+    /** Several files removed; those already gone count as removed. Where the backend can, in one request per thousand. */
+    fun deleteMany(paths: Collection<String>) {
+        paths.forEach { delete(it) }
+    }
+
     companion object {
 
         fun open(config: StorageConfig): Backend = when (config.kind) {

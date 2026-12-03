@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
@@ -25,7 +26,9 @@ import javax.crypto.spec.SecretKeySpec
  */
 class S3Backend(private val config: StorageConfig) : Backend {
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    // the app's own connections, pool and threads, with this backend's timeouts: one pool for everything the app asks
+    private val http: OkHttpClient = com.opensolr.photos.net.Http.client.newBuilder()
+        .followRedirects(true).followSslRedirects(true)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(300, TimeUnit.SECONDS)
@@ -104,7 +107,26 @@ class S3Backend(private val config: StorageConfig) : Backend {
         val prefix = path.trimEnd('/') + "/"
         val keys = ArrayList<String>()
         listObjects(prefix, null) { key, isPrefix -> if (!isPrefix) keys += key }
-        keys.forEach { delete(it) }
+        deleteMany(keys)
+    }
+
+    // one DeleteObjects request per thousand keys; only the keys that could not be removed come back
+    override fun deleteMany(paths: Collection<String>) {
+        val keys = paths.map { it.trim('/') }.filter { it.isNotEmpty() }.distinct()
+        for (chunk in keys.chunked(1000)) {
+            val xml = buildString {
+                append("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Delete><Quiet>true</Quiet>")
+                chunk.forEach { append("<Object><Key>").append(xmlEscape(it)).append("</Key></Object>") }
+                append("</Delete>")
+            }.toByteArray()
+            val md5 = android.util.Base64.encodeToString(MessageDigest.getInstance("MD5").digest(xml), android.util.Base64.NO_WRAP)
+            val body = xml.toRequestBody(XML)
+            val answer = send("POST", "", query = mapOf("delete" to ""), body = body, payloadHash = hex(sha256(xml)), extra = mapOf("Content-MD5" to md5)).use { r ->
+                if (!r.isSuccessful) throw BackendException("DELETE ${r.code}: ${reason(r)}")
+                r.body?.string().orEmpty()
+            }
+            Regex("<Error>.*?<Code>(.*?)</Code>.*?</Error>", RegexOption.DOT_MATCHES_ALL).find(answer)?.let { throw BackendException("DELETE: ${it.groupValues[1]}") }
+        }
     }
 
     override fun close() {}
@@ -153,7 +175,7 @@ class S3Backend(private val config: StorageConfig) : Backend {
         } while (token != null)
     }
 
-    private fun send(method: String, key: String, query: Map<String, String> = emptyMap(), body: RequestBody? = null, payloadHash: String = EMPTY_SHA256): okhttp3.Response {
+    private fun send(method: String, key: String, query: Map<String, String> = emptyMap(), body: RequestBody? = null, payloadHash: String = EMPTY_SHA256, extra: Map<String, String> = emptyMap()): okhttp3.Response {
         // the path goes out encoded exactly as it is signed, so what the bucket sees is what was signed
         val segments = (listOf(bucket) + key.split('/').filter { it.isNotEmpty() }).map { uriEncode(it, true) }
         val url = base.newBuilder().apply {
@@ -181,6 +203,7 @@ class S3Backend(private val config: StorageConfig) : Backend {
             .header("x-amz-date", amzDate)
             .header("x-amz-content-sha256", payloadHash)
             .header("Authorization", "AWS4-HMAC-SHA256 Credential=$accessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature")
+            .apply { extra.forEach { (k, v) -> header(k, v) } }
             .method(method, body)
             .build()
         return try {
@@ -197,6 +220,7 @@ class S3Backend(private val config: StorageConfig) : Backend {
 
     companion object {
         private val OCTET = "application/octet-stream".toMediaType()
+        private val XML = "application/xml".toMediaType()
         private const val BUFFER = 64 * 1024
         private const val UNSIGNED = "UNSIGNED-PAYLOAD"
         private const val EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -205,6 +229,8 @@ class S3Backend(private val config: StorageConfig) : Backend {
 
         private fun hmac(key: ByteArray, data: String): ByteArray =
             Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(data.toByteArray())
+
+        private fun xmlEscape(raw: String): String = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 
         private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 

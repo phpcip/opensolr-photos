@@ -1575,6 +1575,15 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
      * Faces read for the same file under another photo id (the id rule changed, or the file moved): they become
      * this photo's, names and all, in place of anything read anew without them. True when something was adopted.
      */
+    /** media id -> the photo ids its faces are kept under, in one read. */
+    fun faceOwners(): Map<Long, Set<String>> {
+        val out = HashMap<Long, MutableSet<String>>()
+        readableDatabase.rawQuery("SELECT DISTINCT media_id, photo_id FROM faces", null).use { c ->
+            while (c.moveToNext()) out.getOrPut(c.getLong(0)) { HashSet(2) } += c.getString(1)
+        }
+        return out
+    }
+
     fun adoptFaces(photoId: String, mediaId: Long): Boolean {
         if (mediaId <= 0) return false
         val old = readableDatabase.rawQuery("SELECT photo_id FROM faces WHERE media_id = ? AND photo_id != ? LIMIT 1", arrayOf(mediaId.toString(), photoId)).use { c ->
