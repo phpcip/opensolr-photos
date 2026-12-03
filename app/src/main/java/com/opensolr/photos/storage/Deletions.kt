@@ -1,5 +1,6 @@
 package com.opensolr.photos.storage
 
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import android.os.Build
 import android.provider.MediaStore
@@ -92,7 +93,12 @@ object Deletions {
     /** When this phone last asked: the app's start, a sync and the backup each ask in turn, and once a minute is plenty. */
     @Volatile private var pulledAt = 0L
 
-    suspend fun pull(context: Context) {
+    // callers at the same moment (app start, sync, backup) wait for the one already asking, then use its answer
+    private val pulling = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun pull(context: Context) = pulling.withLock { pullNow(context) }
+
+    private suspend fun pullNow(context: Context) {
         if (System.currentTimeMillis() - pulledAt < 60_000L) return
         val prefs = AppPrefs(context)
         val session = prefs.session ?: return
