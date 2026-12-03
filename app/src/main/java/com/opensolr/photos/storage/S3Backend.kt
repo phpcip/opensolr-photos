@@ -189,8 +189,10 @@ class S3Backend(private val config: StorageConfig) : Backend {
         val canonicalUri = "/" + segments.joinToString("/")
         val canonicalQuery = query.entries.map { uriEncode(it.key, true) to uriEncode(it.value, true) }.sortedBy { it.first }
             .joinToString("&") { "${it.first}=${it.second}" }
-        val canonicalHeaders = "host:$hostHeader\nx-amz-content-sha256:$payloadHash\nx-amz-date:$amzDate\n"
-        val signedHeaders = "host;x-amz-content-sha256;x-amz-date"
+        // every header sent is signed, those of the call too
+        val signed = (extra.mapKeys { it.key.lowercase() } + mapOf("host" to hostHeader, "x-amz-content-sha256" to payloadHash, "x-amz-date" to amzDate)).toSortedMap()
+        val canonicalHeaders = signed.entries.joinToString("") { "${it.key}:${it.value.trim()}\n" }
+        val signedHeaders = signed.keys.joinToString(";")
         val canonical = "$method\n$canonicalUri\n$canonicalQuery\n$canonicalHeaders\n$signedHeaders\n$payloadHash"
         val scope = "$date/$region/s3/aws4_request"
         val toSign = "AWS4-HMAC-SHA256\n$amzDate\n$scope\n" + hex(sha256(canonical.toByteArray()))
