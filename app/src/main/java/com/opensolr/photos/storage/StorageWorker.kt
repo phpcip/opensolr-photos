@@ -45,6 +45,9 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!running.compareAndSet(false, true)) return Result.success()
         stopRequested.set(false)
         var ended = false
+        // a run cut short is told apart at the next start of the app, which then carries it on
+        val runState = applicationContext.getSharedPreferences("storage_run", Context.MODE_PRIVATE)
+        runState.edit().putBoolean("unfinished", true).apply()
         try {
             notice.began()
             notice.step(AppText.s(R.string.stg_deletions))
@@ -55,6 +58,7 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             prefs.storageReport = report
             ended = true
+            runState.edit().putBoolean("unfinished", false).apply()
             notice.step(AppText.s(R.string.stg_checking))
             runCatching { LocalFiles.refresh(applicationContext) }
             when (report.status) {

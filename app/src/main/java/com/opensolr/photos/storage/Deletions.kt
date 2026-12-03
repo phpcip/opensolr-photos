@@ -89,7 +89,11 @@ object Deletions {
     }
 
     /** What the other devices deleted since the last look, removed here too. */
+    /** When this phone last asked: the app's start, a sync and the backup each ask in turn, and once a minute is plenty. */
+    @Volatile private var pulledAt = 0L
+
     suspend fun pull(context: Context) {
+        if (System.currentTimeMillis() - pulledAt < 60_000L) return
         val prefs = AppPrefs(context)
         val session = prefs.session ?: return
         val index = prefs.connection?.indexName ?: return
@@ -120,6 +124,8 @@ object Deletions {
             sp.edit().putLong(key, since).apply()
             if (!more) break
         }
+        // asked and answered: the next minute's asks wait
+        pulledAt = System.currentTimeMillis()
     }
 
     /**

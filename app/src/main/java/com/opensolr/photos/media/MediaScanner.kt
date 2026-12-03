@@ -89,8 +89,31 @@ object MediaScanner {
         folders.map { it.relativePath }.filter { it.startsWith("DCIM/", ignoreCase = true) }.toSet()
             .ifEmpty { setOf("DCIM/") }
 
-    /** The photos in [folders]; null when Android would not answer (permission gone, no volume): nothing is concluded from that. */
+    /** A scan and what it was made for: kept while Android says no media changed since (its generation counter). */
+    private class Scanned(val key: String, val generation: Long, val result: Map<String, LocalPhoto>)
+    @Volatile private var lastScan: Scanned? = null
+
+    /** Android's count of media changes, summed over the volumes: the same number means nothing was added, changed or removed. */
+    private fun generation(context: Context): Long = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+        MediaStore.getExternalVolumeNames(context).sumOf { MediaStore.getGeneration(context, it) }
+    }.getOrDefault(-1L) else -1L
+
+    /**
+     * The photos in [folders]; null when Android would not answer (permission gone, no volume): nothing is concluded from that.
+     * A sync, the faces, the backup and the local files each ask in turn: while no media changed the list is not read
+     * again from Android (PDFs, whose page counts come from the clone, are always read).
+     */
     fun scan(context: Context, folders: Set<String>, aliases: Map<String, String> = emptyMap(), options: ScanOptions = ScanOptions.PHOTOS_ONLY): Map<String, LocalPhoto>? {
+        val cacheable = !options.pdfs
+        val gen = if (cacheable) generation(context) else -1L
+        val key = folders.sorted().joinToString("\u0001") + "|" + options.videos + "|" + aliases.size + "|" + aliases.hashCode()
+        if (gen >= 0) lastScan?.let { if (it.key == key && it.generation == gen) return LinkedHashMap(it.result) }
+        val fresh = scanFresh(context, folders, aliases, options)
+        if (fresh != null && gen >= 0) lastScan = Scanned(key, gen, LinkedHashMap(fresh))
+        return fresh
+    }
+
+    private fun scanFresh(context: Context, folders: Set<String>, aliases: Map<String, String>, options: ScanOptions): Map<String, LocalPhoto>? {
         val prefixes = folders.map { normalizeFolder(it) }
         val result = LinkedHashMap<String, LocalPhoto>()
         if (prefixes.isEmpty()) return result

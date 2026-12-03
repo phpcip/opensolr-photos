@@ -31,6 +31,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!running.compareAndSet(false, true)) return Result.success()
         stopRequested.set(false)
         var ended = false
+        // a watch run that found nothing of the owner's (a photo in another folder, too soon, waiting for Wi-Fi) starts nothing after it
+        var synced = false
         try {
             val prefs = AppPrefs(applicationContext)
             if (SyncScheduler.isWatchRun(tags)) {
@@ -49,6 +51,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
                 prefs.lastWatchSyncAt = System.currentTimeMillis()
             }
+            synced = true
             Notifier.waitingWifiDone(applicationContext)
             notice.began()
             notice.step(AppText.s(R.string.stg_preparing))
@@ -75,11 +78,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
-            runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
-            // after a sync: the people are learned and the newest photos named, nothing is read
-            FaceWorker.next(applicationContext)
-            // then the storage backend, when the index has one: restore what is missing, send what is new
-            com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
+            if (synced) {
+                runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
+                // after a sync: the people are learned and the newest photos named, nothing is read
+                FaceWorker.next(applicationContext)
+                // then the storage backend, when the index has one: restore what is missing, send what is new
+                com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
+            }
         }
     }
 

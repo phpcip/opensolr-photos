@@ -40,12 +40,14 @@ class PhotosApp : Application(), coil.ImageLoaderFactory {
             runCatching { com.opensolr.photos.storage.LocalFiles.refresh(this) }
             // what was deleted on the other devices goes from here as the app opens
             if (!com.opensolr.photos.data.NetHold.held.value) runCatching { kotlinx.coroutines.runBlocking { com.opensolr.photos.storage.Deletions.push(this@PhotosApp); com.opensolr.photos.storage.Deletions.pull(this@PhotosApp) } }
-            // the account's settings, changed on another phone since this one last looked
-            runCatching { kotlinx.coroutines.runBlocking { com.opensolr.photos.data.AccountSettings.sync(this@PhotosApp, force = true) } }
+            // the account's settings, changed on another phone since this one last looked (not asked again within its own interval)
+            runCatching { kotlinx.coroutines.runBlocking { com.opensolr.photos.data.AccountSettings.sync(this@PhotosApp) } }
         }.start()
         com.opensolr.photos.storage.StorageScheduler.applySchedule(this)
-        // a backup or restore cut short (reinstall, killed app) carries on at once, never after a wait
-        if (com.opensolr.photos.data.AppPrefs(this).storage != null) com.opensolr.photos.storage.StorageScheduler.runNow(this)
+        // a backup or restore cut short (reinstall, killed app) carries on at once, never after a wait; one that ended is not run again only because the app started
+        if (com.opensolr.photos.data.AppPrefs(this).storage != null && getSharedPreferences("storage_run", MODE_PRIVATE).getBoolean("unfinished", true)) {
+            com.opensolr.photos.storage.StorageScheduler.runNow(this)
+        }
 
         Configuration.getInstance().apply {
             userAgentValue = "opensolr-photos/" + BuildConfig.VERSION_NAME
