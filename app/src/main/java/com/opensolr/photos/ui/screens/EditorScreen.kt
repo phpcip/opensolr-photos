@@ -226,6 +226,8 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
     }
 
     LaunchedEffect(hit.mediaId) {
+        // only the original is edited, never the backup's 720 px copy
+        if (com.opensolr.photos.storage.CloudFiles.has(hit.id)) { loadFailed = true; return@LaunchedEffect }
         val found = withContext(Dispatchers.IO) { Actions.contentUris(app, listOf(hit)).firstOrNull() }
         if (found == null) { loadFailed = true; return@LaunchedEffect }
         uri = found
@@ -353,9 +355,12 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                     val file = try { PhotoEditor.encode(app, full, format, target) } finally { full.recycle() }
                     if (overwrite) {
                         PhotoEditor.overwrite(app, target, file)
+                        // an original outside the synced folders (brought down from the backup) stays in the library
+                        PhotoEditor.pathOf(app, target)?.let { com.opensolr.photos.media.EditedHere.keepIfOutside(app, it, synced) }
                         null
                     } else {
                         PhotoEditor.saveCopy(app, target, hit.fileName, hit.path, file, format, synced).also { where ->
+                            com.opensolr.photos.media.EditedHere.keepIfOutside(app, android.os.Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/" + where.trimStart('/'), synced)
                             val folder = where.substringBeforeLast('/', "")
                             val copyId = com.opensolr.photos.media.MediaScanner.photoId(com.opensolr.photos.media.MediaScanner.folderKey(folder) + where.substringAfterLast('/'))
                             com.opensolr.photos.search.FaceMatcher.linkCopy(app, copyId, hit.id)

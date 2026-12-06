@@ -3128,6 +3128,8 @@ internal fun PhotoViewer(
                         if (!cloud) ViewerAction(stringResource(R.string.act_open_pdf), R.drawable.ic_pdf) { Actions.openFile(context, hit.uri, "application/pdf") }
                     }
                     if (cloud) {
+                        // an edit is made on the original: it comes down first, then the editor opens on it
+                        if (photo && viewerState.storage != null) ViewerAction(stringResource(R.string.act_edit), R.drawable.ic_edit, on && hit.id !in viewerState.downloading) { viewModel.downloadOriginal(hit) { editing = hit } }
                         ViewerAction(stringResource(R.string.stg_download), R.drawable.ic_open, on && hit.id !in viewerState.downloading) { viewModel.downloadOriginal(hit) }
                     } else if (photo) {
                         ViewerAction(stringResource(R.string.act_edit), R.drawable.ic_edit) { editing = hit }

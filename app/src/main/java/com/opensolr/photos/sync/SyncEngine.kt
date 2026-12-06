@@ -692,7 +692,7 @@ class SyncEngine(private val context: Context) {
         val gone = ArrayList<String>()
         var movedCount = 0
         // a folder added back brings its kept photos back as they were: nothing is read again
-        val roots = com.opensolr.photos.search.SearchFilters.folderRoots(prefs.folders)
+        val roots = com.opensolr.photos.media.EditedHere.keptRoots(context, prefs.folders)
         cache.unparkInside(roots)
         cache.parkOutside(roots)
         dropGoneParked(solr)

@@ -1699,7 +1699,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** The full copy of one photo brought into the phone's folders; the cloud mark goes, the list is read again. */
-    fun downloadOriginal(hit: PhotoHit) {
+    fun downloadOriginal(hit: PhotoHit, then: (() -> Unit)? = null) {
         val config = prefs.storage ?: return
         val index = prefs.connection?.indexName ?: return
         if (hit.id in _state.value.downloading) return
@@ -1716,7 +1716,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             _state.update { it.copy(downloading = it.downloading - hit.id,
                 notice = outcome.fold({ AppText.s(R.string.stg_downloaded, it.ifBlank { "Pictures" }) }, { AppText.s(R.string.stg_download_failed) + ": " + (it.message ?: "") })) }
-            if (outcome.isSuccess) { SyncScheduler.runNow(context); refresh() }
+            if (outcome.isSuccess) { SyncScheduler.runNow(context); refresh(); then?.invoke() }
         }
     }
 
@@ -1814,7 +1814,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             // photos already in the index that the new choice leaves out: the owner decides what happens to them
-            val out = withContext(Dispatchers.IO) { photoCache.docIdsOutside(SearchFilters.folderRoots(selected)).size }
+            val out = withContext(Dispatchers.IO) { photoCache.docIdsOutside(com.opensolr.photos.media.EditedHere.keptRoots(context, selected)).size }
             if (out > 0) _state.update { it.copy(folderRemoval = out) } else applyFolders(keep = true)
         }
     }
@@ -1831,7 +1831,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         prefs.facetsJson = null
         _state.update { it.copy(folderRemoval = null, screen = Screen.Sync) }
         viewModelScope.launch {
-            val roots = SearchFilters.folderRoots(selected)
+            val roots = com.opensolr.photos.media.EditedHere.keptRoots(context, selected)
             var failed = false
             withContext(Dispatchers.IO) {
                 photoCache.unparkInside(roots)

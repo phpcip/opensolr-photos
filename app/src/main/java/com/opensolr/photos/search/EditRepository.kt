@@ -192,7 +192,7 @@ class EditRepository(private val context: Context) {
                 if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L)
             }
         // photos kept in the index from folders no longer indexed stay parked, never read as deleted
-        cache.parkOutside(SearchFilters.folderRoots(prefs.folders))
+        cache.parkOutside(com.opensolr.photos.media.EditedHere.keptRoots(context, prefs.folders))
 
         prefs.cloneComplete = true
     }

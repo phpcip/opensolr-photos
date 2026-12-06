@@ -106,14 +106,16 @@ object MediaScanner {
     fun scan(context: Context, folders: Set<String>, aliases: Map<String, String> = emptyMap(), options: ScanOptions = ScanOptions.PHOTOS_ONLY): Map<String, LocalPhoto>? {
         val cacheable = !options.pdfs
         val gen = if (cacheable) generation(context) else -1L
-        val key = folders.sorted().joinToString("\u0001") + "|" + options.videos + "|" + aliases.size + "|" + aliases.hashCode()
+        val edited = EditedHere.paths(context)
+        val key = folders.sorted().joinToString("\u0001") + "|" + options.videos + "|" + aliases.size + "|" + aliases.hashCode() + "|" + edited.hashCode()
         if (gen >= 0) lastScan?.let { if (it.key == key && it.generation == gen) return LinkedHashMap(it.result) }
-        val fresh = scanFresh(context, folders, aliases, options)
+        val fresh = scanFresh(context, folders, aliases, options, edited)
         if (fresh != null && gen >= 0) lastScan = Scanned(key, gen, LinkedHashMap(fresh))
         return fresh
     }
 
-    private fun scanFresh(context: Context, folders: Set<String>, aliases: Map<String, String>, options: ScanOptions): Map<String, LocalPhoto>? {
+    @Suppress("DEPRECATION")
+    private fun scanFresh(context: Context, folders: Set<String>, aliases: Map<String, String>, options: ScanOptions, edited: Set<String>): Map<String, LocalPhoto>? {
         val prefixes = folders.map { normalizeFolder(it) }
         val result = LinkedHashMap<String, LocalPhoto>()
         if (prefixes.isEmpty()) return result
@@ -126,6 +128,14 @@ object MediaScanner {
         val inFolders = { folder: String -> prefixes.any { folder.startsWith(it, ignoreCase = true) } }
         val answered = query(context, keep = inFolders) { keep(it) }
         if (!answered) return null
+        // files the editor wrote outside these folders belong to the library too
+        val found = HashSet<String>()
+        var all = true
+        edited.chunked(400).forEach { batch ->
+            all = query(context, where = "${MediaStore.MediaColumns.DATA} IN (${batch.joinToString(",") { "?" }})", args = batch.toTypedArray()) { found += it.absolutePath; keep(it) } && all
+        }
+        // a file deleted since is forgotten: Android answered, and the file is not on the disk
+        if (all && found.size < edited.size) EditedHere.forget(context, (edited - found).filterTo(HashSet()) { !File(it).exists() })
         if (options.videos) query(context, kind = Kind.VIDEO, keep = inFolders) { keep(it) }
         if (options.pdfs) query(context, kind = Kind.PDF, keep = inFolders) { pdf ->
             // one entry per page, the file itself is not a result
@@ -403,6 +413,12 @@ object MediaScanner {
             out += now
         }
         return out
+    }
+
+    /** Whether [folder] (relative to the storage root) lies in one of [folders]. */
+    fun inFolders(folder: String, folders: Set<String>): Boolean {
+        val key = normalizeFolder(folder)
+        return folders.map { normalizeFolder(it) }.any { it.isEmpty() || key.startsWith(it, ignoreCase = true) }
     }
 
     private fun normalizeFolder(folder: String): String {

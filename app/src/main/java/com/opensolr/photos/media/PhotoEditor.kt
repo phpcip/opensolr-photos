@@ -636,11 +636,16 @@ object PhotoEditor {
     }
 
     private fun rescan(context: Context, uri: Uri) {
-        val path = context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: return
+        val path = pathOf(context, uri) ?: return
         android.media.MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
     }
+
+    /** The file behind a MediaStore [uri]. */
+    @Suppress("DEPRECATION")
+    fun pathOf(context: Context, uri: Uri): String? =
+        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
 
     fun clearCache(context: Context) {
         File(context.cacheDir, EDIT_DIR).deleteRecursively()
