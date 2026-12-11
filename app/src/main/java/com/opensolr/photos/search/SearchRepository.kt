@@ -42,13 +42,20 @@ data class SearchFilters(
 
     /** Only these kinds: "photo", "video", "pdf"; empty = everything. */
     val kinds: Set<String> = emptySet(),
+
+    /** Clip lengths, by the keys of [DURATIONS]; empty = any length. */
+    val durations: Set<String> = emptySet(),
 ) {
 
     val count: Int get() = fields.values.sumOf { it.size } + folders.size + (if (withLocation) 1 else 0) +
         (if (tagged != null) 1 else 0) + (if (near != null) 1 else 0) + (if (taken != null) 1 else 0) +
-        (if (hasOcr != null) 1 else 0) + (if (hasPeople != null) 1 else 0) + (if (documents != null) 1 else 0) + kinds.size
+        (if (hasOcr != null) 1 else 0) + (if (hasPeople != null) 1 else 0) + (if (documents != null) 1 else 0) + kinds.size + durations.size
 
     fun toggledKind(kind: String): SearchFilters = copy(kinds = if (kind in kinds) kinds - kind else kinds + kind)
+
+    fun toggledDuration(key: String): SearchFilters = copy(durations = if (key in durations) durations - key else durations + key)
+
+    val chosenDurations: List<ClipLength> get() = DURATIONS.filter { it.key in durations }
 
     fun values(field: String): Set<String> = fields[field] ?: emptySet()
 
@@ -73,6 +80,18 @@ data class SearchFilters(
 
         const val FOLDER_ROOTS = "folder_root"
 
+        const val DURATION = "duration"
+
+        // the web page has the same list
+        val DURATIONS = listOf(
+            ClipLength("0-10", 0, 10_000, R.string.dur_0_10),
+            ClipLength("10-30", 10_000, 30_000, R.string.dur_10_30),
+            ClipLength("30-60", 30_000, 60_000, R.string.dur_30_60),
+            ClipLength("60-300", 60_000, 300_000, R.string.dur_60_300),
+            ClipLength("300-900", 300_000, 900_000, R.string.dur_300_900),
+            ClipLength("900-", 900_000, null, R.string.dur_900),
+        )
+
         fun folderPath(path: String?): String? = path?.trim()?.trim('/')?.ifBlank { null }
 
         fun cameraName(make: String?, model: String?): String? {
@@ -96,6 +115,12 @@ data class SearchFilters(
             "website", "screenshot",
         )
     }
+}
+
+/** A clip length band: from [fromMs] (inclusive) up to [toMs] (exclusive; null = no upper end). */
+data class ClipLength(val key: String, val fromMs: Long, val toMs: Long?, val label: Int) {
+
+    val solr: String get() = "duration_l:[$fromMs TO " + (toMs?.let { "$it}" } ?: "*]")
 }
 
 data class DateRange(val fromUtcMillis: Long, val toUtcMillis: Long) {
@@ -344,6 +369,7 @@ class SearchRepository(private val context: Context) {
         params += "f.labels.facet.limit" to MEANING_FACET_LIMIT.toString()
         FACET_FIELDS.forEach { params += "facet.field" to it }
         addFolderFacets(params)
+        addDurationFacets(params)
         params += "facet.sort" to "index"
         return parse(select(params), smart = false, notice = null).facets
     }
@@ -362,6 +388,7 @@ class SearchRepository(private val context: Context) {
         FACET_FIELDS.filter { !legacy || it !in SearchFilters.NEWER_FACETS }
             .forEach { params += "facet.field" to "{!ex=$it key=$it}$it" }
         addFolderFacets(params)
+        if (!legacy) addDurationFacets(params)
         val json = select(params)
         if (json.getJSONObject("response").optLong("numFound") == 0L) return emptyMap()
         return parse(json, false, null).facets
@@ -432,6 +459,7 @@ class SearchRepository(private val context: Context) {
             FACET_FIELDS.filter { !legacy || it !in SearchFilters.NEWER_FACETS }
                 .forEach { params += "facet.field" to "{!ex=$it key=$it}$it" }
             addFolderFacets(params)
+            if (!legacy) addDurationFacets(params)
         }
         val page = parse(select(params), smart, notice)
         return page.copy(didYouMean = collation(page, text))
@@ -1050,6 +1078,12 @@ class SearchRepository(private val context: Context) {
 
     private fun folderRoots(): List<String> = SearchFilters.folderRoots(prefs.folders)
 
+    private fun addDurationFacets(params: MutableList<Pair<String, String>>) {
+        SearchFilters.DURATIONS.forEachIndexed { i, d ->
+            params += "facet.query" to "{!key=dur_$i ex=${SearchFilters.DURATION}}" + d.solr
+        }
+    }
+
     private fun addFolderFacets(params: MutableList<Pair<String, String>>) {
         val roots = folderRoots()
         val bound = params.any { it.first == "frv_0" }
@@ -1144,6 +1178,10 @@ class SearchRepository(private val context: Context) {
                 params += "fq" to "{!lucene v=\$kind_q}"
                 params += "kind_q" to clauses.joinToString(" OR ")
             }
+            if (filters.durations.isNotEmpty()) {
+                params += "fq" to "{!lucene tag=${SearchFilters.DURATION} v=\$dur_q}"
+                params += "dur_q" to filters.chosenDurations.joinToString(" OR ") { it.solr }
+            }
             filters.hasOcr?.let { params += "fq" to if (it) "ocr_t:*" else "-ocr_t:*" }
             filters.hasPeople?.let { params += "fq" to if (it) "persons_t:*" else "-persons_t:*" }
             filters.documents?.let { wanted ->
@@ -1192,6 +1230,10 @@ class SearchRepository(private val context: Context) {
                 queries.optInt("fr_$i", 0).takeIf { it > 0 }?.let { FacetValue(root, it) }
             }
             if (counts.isNotEmpty()) facets[SearchFilters.FOLDER_ROOTS] = counts
+            val lengths = SearchFilters.DURATIONS.mapIndexedNotNull { i, d ->
+                queries.optInt("dur_$i", 0).takeIf { it > 0 }?.let { FacetValue(d.key, it) }
+            }
+            if (lengths.isNotEmpty()) facets[SearchFilters.DURATION] = lengths
         }
 
         var collation: String? = null

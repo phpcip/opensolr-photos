@@ -16,6 +16,13 @@
     <string name="sw_videos_hint">Clips, shown by their first frame</string>
     <string name="sw_pdfs">PDF pages</string>
     <string name="sw_pdfs_hint">Pages of PDF files</string>
+    <string name="filter_clip_length">Clip length</string>
+    <string name="dur_0_10">Under 10 s</string>
+    <string name="dur_10_30">10 to 30 s</string>
+    <string name="dur_30_60">30 s to 1 min</string>
+    <string name="dur_60_300">1 to 5 min</string>
+    <string name="dur_300_900">5 to 15 min</string>
+    <string name="dur_900">Over 15 min</string>
     <string name="kind_video">Video · %1$s</string>
     <string name="kind_pdf_page">PDF · page %1$s of %2$s</string>
     <string name="mark_pages">%1$s pages</string>

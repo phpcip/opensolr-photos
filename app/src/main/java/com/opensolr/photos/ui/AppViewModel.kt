@@ -1044,6 +1044,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (fields.isNotEmpty()) spec.put("fields", org.json.JSONObject().apply { fields.forEach { (k, v) -> put(k, org.json.JSONArray(v)) } })
         if (f.kinds.isNotEmpty()) spec.put("kinds", org.json.JSONArray(f.kinds.toList()))
+        if (f.durations.isNotEmpty()) spec.put("durations", org.json.JSONArray(f.chosenDurations.map { org.json.JSONArray(listOf(it.fromMs, it.toMs ?: org.json.JSONObject.NULL)) }))
         val has = ArrayList<String>()
         if (f.withLocation) has += "location"
         f.tagged?.let { has += if (it) "tagged" else "-tagged" }
@@ -1074,6 +1075,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         s.searchedQuery.trim().takeIf { it.isNotEmpty() }?.let { parts += it }
         s.filters.fields.values.forEach { parts += it }
         s.filters.taken?.let { parts += it.label }
+        s.filters.chosenDurations.forEach { parts += AppText.s(it.label) }
         return parts.joinToString(", ").take(160).ifBlank { AppText.s(R.string.sl_default_name) }
     }
 

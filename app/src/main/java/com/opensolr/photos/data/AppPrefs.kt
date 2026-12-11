@@ -427,7 +427,7 @@ class AppPrefs(context: Context) {
         private const val KEY_CLONE_COMPLETE = "clone_complete"
         private const val KEY_CLONE_FORMAT = "clone_format"
 
-        private const val KEY_FACETS = "browse_facets_v2"
+        private const val KEY_FACETS = "browse_facets_v3"
 
         private const val CLONE_FORMAT = 2
         private const val KEY_FOLDED_ALBUMS = "folded_album_sections"

@@ -1904,6 +1904,7 @@ private fun ActiveFilterChips(filters: SearchFilters, onRemove: (SearchFilters) 
         filters.hasOcr?.let { add(context.getString(if (it) R.string.chip_ocr else R.string.chip_no_ocr) to filters.copy(hasOcr = null)) }
         filters.hasPeople?.let { add(context.getString(if (it) R.string.chip_has_people else R.string.chip_no_people) to filters.copy(hasPeople = null)) }
         filters.kinds.sorted().forEach { kind -> add(context.getString(when (kind) { "video" -> R.string.sw_videos; "pdf" -> R.string.sw_pdfs; else -> R.string.sw_photos }) to filters.toggledKind(kind)) }
+        filters.chosenDurations.forEach { d -> add(context.getString(d.label) to filters.toggledDuration(d.key)) }
     }
     LazyRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 
@@ -2238,6 +2239,14 @@ private fun FilterSheet(
                 FilterSwitch(stringResource(R.string.sw_videos), stringResource(R.string.sw_videos_hint), "video" in draft.kinds) { onChange(draft.toggledKind("video")) }
                 FilterSwitch(stringResource(R.string.sw_pdfs), stringResource(R.string.sw_pdfs_hint), "pdf" in draft.kinds) { onChange(draft.toggledKind("pdf")) }
                 Spacer(Modifier.height(12.dp))
+            }
+
+            val lengths = facets[SearchFilters.DURATION]
+            if (!lengths.isNullOrEmpty() || draft.durations.isNotEmpty()) {
+                FilterGroup(stringResource(R.string.filter_clip_length), draft.durations.size, "Clip length" in open, { onToggleSection("Clip length") }) {
+                    val labels = SearchFilters.DURATIONS.associate { it.key to it.label }
+                    FacetValues(lengths, draft.durations, label = { key -> labels[key]?.let { context.getString(it) } ?: key }) { onChange(draft.toggledDuration(it)) }
+                }
             }
 
             val switchesOn = listOf(draft.hasOcr == true, draft.tagged == true, draft.hasPeople == true, draft.withLocation).count { it }
