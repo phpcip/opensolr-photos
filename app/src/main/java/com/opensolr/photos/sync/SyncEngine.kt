@@ -226,6 +226,13 @@ class SyncEngine(private val context: Context) {
                 return report("rebuild_required", message = AppText.s(R.string.sy_rebuild))
             }
 
+            // the library is read before the files are weighed: a file an earlier install brought down is then known as its item
+            if (edits.cloneMissing()) {
+                onProgress(Progress(AppText.s(R.string.sy_reading_once), 0, 0))
+                withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache() }
+                migrateIds()
+            }
+
             onProgress(Progress(AppText.s(R.string.sy_looking), 0, 0))
 
             val foldersBefore = MediaScanner.folderStamp(context, prefs.folders)
@@ -915,8 +922,10 @@ class SyncEngine(private val context: Context) {
                 val here = itemId in local
                 // the item's own file was on this phone and is gone: a move or a rename, handled as such
                 if (!here && itemId in seen) continue
+                // where a restore writes the item's file when Android keeps its kind out of the item's folder: the app's own copy
+                val restored = name == photo.fileName && com.opensolr.photos.storage.StorageEngine.isKeptElsewhere(folder, name, MediaScanner.folderKey(photo.folder))
                 // the item's own file is here too: only a copy of it in its own folder is the same item
-                if (here && (name == photo.fileName || folder != MediaScanner.folderKey(photo.folder))) continue
+                if (here && !restored && (name == photo.fileName || folder != MediaScanner.folderKey(photo.folder))) continue
                 if (!sameFile(doc, photo)) continue
                 if (isPdf) {
                     val own = photo.parentId ?: continue

@@ -844,6 +844,13 @@ class StorageEngine(private val context: Context) {
             return (if (allowed) folder else fallback + folder).trim('/') + "/"
         }
 
+        /** Whether [placed] is the folder a file of [folder] is written into without access to every folder, away from its own. */
+        fun isKeptElsewhere(folder: String, name: String, placed: String): Boolean {
+            val own = folder.trim('/') + "/"
+            val kept = keptFolder(folder, name)
+            return !kept.equals(own, ignoreCase = true) && kept.equals(placed.trim('/') + "/", ignoreCase = true)
+        }
+
         /** The full path on this phone where the backend's file at [remotePath] is written. */
         @Suppress("DEPRECATION")
         fun placedPath(remotePath: String): String {
