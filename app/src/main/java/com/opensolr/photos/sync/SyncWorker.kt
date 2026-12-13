@@ -33,6 +33,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         var ended = false
         // a watch run that found nothing of the owner's (a photo in another folder, too soon, waiting for Wi-Fi) starts nothing after it
         var synced = false
+        var holding = false
         try {
             val prefs = AppPrefs(applicationContext)
             if (SyncScheduler.isWatchRun(tags)) {
@@ -54,6 +55,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             synced = true
             Notifier.waitingWifiDone(applicationContext)
             notice.began()
+            // never beside the backup: it gives way at its next safe point, and the wait is said in the notification
+            if (!RunTurns.lock.tryLock()) {
+                com.opensolr.photos.storage.StorageWorker.yieldRequested.set(true)
+                notice.step(AppText.s(R.string.run_waiting_backup))
+                RunTurns.lock.lock()
+            }
+            holding = true
             notice.step(AppText.s(R.string.stg_preparing))
             // deletions first: this phone's are told to the account, the other devices' are removed here
             notice.step(AppText.s(R.string.stg_deletions))
@@ -73,6 +81,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             if (report.status == "waiting_battery") SyncScheduler.runLater(applicationContext, SyncScheduler.BATTERY_RETRY_MS)
             return Result.success(workDataOf(KEY_STATUS to report.status))
         } finally {
+            if (holding) RunTurns.lock.unlock()
             running.set(false)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
@@ -82,8 +91,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)
-                // then the storage backend, when the index has one: restore what is missing, send what is new
-                com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
+                // then the storage backend, only when it has something to do: restore what is missing, send what is new
+                if (runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)) {
+                    com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
+                }
             }
         }
     }

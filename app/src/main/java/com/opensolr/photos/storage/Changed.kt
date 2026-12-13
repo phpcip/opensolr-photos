@@ -24,6 +24,8 @@ object Changed {
 
     fun has(context: Context, id: String): Boolean = prefs(context).getStringSet(KEY_IDS, emptySet()).orEmpty().contains(id)
 
+    fun any(context: Context): Boolean = prefs(context).getStringSet(KEY_IDS, emptySet()).orEmpty().isNotEmpty()
+
     @Synchronized
     fun done(context: Context, id: String) {
         val now = prefs(context).getStringSet(KEY_IDS, emptySet()).orEmpty() - id

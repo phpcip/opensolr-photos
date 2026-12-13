@@ -94,7 +94,7 @@ object MediaScanner {
     @Volatile private var lastScan: Scanned? = null
 
     /** Android's count of media changes, summed over the volumes: the same number means nothing was added, changed or removed. */
-    private fun generation(context: Context): Long = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+    fun generation(context: Context): Long = if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
         MediaStore.getExternalVolumeNames(context).sumOf { MediaStore.getGeneration(context, it) }
     }.getOrDefault(-1L) else -1L
 

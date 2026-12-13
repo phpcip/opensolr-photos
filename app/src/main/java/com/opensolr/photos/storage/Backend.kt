@@ -30,6 +30,10 @@ interface Backend : Closeable {
     /** The names (files and directories) directly inside [path]; empty when it does not exist. */
     fun list(path: String): List<String>
 
+    /** The files directly inside [path] with their sizes, read from the listing itself where the backend gives them. */
+    fun listSizes(path: String): Map<String, Long> =
+        list(path).mapNotNull { name -> stat(path.trimEnd('/') + "/" + name)?.let { name to it } }.toMap()
+
     /** [path] removed; nothing happens when it is already gone. */
     fun delete(path: String)
 

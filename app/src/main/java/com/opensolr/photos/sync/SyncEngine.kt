@@ -173,7 +173,7 @@ class SyncEngine(private val context: Context) {
             second.forEach { id ->
                 com.opensolr.photos.storage.ClipThumbs.remove(context, id)
                 com.opensolr.photos.storage.CloudFiles.remove(context, id)
-                com.opensolr.photos.storage.LocalFiles.ids.remove(id)
+                com.opensolr.photos.storage.LocalFiles.remove(id)
             }
         }
         return true

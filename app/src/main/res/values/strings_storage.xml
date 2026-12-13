@@ -16,6 +16,8 @@
     <string name="run_other_devices">Reading what your other devices changed</string>
     <string name="run_count">%1$s: %2$s of %3$s</string>
     <string name="run_quiet">Nothing has moved for %1$s min. Still at: %2$s</string>
+    <string name="run_waiting_backup">Waiting for the photo backup to pause</string>
+    <string name="run_waiting_sync">Waiting for the sync to finish</string>
     <string name="run_stopped">The system stopped it (%1$s) at: %2$s. It starts again by itself.</string>
     <string name="run_retry">Could not finish: %1$s. It tries again by itself (try %2$s of %3$s).</string>
     <string name="run_gave_up">Stopped %1$s times in a row. It is left alone now and runs again at the next change, on its schedule, or from the app.</string>

@@ -773,6 +773,13 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
+    /** Whether a document has no copy in the backend that this phone knows of and no 720 px copy here: one to send, or one another phone has yet to show in its manifest. */
+    fun anyWithoutBackupCopy(): Boolean =
+        readableDatabase.rawQuery(
+            "SELECT 1 FROM docs WHERE id NOT IN (SELECT id FROM remote) AND id NOT IN (SELECT id FROM cloud) AND id NOT IN (SELECT id FROM deleted) LIMIT 1",
+            null,
+        ).use { it.moveToFirst() }
+
     /** How many backed-up documents without a 720 px copy here pass [wanted]: the restore's real total. */
     fun restorePendingCount(wanted: (String) -> Boolean): Int {
         var n = 0

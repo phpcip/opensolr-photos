@@ -194,7 +194,7 @@ object Deletions {
         ids.forEach { id ->
             CloudFiles.remove(context, id)
             ClipThumbs.remove(context, id)
-            LocalFiles.ids.remove(id)
+            LocalFiles.remove(id)
         }
     }
 

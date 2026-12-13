@@ -108,7 +108,7 @@ object SpaceSaver {
             if (!part.renameTo(target)) { part.delete(); continue }
             cache.putCloud(id, target.length())
             CloudFiles.add(id)
-            LocalFiles.ids.remove(id)
+            LocalFiles.remove(id)
         }
     }
 

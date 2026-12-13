@@ -124,6 +124,52 @@ class WebDavBackend(private val config: StorageConfig) : Backend {
         return out
     }
 
+    override fun listSizes(path: String): Map<String, Long> {
+        val dir = path.trimEnd('/') + "/"
+        val xml = request("PROPFIND", dir, header = "Depth" to "1", body = PROPFIND_BODY.toRequestBody(XML)).use { r ->
+            if (r.code == 404) return emptyMap()
+            if (!r.isSuccessful) throw BackendException("PROPFIND ${r.code}")
+            r.body?.string().orEmpty()
+        }
+        val self = dir.toHttpUrlOrNull()?.encodedPath?.trimEnd('/').orEmpty()
+        val selfDecoded = runCatching { java.net.URLDecoder.decode(self, "UTF-8") }.getOrDefault(self)
+        val out = LinkedHashMap<String, Long>()
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(java.io.StringReader(xml))
+        var tag = ""
+        var href: String? = null
+        var length = -1L
+        var folder = false
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    tag = parser.name.lowercase()
+                    when (tag) {
+                        "response" -> { href = null; length = -1L; folder = false }
+                        "collection" -> folder = true
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    if (parser.name.equals("response", ignoreCase = true)) {
+                        val decodedPath = href?.let { h -> runCatching { java.net.URI(h).path ?: h }.getOrDefault(h).trimEnd('/') }
+                        if (!folder && length >= 0 && decodedPath != null && decodedPath != selfDecoded && decodedPath.startsWith("$selfDecoded/")) {
+                            val name = decodedPath.removePrefix("$selfDecoded/")
+                            if (name.isNotEmpty() && !name.contains('/')) out[name] = length
+                        }
+                    }
+                    tag = ""
+                }
+                XmlPullParser.TEXT -> when (tag) {
+                    "href" -> href = parser.text.trim()
+                    "getcontentlength" -> length = parser.text.trim().toLongOrNull() ?: -1L
+                }
+            }
+            event = parser.next()
+        }
+        return out
+    }
+
     override fun delete(path: String) {
         request("DELETE", path).use { r ->
             if (!r.isSuccessful && r.code != 404) throw BackendException("DELETE ${r.code}")

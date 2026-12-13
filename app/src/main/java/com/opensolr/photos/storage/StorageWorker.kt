@@ -45,22 +45,35 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!running.compareAndSet(false, true)) return Result.success()
         stopRequested.set(false)
         var ended = false
+        var holding = false
         // a run cut short is told apart at the next start of the app, which then carries it on
-        val runState = applicationContext.getSharedPreferences("storage_run", Context.MODE_PRIVATE)
+        val runState = applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE)
         runState.edit().putBoolean("unfinished", true).apply()
         try {
             notice.began()
+            // never beside a sync: it waits for the sync to end, said in the notification
+            if (!com.opensolr.photos.sync.RunTurns.lock.tryLock()) {
+                notice.step(AppText.s(R.string.run_waiting_sync))
+                com.opensolr.photos.sync.RunTurns.lock.lock()
+            }
+            holding = true
+            yieldRequested.set(false)
             notice.step(AppText.s(R.string.stg_deletions))
             runCatching { Deletions.push(applicationContext); Deletions.pull(applicationContext) }
             val report = StorageEngine(applicationContext).run { progress ->
                 setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
                 notice.step(progress.phase, progress.done, progress.total)
             }
-            prefs.storageReport = report
             ended = true
+            // gave way to a sync: the run stays unfinished and the sync starts it again when it ends
+            if (report.status == StorageEngine.YIELDED) return Result.success(workDataOf(KEY_STATUS to report.status))
+            prefs.storageReport = report
             runState.edit().putBoolean("unfinished", false).apply()
             notice.step(AppText.s(R.string.stg_checking))
-            runCatching { LocalFiles.refresh(applicationContext) }
+            val looked = runCatching { LocalFiles.refresh(applicationContext) }.isSuccess
+            // what this run saw: a sync after it starts the backup again only when this changed
+            if (report.status == "ok" && looked) runState.edit().putLong(KEY_SEEN, LocalFiles.stateStamp).apply()
+            else runState.edit().remove(KEY_SEEN).apply()
             when (report.status) {
                 "waiting_battery" -> StorageScheduler.runLater(applicationContext, BATTERY_RETRY_MS)
                 "waiting_wifi" -> StorageScheduler.runLater(applicationContext, NETWORK_RETRY_MS)
@@ -68,6 +81,7 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             return Result.success(workDataOf(KEY_STATUS to report.status))
         } finally {
+            if (holding) com.opensolr.photos.sync.RunTurns.lock.unlock()
             running.set(false)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
@@ -88,6 +102,12 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         val running = AtomicBoolean(false)
         val stopRequested = AtomicBoolean(false)
+
+        /** A sync waits for its turn: the run gives way at its next safe point. */
+        val yieldRequested = AtomicBoolean(false)
+
+        const val RUN_STATE = "storage_run"
+        const val KEY_SEEN = "seen_stamp"
     }
 }
 
@@ -122,6 +142,26 @@ object StorageScheduler {
             val runningNow = runCatching { manager.getWorkInfosForUniqueWork(NOW).get().any { it.state == WorkInfo.State.RUNNING } }.getOrDefault(false)
             manager.enqueueUniqueWork(NOW, if (runningNow || StorageWorker.running.get()) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, request)
         }.start()
+    }
+
+    /**
+     * After a sync: whether the backup has anything to do. What it saw at its last run changed, a run did not end well,
+     * or something waits to go up, come down or be removed; when in doubt, yes.
+     */
+    fun needed(context: Context): Boolean {
+        val prefs = AppPrefs(context)
+        if (prefs.storagePaused || prefs.session == null) return false
+        if (prefs.storage == null) return true
+        val runState = context.getSharedPreferences(StorageWorker.RUN_STATE, Context.MODE_PRIVATE)
+        if (runState.getBoolean("unfinished", false)) return true
+        if (prefs.storageReport?.status != "ok") return true
+        if (!LocalFiles.ready.value || !runState.contains(StorageWorker.KEY_SEEN) || runState.getLong(StorageWorker.KEY_SEEN, 0L) != LocalFiles.stateStamp) return true
+        if (Changed.any(context) || Changed.manifestOwed(context) || prefs.downloadAllOriginals) return true
+        if (StorageEngine.manifestsDue(prefs)) return true
+        val cache = com.opensolr.photos.data.PhotoCache.of(context)
+        if (cache.deletedInRemote(1).isNotEmpty() || cache.anyWithoutBackupCopy()) return true
+        val local = com.opensolr.photos.media.MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))?.keys ?: return true
+        return cache.restorePendingCount { id -> id !in local && !LocalFiles.has(id) } > 0
     }
 
     fun runLater(context: Context, delayMs: Long) {

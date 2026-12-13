@@ -25,22 +25,60 @@ object LocalFiles {
 
     private val lock = Any()
 
+    // what the last full build was made from; null: build again
+    @Volatile private var builtFrom: Long? = null
+
+    /** The clone's files and this phone's files as the last full build saw them: the same number, nothing for the backup to do. */
+    @Volatile var stateStamp: Long = 0L
+        private set
+
     fun has(id: String): Boolean = ids.containsKey(id)
 
     fun mediaId(id: String): Long? = ids[id]
 
-    fun add(found: Map<String, Long>) { found.forEach { (k, v) -> ids[k] = v } }
+    fun add(found: Map<String, Long>) {
+        builtFrom = null
+        found.forEach { (k, v) -> ids[k] = v }
+    }
+
+    fun remove(id: String) {
+        builtFrom = null
+        ids.remove(id)
+    }
 
     private val copySuffix = Regex("^(.*) \\(\\d+\\)(\\.[^./]+)$")
+
+    private fun mix(value: Long): Long {
+        var z = value + -7046029254386353131L
+        z = (z xor (z ushr 30)) * -4658895280553007687L
+        z = (z xor (z ushr 27)) * -7723592293110705685L
+        return z xor (z ushr 31)
+    }
+
+    private fun stampOf(id: String, vararg parts: Long): Long {
+        var h = mix(id.hashCode().toLong())
+        parts.forEach { h = mix(h xor it) }
+        return h
+    }
 
     /** [scanned]: the synced folders when the caller has just read them. */
     fun refresh(context: Context, scanned: Map<String, LocalPhoto>? = null) {
         synchronized(lock) {
             val cache = PhotoCache.of(context)
+            val prefs = com.opensolr.photos.data.AppPrefs(context)
+            val generation = MediaScanner.generation(context)
             val present = HashMap<String, Long>()
-            val synced = scanned ?: MediaScanner.scan(context, com.opensolr.photos.data.AppPrefs(context).folders, cache.aliases(), ScanOptions.of(context))
+            val synced = scanned ?: MediaScanner.scan(context, prefs.folders, cache.aliases(), ScanOptions.of(context))
             synced?.values?.forEach { present[it.id] = it.mediaId }
-            val docs = cache.docFiles().filterKeys { it !in present }
+            val all = cache.docFiles()
+            // the inputs of the build, order-free: when none changed since the last build, its answer stands
+            var inputs = mix(generation) xor mix(prefs.folders.sorted().joinToString("\u0001").hashCode().toLong()) xor (if (StorageEngine.anyFolder()) 1L else 2L)
+            var inputSum = 0L
+            present.forEach { (id, mid) -> inputSum += stampOf(id, 1L, mid) }
+            all.forEach { (id, d) -> inputSum += stampOf(id, 2L, d.mediaId, d.path.hashCode().toLong(), d.size, d.remotePath?.hashCode()?.toLong() ?: -1L, d.remoteBytes) }
+            inputs = mix(inputs xor inputSum xor all.size.toLong() xor (present.size.toLong() shl 32))
+            if (generation >= 0 && synced != null && ready.value && builtFrom == inputs) return
+            val docs = all.filterKeys { it !in present }
             // where the file can be: the path the clone has, the same without a " (n)", and where a restore writes it
             fun places(d: PhotoCache.DocFile): List<String> {
                 val out = ArrayList<String>(3)
@@ -51,41 +89,57 @@ object LocalFiles {
                 d.remotePath?.let { out += StorageEngine.placedPaths(it) }
                 return out
             }
+            val placesOf = HashMap<String, List<String>>(docs.size * 2)
             val wanted = HashSet<String>()
-            docs.values.forEach { wanted += places(it) }
-            val files = filesByPath(context, wanted)
+            docs.forEach { (id, d) -> places(d).also { placesOf[id] = it; wanted += it } }
+            val (files, whole) = filesByPath(context, wanted)
             val fixes = ArrayList<Triple<String, Long, String>>()
             docs.forEach { (id, d) ->
                 // the same file: a path it can be at, and its size (a different photo of the same name is not it)
-                val found = places(d).firstNotNullOfOrNull { path ->
+                val found = placesOf[id].orEmpty().firstNotNullOfOrNull { path ->
                     files[path]?.takeIf { f -> d.size <= 0 || f.second == d.size || f.second == d.remoteBytes }?.let { path to it.first }
                 } ?: return@forEach
                 present[id] = found.second
                 // the clone follows the file it really is now
                 if (found.second != d.mediaId || found.first != d.path) fixes += Triple(id, found.second, found.first)
             }
-            fixes.forEach { (id, mid, path) -> runCatching { cache.relocateDoc(id, mid, path) } }
+            var fixed = true
+            fixes.forEach { (id, mid, path) -> if (runCatching { cache.relocateDoc(id, mid, path) }.isFailure) fixed = false }
             // only what changed, added in one write: a write per file into the screen's state costs seconds on a big library
             ids.keys.filter { it !in present }.forEach { ids.remove(it) }
             val changed = present.filter { (k, v) -> ids[k] != v }
             if (changed.isNotEmpty()) ids.putAll(changed)
             ready.value = true
+            // the stamp of what this build leaves: the clone with its fixes written, and every file found here
+            var after = 0L
+            val fixOf = fixes.associateBy { it.first }
+            all.forEach { (id, d) ->
+                val fix = fixOf[id]
+                after += stampOf(id, 2L, fix?.second ?: d.mediaId, (fix?.third ?: d.path).hashCode().toLong(), d.size, d.remotePath?.hashCode()?.toLong() ?: -1L, d.remoteBytes)
+            }
+            var found = 0L
+            present.forEach { (id, mid) -> found += stampOf(id, 3L, mid) }
+            stateStamp = mix(after xor found xor all.size.toLong() xor (present.size.toLong() shl 32))
+            // the next call is answered from here only when the clone it reads is the one this build left; never after a failed read
+            builtFrom = if (generation >= 0 && synced != null && whole && fixed && fixes.isEmpty()) inputs else null
         }
     }
 
     /** path -> (current MediaStore id, size), for every kind of file, in chunks. */
     @Suppress("DEPRECATION")
-    private fun filesByPath(context: Context, paths: Collection<String>): Map<String, Pair<Long, Long>> {
+    private fun filesByPath(context: Context, paths: Collection<String>): Pair<Map<String, Pair<Long, Long>>, Boolean> {
         val out = HashMap<String, Pair<Long, Long>>()
+        var whole = true
         paths.chunked(400).forEach { batch ->
             val marks = batch.joinToString(",") { "?" }
-            runCatching {
+            val answered = runCatching {
                 context.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.SIZE),
                     "${MediaStore.MediaColumns.DATA} IN ($marks)", batch.toTypedArray(), null)?.use { c ->
                     while (c.moveToNext()) out[c.getString(1)] = c.getLong(0) to c.getLong(2)
-                }
-            }
+                } != null
+            }.getOrDefault(false)
+            if (!answered) whole = false
         }
-        return out
+        return out to whole
     }
 }

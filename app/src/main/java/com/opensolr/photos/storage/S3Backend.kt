@@ -90,9 +90,19 @@ class S3Backend(private val config: StorageConfig) : Backend {
     override fun list(path: String): List<String> {
         val prefix = if (path.isEmpty()) "" else path.trimEnd('/') + "/"
         val out = ArrayList<String>()
-        listObjects(prefix, "/") { key, isPrefix ->
+        listObjects(prefix, "/") { key, _, _ ->
             val name = key.removePrefix(prefix).trimEnd('/')
             if (name.isNotEmpty()) out += name
+        }
+        return out
+    }
+
+    override fun listSizes(path: String): Map<String, Long> {
+        val prefix = if (path.isEmpty()) "" else path.trimEnd('/') + "/"
+        val out = LinkedHashMap<String, Long>()
+        listObjects(prefix, "/") { key, isPrefix, size ->
+            val name = key.removePrefix(prefix)
+            if (!isPrefix && name.isNotEmpty() && !name.contains('/') && size >= 0) out[name] = size
         }
         return out
     }
@@ -106,7 +116,7 @@ class S3Backend(private val config: StorageConfig) : Backend {
     override fun deleteTree(path: String) {
         val prefix = path.trimEnd('/') + "/"
         val keys = ArrayList<String>()
-        listObjects(prefix, null) { key, isPrefix -> if (!isPrefix) keys += key }
+        listObjects(prefix, null) { key, isPrefix, _ -> if (!isPrefix) keys += key }
         deleteMany(keys)
     }
 
@@ -132,7 +142,7 @@ class S3Backend(private val config: StorageConfig) : Backend {
     override fun close() {}
 
     /** Every object (or, with [delimiter], every object and common prefix) under [prefix], page by page. */
-    private fun listObjects(prefix: String, delimiter: String?, each: (key: String, isPrefix: Boolean) -> Unit) {
+    private fun listObjects(prefix: String, delimiter: String?, each: (key: String, isPrefix: Boolean, size: Long) -> Unit) {
         var token: String? = null
         do {
             val query = LinkedHashMap<String, String>()
@@ -151,20 +161,25 @@ class S3Backend(private val config: StorageConfig) : Backend {
             var tag = ""
             var inPrefixes = false
             var truncated = false
+            var key: String? = null
+            var size = -1L
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
                 when (event) {
                     XmlPullParser.START_TAG -> {
                         tag = parser.name
                         if (tag == "CommonPrefixes") inPrefixes = true
+                        if (tag == "Contents") { key = null; size = -1L }
                     }
                     XmlPullParser.END_TAG -> {
                         if (parser.name == "CommonPrefixes") inPrefixes = false
+                        if (parser.name == "Contents") key?.let { each(it, false, size) }
                         tag = ""
                     }
                     XmlPullParser.TEXT -> when (tag) {
-                        "Key" -> each(parser.text, false)
-                        "Prefix" -> if (inPrefixes) each(parser.text, true)
+                        "Key" -> key = parser.text
+                        "Size" -> size = parser.text.trim().toLongOrNull() ?: -1L
+                        "Prefix" -> if (inPrefixes) each(parser.text, true, -1L)
                         "IsTruncated" -> truncated = parser.text.trim() == "true"
                         "NextContinuationToken" -> token = parser.text.trim()
                     }

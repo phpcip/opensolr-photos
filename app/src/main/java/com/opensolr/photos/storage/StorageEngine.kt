@@ -41,6 +41,7 @@ class StorageEngine(private val context: Context) {
     private val cache = PhotoCache.of(context)
 
     private class StoppedException : Exception()
+    private class YieldException : Exception()
     private class LowBatteryException : Exception()
     private class MeteredException : Exception()
 
@@ -73,8 +74,9 @@ class StorageEngine(private val context: Context) {
                     prefs.manifestsReadAt = 0L
                     sp.edit().putBoolean("manifest_sweep_3350", true).apply()
                 }
-                val names = backend.list(layout.home).filter { it.startsWith("manifest-") && it.endsWith(".jsonl") }
-                val sizes = names.associateWith { backend.stat(layout.home + "/" + it) ?: -1L }
+                // one listing gives every manifest with its size
+                val sizes = backend.listSizes(layout.home).filterKeys { it.startsWith("manifest-") && it.endsWith(".jsonl") }
+                val names = sizes.keys.toList()
                 val full = prefs.manifestsReadAt == 0L || System.currentTimeMillis() - prefs.manifestsReadAt > MANIFEST_MAX_AGE_MS
                 val own = "manifest-$device.jsonl"
                 val changed = if (full) names else names.filter { it != own && sizes[it] != known.optLong(it, -2L) }
@@ -299,6 +301,8 @@ class StorageEngine(private val context: Context) {
             throw e
         } catch (e: StoppedException) {
             return report("stopped", uploaded, restored, failed)
+        } catch (e: YieldException) {
+            return report(YIELDED, uploaded, restored, failed)
         } catch (e: LowBatteryException) {
             return report("waiting_battery", uploaded, restored, failed)
         } catch (e: MeteredException) {
@@ -790,6 +794,8 @@ class StorageEngine(private val context: Context) {
     // the stop is seen at once; the battery and the network are asked of the system every few seconds, not per file
     private fun guard() {
         if (StorageWorker.stopRequested.get()) throw StoppedException()
+        // a sync waits for its turn: the run gives way here and carries on after it
+        if (StorageWorker.yieldRequested.get()) throw YieldException()
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - checkedAt < GUARD_EVERY_MS) return
         checkBattery()
@@ -861,6 +867,12 @@ class StorageEngine(private val context: Context) {
 
         /** Every path an earlier run may have written the file to: with access to every folder and without it. */
         @Suppress("DEPRECATION")
+        const val YIELDED = "yielded"
+
+        /** The other phones' manifests are read whole at least once a day. */
+        fun manifestsDue(prefs: AppPrefs): Boolean =
+            prefs.manifestsReadAt == 0L || System.currentTimeMillis() - prefs.manifestsReadAt > MANIFEST_MAX_AGE_MS
+
         fun placedPaths(remotePath: String): List<String> {
             val folder = remotePath.substringBeforeLast('/', "").trim('/')
             val name = remotePath.substringAfterLast('/')
