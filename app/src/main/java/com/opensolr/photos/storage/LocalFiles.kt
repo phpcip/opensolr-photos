@@ -71,8 +71,10 @@ object LocalFiles {
             val synced = scanned ?: MediaScanner.scan(context, prefs.folders, cache.aliases(), ScanOptions.of(context))
             synced?.values?.forEach { present[it.id] = it.mediaId }
             val all = cache.docFiles()
+            // asked of Android once for the whole walk, never once per document
+            val anyFolder = StorageEngine.anyFolder()
             // the inputs of the build, order-free: when none changed since the last build, its answer stands
-            var inputs = mix(generation) xor mix(prefs.folders.sorted().joinToString("\u0001").hashCode().toLong()) xor (if (StorageEngine.anyFolder()) 1L else 2L)
+            var inputs = mix(generation) xor mix(prefs.folders.sorted().joinToString("\u0001").hashCode().toLong()) xor (if (anyFolder) 1L else 2L)
             var inputSum = 0L
             present.forEach { (id, mid) -> inputSum += stampOf(id, 1L, mid) }
             all.forEach { (id, d) -> inputSum += stampOf(id, 2L, d.mediaId, d.path.hashCode().toLong(), d.size, d.remotePath?.hashCode()?.toLong() ?: -1L, d.remoteBytes) }
@@ -86,7 +88,7 @@ object LocalFiles {
                     out += d.path
                     copySuffix.matchEntire(d.path)?.let { m -> out += m.groupValues[1] + m.groupValues[2] }
                 }
-                d.remotePath?.let { out += StorageEngine.placedPaths(it) }
+                d.remotePath?.let { out += StorageEngine.placedPaths(it, anyFolder) }
                 return out
             }
             val placesOf = HashMap<String, List<String>>(docs.size * 2)

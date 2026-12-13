@@ -828,13 +828,16 @@ class StorageEngine(private val context: Context) {
             else -> "image/jpeg"
         }
 
-        /** With All files access (or before Android 10) a file can go into any folder: the very one it had on the other phone. */
+        /**
+         * With All files access (or before Android 10) a file can go into any folder: the very one it had on the other phone.
+         * Each call is a question to Android (a slow one on some phones): a loop asks once and passes the answer on.
+         */
         fun anyFolder(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager())
 
         /** The folder a file of the backend is written into: its own where Android allows the kind there, else one of the same name under Movies, Documents or Pictures. */
-        fun placedFolder(folder: String, name: String): String {
-            if (anyFolder() && folder.isNotBlank()) return folder.trim('/') + "/"
+        fun placedFolder(folder: String, name: String, any: Boolean = anyFolder()): String {
+            if (any && folder.isNotBlank()) return folder.trim('/') + "/"
             return keptFolder(folder, name)
         }
 
@@ -862,23 +865,27 @@ class StorageEngine(private val context: Context) {
         fun placedPath(remotePath: String): String {
             val folder = remotePath.substringBeforeLast('/', "").trim('/')
             val name = remotePath.substringAfterLast('/')
-            return android.os.Environment.getExternalStorageDirectory().absolutePath + "/" + placedFolder(folder, name) + name
+            return sharedRoot + "/" + placedFolder(folder, name) + name
         }
 
-        /** Every path an earlier run may have written the file to: with access to every folder and without it. */
-        @Suppress("DEPRECATION")
         const val YIELDED = "yielded"
+
+        /** The phone's shared storage (/storage/emulated/0), asked of Android once: every ask is a call into the system, slow on some phones. */
+        @Suppress("DEPRECATION")
+        val sharedRoot: String by lazy { android.os.Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') }
 
         /** The other phones' manifests are read whole at least once a day. */
         fun manifestsDue(prefs: AppPrefs): Boolean =
             prefs.manifestsReadAt == 0L || System.currentTimeMillis() - prefs.manifestsReadAt > MANIFEST_MAX_AGE_MS
 
-        fun placedPaths(remotePath: String): List<String> {
+        /** Every path an earlier run may have written the file to: with access to every folder and without it. [any]: [anyFolder], asked once by a caller that walks many. */
+        @Suppress("DEPRECATION")
+        fun placedPaths(remotePath: String, any: Boolean = anyFolder()): List<String> {
             val folder = remotePath.substringBeforeLast('/', "").trim('/')
             val name = remotePath.substringAfterLast('/')
-            val root = android.os.Environment.getExternalStorageDirectory().absolutePath + "/"
+            val root = "$sharedRoot/"
             return listOfNotNull(
-                root + placedFolder(folder, name) + name,
+                root + placedFolder(folder, name, any) + name,
                 folder.takeIf { it.isNotBlank() }?.let { root + it + "/" + name },
                 root + keptFolder(folder, name) + name,
             ).distinct()
