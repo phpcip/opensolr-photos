@@ -152,6 +152,49 @@ class SyncEngine(private val context: Context) {
     }
 
     /**
+     * Files of this phone that got an id of their own as if another phone's file had their name, although the
+     * first item is this very file of this phone (the same place, the same id on the phone, the same moment taken):
+     * the camera wrote its final picture over the first one after it was sent. The second item leaves the index,
+     * the backend and the other phones; the alias goes; the file is this phone's own first item again, and the
+     * comparison that follows sends it again with the picture it has now. True when any was undone.
+     */
+    private suspend fun dropFalseOwnAliases(local: Map<String, LocalPhoto>, solr: SolrClient): Boolean {
+        val aliases = cache.aliases().filter { (aliasId, ownId) -> aliasId != ownId }
+        if (aliases.isEmpty()) return false
+        val device = com.opensolr.photos.auth.AuthFlow.deviceId(context)
+        val firsts = cache.docFilesOf(aliases.keys)
+        val wrong = aliases.mapNotNull { (aliasId, ownId) ->
+            val photo = local[ownId]?.takeIf { it.parentId == null && it.page <= 1 } ?: return@mapNotNull null
+            // only the id the name rule gives this phone's file: a copy or a restored file stands for another item
+            if (ownId != MediaScanner.photoId(MediaScanner.folderKey(photo.folder) + photo.fileName + "@" + device)) return@mapNotNull null
+            val first = firsts[aliasId] ?: return@mapNotNull null
+            if (first.mediaId <= 0 || first.mediaId != photo.mediaId || first.path != photo.absolutePath) return@mapNotNull null
+            val takenFirst = cache.doc(aliasId)?.takenAt?.let { Actions.solrDateMillis(it) } ?: return@mapNotNull null
+            // the moment as Android tells it, or as the file's own time was read when it was sent
+            val sameMoment = (photo.dateTakenMs > 0 && kotlin.math.abs(takenFirst - photo.dateTakenMs) < 1000L) ||
+                (PhotoReader.takenAsIndexed(context, photo.uri)?.let { kotlin.math.abs(takenFirst - it) < 1000L } ?: false)
+            if (!sameMoment) return@mapNotNull null
+            aliasId to ownId
+        }
+        if (wrong.isEmpty()) return false
+        val second = wrong.map { it.second }.filter { cache.doc(it) != null }
+        if (second.isNotEmpty()) solr.delete(second, now = true)
+        cache.removeAliases(wrong.map { it.first })
+        cache.addSeen(wrong.map { it.first })
+        if (second.isNotEmpty()) {
+            // told to the account: the other phones drop it and its 720 px copy, the backup removes its files
+            cache.markDeleted(second, System.currentTimeMillis(), sent = false)
+            cache.dropDeleted(second)
+            second.forEach { id ->
+                com.opensolr.photos.storage.ClipThumbs.remove(context, id)
+                com.opensolr.photos.storage.CloudFiles.remove(context, id)
+                com.opensolr.photos.storage.LocalFiles.remove(id)
+            }
+        }
+        return true
+    }
+
+    /**
      * Clips that got an id of their own although they are the very file of another phone's document: the alias
      * goes, and the second document leaves the index and this phone. Nothing is told to the other phones: their
      * own file has the same name.
@@ -290,6 +333,8 @@ class SyncEngine(private val context: Context) {
                 // the very same file may have reached another phone too, and been indexed there a moment ago:
                 // its document is taken as it is, and nothing is read or sent a second time
                 val taken = takeFromIndex(solr, all)
+                // a file of this phone is known as this phone's from the moment its item is in the index
+                cache.addSeen(taken)
                 val batch = if (taken.isEmpty()) all else all.filter { it.id !in taken }
 
                 if (batteryPercent() < BATTERY_PAUSE_PERCENT) {
@@ -374,7 +419,7 @@ class SyncEngine(private val context: Context) {
                         null
                     }
                     results?.let { r ->
-
+                      val stored = ArrayList<String>(items.size)
                       cache.inTransaction {
                         items.forEachIndexed { k, item ->
                             val result = r.getOrNull(k)
@@ -382,6 +427,7 @@ class SyncEngine(private val context: Context) {
                                 failed++
                             } else {
                                 added++
+                                stored += item.photo.id
                                 cache.clearSkipped(item.photo.id)
 
                                 result.doc?.let { edits.storeDoc(item.photo.id, it, ownPlace = true) }
@@ -398,6 +444,8 @@ class SyncEngine(private val context: Context) {
                             }
                         }
                       }
+                      // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
+                      cache.addSeen(stored)
                     }
 
                 }
@@ -584,6 +632,12 @@ class SyncEngine(private val context: Context) {
                     ?: return null
             }
             prefs.clipAliasesChecked = true
+        }
+        // this phone's own file, rewritten by the camera after it was first sent, once got an id of its own as if another
+        // phone's: the second item goes everywhere and the file takes its own item back, sent again as it is now
+        if (dropFalseOwnAliases(local, solr)) {
+            local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
+                ?: return null
         }
         val seenBefore = cache.seenIds()
         if (adoptCopies(local, seenBefore)) {
