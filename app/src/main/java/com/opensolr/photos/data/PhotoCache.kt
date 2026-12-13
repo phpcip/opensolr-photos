@@ -669,6 +669,18 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
+    /** The documents of the clone at each of [paths]: path -> ids. */
+    fun docIdsAtPaths(paths: Collection<String>): Map<String, List<String>> {
+        val out = HashMap<String, MutableList<String>>()
+        paths.distinct().chunked(400).forEach { batch ->
+            val marks = batch.joinToString(",") { "?" }
+            readableDatabase.rawQuery("SELECT id, path FROM docs WHERE path IN ($marks)", batch.toTypedArray()).use { c ->
+                while (c.moveToNext()) out.getOrPut(c.getString(1)) { ArrayList() } += c.getString(0)
+            }
+        }
+        return out
+    }
+
     /** Which of [paths] a document of the clone points at. */
     fun docPathsAmong(paths: Collection<String>): Set<String> {
         val out = HashSet<String>()

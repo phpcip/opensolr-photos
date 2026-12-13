@@ -403,6 +403,15 @@ object MediaScanner {
 
     private val copyMark = Regex("^(.*) \\(\\d+\\)(\\.[^./]+)?$")
 
+    /**
+     * The name a file had before Android gave it an extension of its own when it was written: "IMG_0158.MOV.mp4"
+     * gives "IMG_0158.MOV". Null when the name carries one extension only.
+     */
+    fun beforeAddedExtension(name: String): String? {
+        val base = name.substringBeforeLast('.', "")
+        return base.takeIf { it.isNotEmpty() && it.substringAfterLast('.', "").let { ext -> ext.isNotEmpty() && ext.length <= 5 && !ext.contains(' ') } }
+    }
+
     /** The names [name] can be a copy of: "a (1) (2).pdf" gives "a (1).pdf", then "a.pdf". Empty when it carries no copy mark. */
     fun copyOrigins(name: String): List<String> {
         val out = ArrayList<String>(2)

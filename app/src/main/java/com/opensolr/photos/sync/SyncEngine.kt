@@ -195,6 +195,84 @@ class SyncEngine(private val context: Context) {
     }
 
     /**
+     * Files a restore wrote into this phone's folders, whose name Android extended ("IMG_0158.MOV" became
+     * "IMG_0158.MOV.mp4"), that an install did not know as the item's own file and sent as new items. Byte for byte
+     * the item's file, in the folder a restore writes it to: the new item leaves the index, the backend and the other
+     * phones, and the file is known by the item's id again. True when any was undone.
+     */
+    private suspend fun dropRestoredCopiesSentAsNew(local: Map<String, LocalPhoto>, solr: SolrClient): Boolean {
+        val candidates = local.values.filter { it.parentId == null && it.page <= 1 && MediaScanner.beforeAddedExtension(it.fileName) != null }
+            .filter { cache.doc(it.id) != null }
+        if (candidates.isEmpty()) return false
+        val bySize = cache.docsOfSizes(candidates.map { it.sizeBytes })
+        if (bySize.isEmpty()) return false
+        val root = com.opensolr.photos.storage.StorageEngine.sharedRoot + "/"
+        val found = ArrayList<Pair<String, String>>()
+        for (photo in candidates) {
+            val before = MediaScanner.beforeAddedExtension(photo.fileName) ?: continue
+            val here = MediaScanner.folderKey(photo.folder)
+            for ((rowId, path) in bySize[photo.sizeBytes] ?: continue) {
+                if (rowId == photo.id || rowId in local || path.substringAfterLast('/') != before) continue
+                val folder = MediaScanner.folderKey(path.removePrefix(root).substringBeforeLast('/', ""))
+                val placed = folder == here || com.opensolr.photos.storage.StorageEngine.isKeptElsewhere(folder, before, here)
+                if (!placed) continue
+                val doc = cache.doc(rowId) ?: continue
+                if (!sameFile(doc, photo)) continue
+                found += photo.id to rowId
+                break
+            }
+        }
+        if (found.isEmpty()) return false
+        val second = found.map { it.first }
+        solr.delete(second, now = true)
+        // told to the account: the other phones drop it and its 720 px copy, the backup removes what was sent of it
+        cache.markDeleted(second, System.currentTimeMillis(), sent = false)
+        cache.dropDeleted(second)
+        second.forEach { id ->
+            com.opensolr.photos.storage.ClipThumbs.remove(context, id)
+            com.opensolr.photos.storage.CloudFiles.remove(context, id)
+            com.opensolr.photos.storage.LocalFiles.remove(id)
+        }
+        found.forEach { (fileId, itemId) -> cache.putAlias(fileId, itemId) }
+        return true
+    }
+
+    /**
+     * Other items of this phone's own files: the same place, the same id on the phone, byte for byte the same file,
+     * under an id this install does not give it (an earlier install of the app, signed otherwise, named this phone
+     * differently). They leave the index, the backend and the other phones. Returns how many went.
+     */
+    private suspend fun dropOldItemsOfOwnFiles(local: Map<String, LocalPhoto>, solr: SolrClient): Int {
+        val own = local.values.filter { it.parentId == null && it.page <= 1 && it.kind != com.opensolr.photos.media.Kind.PDF }
+        if (own.isEmpty()) return 0
+        val atPaths = cache.docIdsAtPaths(own.map { it.absolutePath })
+        if (atPaths.values.none { ids -> ids.size > 1 }) return 0
+        val files = cache.docFilesOf(atPaths.values.flatten())
+        val extra = ArrayList<String>()
+        for (photo in own) {
+            val ids = atPaths[photo.absolutePath]?.takeIf { it.size > 1 } ?: continue
+            for (id in ids) {
+                if (id == photo.id || id in local) continue
+                val file = files[id] ?: continue
+                if (file.mediaId <= 0 || file.mediaId != photo.mediaId) continue
+                val doc = cache.doc(id) ?: continue
+                if (doc.fileHash == null || !sameFile(doc, photo)) continue
+                extra += id
+            }
+        }
+        if (extra.isEmpty()) return 0
+        solr.delete(extra, now = true)
+        cache.markDeleted(extra, System.currentTimeMillis(), sent = false)
+        cache.dropDeleted(extra)
+        extra.forEach { id ->
+            com.opensolr.photos.storage.ClipThumbs.remove(context, id)
+            com.opensolr.photos.storage.CloudFiles.remove(context, id)
+            com.opensolr.photos.storage.LocalFiles.remove(id)
+        }
+        return extra.size
+    }
+
+    /**
      * Clips that got an id of their own although they are the very file of another phone's document: the alias
      * goes, and the second document leaves the index and this phone. Nothing is told to the other phones: their
      * own file has the same name.
@@ -639,6 +717,14 @@ class SyncEngine(private val context: Context) {
             local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
                 ?: return null
         }
+        // a file a restore wrote (Android added an extension to its name) that an install did not know as the item's own
+        // file and sent as a new item: the new item goes everywhere and the file is the item's own again
+        if (dropRestoredCopiesSentAsNew(local, solr)) {
+            local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
+                ?: return null
+        }
+        // items an earlier install of this app made for this phone's own files, under an id this install does not give them
+        dropOldItemsOfOwnFiles(local, solr)
         val seenBefore = cache.seenIds()
         if (adoptCopies(local, seenBefore)) {
             local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
@@ -961,7 +1047,12 @@ class SyncEngine(private val context: Context) {
         var taken = false
         for (photo in strangers) {
             val rows = bySize[photo.sizeBytes] ?: continue
-            val names = HashSet<String>().apply { add(photo.fileName); addAll(MediaScanner.copyOrigins(photo.fileName)) }
+            // its own name, the names it can be a copy of, and the name it had before Android added an extension when a restore wrote it
+            val names = HashSet<String>().apply {
+                add(photo.fileName)
+                addAll(MediaScanner.copyOrigins(photo.fileName))
+                MediaScanner.beforeAddedExtension(photo.fileName)?.let { add(it) }
+            }
             val isPdf = photo.kind == com.opensolr.photos.media.Kind.PDF
             val tried = HashSet<String>()
             for ((rowId, path) in rows) {

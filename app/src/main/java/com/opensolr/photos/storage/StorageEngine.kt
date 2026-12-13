@@ -699,8 +699,8 @@ class StorageEngine(private val context: Context) {
             @Suppress("DEPRECATION")
             val root = android.os.Environment.getExternalStorageDirectory()
             val dir = File(root, target).apply { mkdirs() }
-            // the same file already there (an earlier run, or the phone had it): used as it is, never written twice
-            File(dir, name).takeIf { it.exists() && it.length() == size }?.let { same ->
+            // the same file already there (an earlier run, or the phone had it, under the name Android may have extended): used as it is, never written twice
+            (listOf(name) + addedExtensionNames(name)).map { File(dir, it) }.firstOrNull { it.exists() && it.length() == size }?.let { same ->
                 val found = MediaScanner.findByPath(context, same.absolutePath)
                 if (found != null) return Written(target, same.name, found.mediaId, same.absolutePath, same.length(), false, Uri.fromFile(same))
             }
@@ -729,12 +729,14 @@ class StorageEngine(private val context: Context) {
             put(MediaStore.MediaColumns.RELATIVE_PATH, target)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        // the same file already there (written by an earlier run): used as it is, never written twice
-        resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA),
-            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(target, name), null)?.use { c ->
-            if (c.moveToFirst() && c.getLong(1) == size) {
-                @Suppress("DEPRECATION")
-                return Written(target, name, c.getLong(0), c.getString(2).orEmpty(), size, false, android.content.ContentUris.withAppendedId(collection, c.getLong(0)))
+        // the same file already there (written by an earlier run, under the name Android may have extended): used as it is, never written twice
+        for (shown in listOf(name) + addedExtensionNames(name)) {
+            resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(target, shown), null)?.use { c ->
+                if (c.moveToFirst() && c.getLong(1) == size) {
+                    @Suppress("DEPRECATION")
+                    return Written(target, shown, c.getLong(0), c.getString(2).orEmpty(), size, false, android.content.ContentUris.withAppendedId(collection, c.getLong(0)))
+                }
             }
         }
         // written straight into the pending item: a run cut short leaves it pending, and the next run removes it
@@ -884,12 +886,18 @@ class StorageEngine(private val context: Context) {
             val folder = remotePath.substringBeforeLast('/', "").trim('/')
             val name = remotePath.substringAfterLast('/')
             val root = "$sharedRoot/"
-            return listOfNotNull(
+            val paths = listOfNotNull(
                 root + placedFolder(folder, name, any) + name,
                 folder.takeIf { it.isNotBlank() }?.let { root + it + "/" + name },
                 root + keptFolder(folder, name) + name,
             ).distinct()
+            // where Android gave the written file an extension of its own ("IMG_0158.MOV.mp4")
+            return paths + addedExtensionNames(name).flatMap { extended -> paths.map { it.removeSuffix(name) + extended } }
         }
+
+        /** The names Android may have given a file written as [name]: a clip that is not an mp4 gets ".mp4" added. */
+        fun addedExtensionNames(name: String): List<String> =
+            if (mimeOf(name).startsWith("video/") && !name.endsWith(".mp4", ignoreCase = true)) listOf("$name.mp4") else emptyList()
 
         const val RESTORE_EDGE = 1280
         const val FULL_HD_EDGE = 1920
