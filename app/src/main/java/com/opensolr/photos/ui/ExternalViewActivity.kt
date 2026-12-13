@@ -68,7 +68,12 @@ class ExternalViewActivity : ComponentActivity() {
             runCatching { contentResolver.getType(uri) }.getOrNull(),
             android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()),
         ).firstOrNull { it != null && isMedia(it) }.orEmpty()
-        setContent { ExternalView(uri, mime, name) }
+        setContent {
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalHapticFeedback provides androidx.compose.runtime.remember(view) { TapFeedback(view) },
+            ) { ExternalView(uri, mime, name) }
+        }
     }
 
     private fun displayName(uri: Uri): String =

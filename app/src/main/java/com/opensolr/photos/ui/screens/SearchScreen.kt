@@ -2346,6 +2346,8 @@ internal fun FilterGroup(title: String, active: Int, open: Boolean, onToggle: ()
     }
 }
 
+private val HELD_SETTLING = -1 to -1
+
 @Composable
 private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>) {
     val p = LocalPalette.current
@@ -2357,6 +2359,9 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
     LaunchedEffect(dragging) { GridMotion.scroller.value = dragging }
 
     var aimed by remember { mutableIntStateOf(-1) }
+    // where the finger holds the handle, 0..1; after the finger lifts the handle stays there until the list moves
+    var fingerAt by remember { mutableFloatStateOf(-1f) }
+    var heldAt by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     var lastInto by remember { mutableFloatStateOf(0f) }
     var scrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -2435,9 +2440,13 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             if (!canTravel || map.size < 2) 0f
             else {
                 val lastRow = map.size - 2
-                val px = if (dragging && aimed >= 0) map[aimed.coerceIn(0, lastRow)]
-                else map[gridState.firstVisibleItemIndex.coerceIn(0, lastRow)] + gridState.firstVisibleItemScrollOffset
-                (px / scrollableNow).coerceIn(0f, 1f)
+                val held = heldAt
+                val still = held == HELD_SETTLING || held == (gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset)
+                if (fingerAt >= 0f && (dragging || still)) fingerAt
+                else {
+                    val px = map[gridState.firstVisibleItemIndex.coerceIn(0, lastRow)] + gridState.firstVisibleItemScrollOffset
+                    (px / scrollableNow).coerceIn(0f, 1f)
+                }
             }
         }
     }
@@ -2460,6 +2469,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             if (now.isEmpty()) return
             val last = now.lastIndex
             val at = if (travelPx <= 0f) 0f else ((y - halfThumbPx) / travelPx).coerceIn(0f, 1f)
+            fingerAt = at
 
             val tops = topsNow
             val wanted = at * scrollableNow
@@ -2498,6 +2508,18 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             scrollJob = scope.launch { gridState.scrollToItem(target, into.roundToInt()) }
         }
 
+        // the finger lifts: the handle stays where it was let go, and the list where it was taken; only a scroll of the list moves them again
+        fun letGo() {
+            heldAt = HELD_SETTLING
+            dragging = false
+            aimed = -1
+            val last = scrollJob
+            scope.launch {
+                last?.join()
+                heldAt = gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            }
+        }
+
         // only the visible handle answers the finger; the rest of the edge belongs to the grid
         if (dragging || alpha > 0f) Box(
             Modifier
@@ -2514,14 +2536,12 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                                 dragging = true
                                 aimAt(fingerY)
                             },
-                            onDragEnd = { dragging = false; aimed = -1 },
-                            onDragCancel = { dragging = false; aimed = -1 },
+                            onDragEnd = { letGo() },
+                            onDragCancel = { letGo() },
                             onVerticalDrag = { change, amount -> change.consume(); fingerY += amount; aimAt(fingerY) },
                         )
                     } finally {
-
-                        dragging = false
-                        aimed = -1
+                        if (dragging) letGo()
                     }
                 },
         )

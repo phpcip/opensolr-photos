@@ -1,46 +1,34 @@
 package com.opensolr.photos.ui
 
-import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
+/**
+ * Every touch the app answers is felt the same way: the phone's short tick, never a buzz. The names stay for the
+ * callers; the feel is one.
+ */
 object Haptics {
 
     @Volatile
     var enabled: Boolean = true
 
-    fun tick(view: View, strong: Boolean) {
+    private fun play(view: View) {
         if (!enabled) return
-        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (strong) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
-        } else {
-            if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK
-        }
-        view.performHapticFeedback(constant)
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
-    fun thud(view: View) {
-        if (!enabled) return
-        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.LONG_PRESS
-        }
-        view.performHapticFeedback(constant)
-    }
+    fun tick(view: View, strong: Boolean) = play(view)
 
-    fun tap(view: View) {
-        if (!enabled) return
-        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-    }
+    fun thud(view: View) = play(view)
 
-    fun toggle(view: View, on: Boolean) {
-        if (!enabled) return
-        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            if (on) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
-        } else {
-            HapticFeedbackConstants.VIRTUAL_KEY
-        }
-        view.performHapticFeedback(constant)
-    }
+    fun tap(view: View) = play(view)
+
+    fun toggle(view: View, on: Boolean) = play(view)
+}
+
+/** What Compose plays by itself (a long press, a text handle moved) is the same tap. */
+class TapFeedback(private val view: View) : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Haptics.tap(view)
 }

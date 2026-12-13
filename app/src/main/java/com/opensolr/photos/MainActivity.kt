@@ -26,9 +26,14 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         setContent {
             OpensolrPhotosTheme {
-                AppRoot(viewModel)
-                // composed after the screens, so with the keyboard up it answers back before any of them
-                com.opensolr.photos.ui.KeyboardBack()
+                val view = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalHapticFeedback provides androidx.compose.runtime.remember(view) { com.opensolr.photos.ui.TapFeedback(view) },
+                ) {
+                    AppRoot(viewModel)
+                    // composed after the screens, so with the keyboard up it answers back before any of them
+                    com.opensolr.photos.ui.KeyboardBack()
+                }
             }
         }
     }
