@@ -72,6 +72,8 @@ object SyncScheduler {
     /** The owner started something: the pause is over. */
     fun resume(context: Context) {
         com.opensolr.photos.data.AppPrefs(context).syncPaused = false
+        // stopping took the scheduled syncs away too: they are set again
+        applySchedule(context, com.opensolr.photos.data.AppPrefs(context).schedule)
     }
 
     private fun paused(context: Context): Boolean = com.opensolr.photos.data.AppPrefs(context).syncPaused

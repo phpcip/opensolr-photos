@@ -127,6 +127,17 @@ class StorageEngine(private val context: Context) {
             // the whole backed-up library is this phone's, whatever folders it syncs: hidden photos come back
             if (cache.unparkBackedUp() > 0) prefs.cloneComplete = true
 
+            // a phone new to the account becomes the one the photos came from: the originals come down by themselves,
+            // once, where there is room for all of them; where there is not, the small copies stay and the button is there
+            if (prefs.originalsAtFirst) {
+                val (count, bytes) = cache.cloudOnlyTotals()
+                if (count > 0) {
+                    if (com.opensolr.photos.ui.Actions.freeBytes() > bytes + bytes / 10 + ROOM_LEFT) {
+                        prefs.downloadTotal = count.toInt(); prefs.downloadDone = 0; prefs.downloadAllOriginals = true
+                    }
+                    prefs.originalsAtFirst = false
+                }
+            }
             // originals asked for in bulk (before a change or a clear) come down first
             if (prefs.downloadAllOriginals) {
                 val left = cache.cloudOnlyTotals().first.toInt()
@@ -270,7 +281,7 @@ class StorageEngine(private val context: Context) {
                             runCatching { backend.delete(layout.webThumb(item.id)) }
                             Changed.done(context, item.id)
                         }
-                        cache.putRemote(listOf(PhotoCache.Remote(item.id, device, sent.first, sent.second, item.folder.trim('/') + "/" + item.fileName, sent.third, System.currentTimeMillis())))
+                        cache.putRemote(listOf(PhotoCache.Remote(item.id, device, sent.first, sent.second, item.folder.trim('/') + "/" + item.fileName, sent.third, System.currentTimeMillis(), photo.modifiedSec)))
                         Changed.manifestOwed(context, true)
                         true
                     } catch (e: UnreadableException) {
@@ -476,7 +487,7 @@ class StorageEngine(private val context: Context) {
         val id = json.optString("id")
         val path = json.optString("path")
         if (!Regex("^[a-f0-9]{32}$").matches(id) || path.isBlank()) return null
-        return PhotoCache.Remote(id, device, json.optString("kind").ifBlank { StorageConfig.QUALITY_ORIGINAL }, json.optLong("bytes"), path, json.optString("md5").ifBlank { null }, json.optLong("at"))
+        return PhotoCache.Remote(id, device, json.optString("kind").ifBlank { StorageConfig.QUALITY_ORIGINAL }, json.optLong("bytes"), path, json.optString("md5").ifBlank { null }, json.optLong("at"), json.optLong("mod"))
     }
 
     /** This phone's manifest, rewritten whole from the clone: one line per photo it sent. */
@@ -487,7 +498,7 @@ class StorageEngine(private val context: Context) {
         try {
             tmp.bufferedWriter().use { out ->
                 cache.forEachRemoteOfDevice(device) { r ->
-                    out.write(JSONObject().put("id", r.id).put("path", r.path).put("kind", r.kind).put("bytes", r.bytes).put("md5", r.md5 ?: "").put("at", r.at).toString())
+                    out.write(JSONObject().put("id", r.id).put("path", r.path).put("kind", r.kind).put("bytes", r.bytes).put("md5", r.md5 ?: "").put("at", r.at).put("mod", r.modified).toString())
                     out.newLine()
                 }
             }
@@ -588,7 +599,7 @@ class StorageEngine(private val context: Context) {
         val size = remote.bytes.takeIf { it > 0 } ?: backend.stat(mainPath) ?: throw NotFoundException(mainPath)
         // the md5 is worked out as the bytes come down (a clip is known by its partial hash, read after)
         val digest = if (isClip) null else MessageDigest.getInstance("MD5")
-        val written = writeIntoFolders(folder, name, size, ofRun) { out ->
+        val written = writeIntoFolders(folder, name, size, ofRun, ownDateOf(remote)) { out ->
             backend.get(mainPath, digest?.let { java.security.DigestOutputStream(out, it) } ?: out)
         }
         // the file's identity as the sync reads it: a clip's partial hash, the md5 of anything else
@@ -736,7 +747,46 @@ class StorageEngine(private val context: Context) {
      * The file of [folder]/[name], [size] bytes, in the phone's folders: the same file already there is used as it
      * is; else [fill] writes it, straight into its place where Android hands one out.
      */
-    private fun writeIntoFolders(folder: String, name: String, size: Long, ofRun: Boolean, fill: (java.io.OutputStream) -> Unit): Written {
+    /** When the file was last written on the phone it came from, in ms; 0 when nobody knows. */
+    private fun ownDateOf(remote: PhotoCache.Remote): Long =
+        if (remote.modified > 0) remote.modified * 1000L
+        else cache.doc(remote.id)?.json?.let { runCatching { JSONObject(it).optString("modified_at") }.getOrNull() }?.ifBlank { null }
+            ?.let { com.opensolr.photos.ui.Actions.solrDateMillis(it) } ?: 0L
+
+    /**
+     * Straight into its folder, by its path: the name stays as it is whatever the kind, and the file keeps its own
+     * date. Written under a hidden name first, so nothing half-written is ever among the photos. Null where Android
+     * does not let this app write there: the other way is tried then.
+     */
+    private fun writeByPath(target: String, name: String, mime: String, ofRun: Boolean, dateMs: Long, fill: (java.io.OutputStream) -> Unit): Written? {
+        val dir = File(sharedRoot, target)
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) return null
+        val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        val part = File(dir, ".opensolr-" + MediaScanner.photoId(target + name) + ext)
+        val stream = try { java.io.FileOutputStream(part) } catch (e: java.io.IOException) { return null }
+        try {
+            stream.use { fill(it) }
+            var out = File(dir, name)
+            var n = 1
+            while (out.exists()) out = File(dir, name.removeSuffix(ext) + " (" + n++ + ")" + ext)
+            if (!part.renameTo(out)) return null
+            if (dateMs > 0) out.setLastModified(dateMs)
+            val mediaId = scanNow(out.absolutePath, mime)
+            if (mediaId <= 0) { out.delete(); return null }
+            if (ofRun) OwnWrites.add(mediaId)
+            return Written(target, out.name, mediaId, out.absolutePath, out.length(), true, android.content.ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), mediaId))
+        } catch (e: NotFoundException) {
+            throw e
+        } catch (e: BackendException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            throw BackendException(e.message ?: "cannot write")
+        } finally {
+            part.delete()
+        }
+    }
+
+    private fun writeIntoFolders(folder: String, name: String, size: Long, ofRun: Boolean, dateMs: Long, fill: (java.io.OutputStream) -> Unit): Written {
         val mime = mimeOf(name)
         val target = placedFolder(folder, name)
         val resolver = context.contentResolver
@@ -757,6 +807,7 @@ class StorageEngine(private val context: Context) {
                 var n = 1
                 while (out.exists()) out = File(dir, name.substringBeforeLast('.') + " (" + n++ + ")" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" })
                 tmp.copyTo(out, overwrite = false)
+                if (dateMs > 0) out.setLastModified(dateMs)
                 // Android is told of the file and its id is known before the run goes on
                 val mediaId = scanNow(out.absolutePath, mime)
                 if (ofRun) OwnWrites.add(mediaId)
@@ -786,6 +837,7 @@ class StorageEngine(private val context: Context) {
                 }
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) writeByPath(target, name, mime, ofRun, dateMs, fill)?.let { return it }
         // written straight into the pending item: a run cut short leaves it pending, and the next run removes it
         val created = resolver.insert(collection, values) ?: throw BackendException("cannot write into $target")
         if (ofRun) OwnWrites.add(android.content.ContentUris.parseId(created))
@@ -819,6 +871,7 @@ class StorageEngine(private val context: Context) {
                 c.getString(2)?.let { absolute = it }
             }
         }
+        if (dateMs > 0 && absolute.isNotEmpty() && runCatching { File(absolute).setLastModified(dateMs) }.getOrDefault(false)) scanNow(absolute, mime)
         return Written(shownFolder, shownName, android.content.ContentUris.parseId(created), absolute, bytes, true, created)
     }
 
@@ -885,8 +938,20 @@ class StorageEngine(private val context: Context) {
 
         /** The folder a file of the backend is written into: its own where Android allows the kind there, else one of the same name under Movies, Documents or Pictures. */
         fun placedFolder(folder: String, name: String, any: Boolean = anyFolder()): String {
-            if (any && folder.isNotBlank()) return folder.trim('/') + "/"
+            if (folder.isNotBlank() && (any || ownFolderAllowed(folder, name))) return folder.trim('/') + "/"
             return keptFolder(folder, name)
+        }
+
+        /** From Android 11 an app writes by path, with no permission, anywhere under Documents and Download, and each kind in its own folders. */
+        private fun ownFolderAllowed(folder: String, name: String): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+            val mime = mimeOf(name)
+            val tops = listOf("Documents", "Download") + when {
+                mime.startsWith("video/") -> listOf("DCIM", "Movies", "Pictures")
+                mime == "application/pdf" -> emptyList()
+                else -> listOf("DCIM", "Pictures")
+            }
+            return tops.any { folder.equals(it, true) || folder.startsWith("$it/", true) }
         }
 
         /** Where the file is written without access to every folder: its own where Android allows the kind there, else under Movies, Documents or Pictures. */
@@ -945,6 +1010,8 @@ class StorageEngine(private val context: Context) {
             if (mimeOf(name).startsWith("video/") && !name.endsWith(".mp4", ignoreCase = true)) listOf("$name.mp4") else emptyList()
 
         const val RESTORE_EDGE = 1280
+        /** Left free on the phone after every original came down. */
+        private const val ROOM_LEFT = 2L * 1024 * 1024 * 1024
         const val FULL_HD_EDGE = 1920
         const val BATTERY_PAUSE_PERCENT = 10
         private const val BATCH = 200

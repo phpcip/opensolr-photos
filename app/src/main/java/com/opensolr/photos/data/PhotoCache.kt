@@ -209,6 +209,8 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         if (oldVersion < 36) {
             db.execSQL(PLACED_TABLE)
         }
+        // the file's own date, for the phones it comes down on
+        if (oldVersion < 37) addColumnIfMissing(db, "remote", "modified", "INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 35) {
             // what a waiting file is (a clip, a page of a PDF): the rows written without it are listed again by the next sync
             addColumnIfMissing(db, "incoming", "kind", "TEXT NOT NULL DEFAULT ''")
@@ -727,18 +729,19 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     // ---- storage backend: what the backend holds (remote), the 720 px copies on this phone (cloud), id aliases ----
 
-    data class Remote(val id: String, val device: String, val kind: String, val bytes: Long, val path: String, val md5: String?, val at: Long)
+    /** [modified]: the file's own date in seconds, 0 when the phone that sent it did not tell. */
+    data class Remote(val id: String, val device: String, val kind: String, val bytes: Long, val path: String, val md5: String?, val at: Long, val modified: Long = 0L)
 
     fun putRemote(rows: Collection<Remote>) {
         if (rows.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.compileStatement("INSERT OR REPLACE INTO remote (id, device, kind, bytes, path, md5, at) VALUES (?,?,?,?,?,?,?)").use { st ->
+            db.compileStatement("INSERT OR REPLACE INTO remote (id, device, kind, bytes, path, md5, at, modified) VALUES (?,?,?,?,?,?,?,?)").use { st ->
                 for (r in rows) {
                     st.clearBindings()
                     st.bindString(1, r.id); st.bindString(2, r.device); st.bindString(3, r.kind); st.bindLong(4, r.bytes)
-                    st.bindString(5, r.path); if (r.md5 == null) st.bindNull(6) else st.bindString(6, r.md5); st.bindLong(7, r.at)
+                    st.bindString(5, r.path); if (r.md5 == null) st.bindNull(6) else st.bindString(6, r.md5); st.bindLong(7, r.at); st.bindLong(8, r.modified)
                     st.executeInsert()
                 }
             }
@@ -779,7 +782,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         writableDatabase.delete("placed", null, null)
     }
 
-    private fun readRemote(c: android.database.Cursor) = Remote(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), if (c.isNull(5)) null else c.getString(5), c.getLong(6))
+    private fun readRemote(c: android.database.Cursor) = Remote(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), if (c.isNull(5)) null else c.getString(5), c.getLong(6), c.getColumnIndex("modified").let { if (it >= 0) c.getLong(it) else 0L })
 
     /** The photos of the index that are in the backend but have no file on this phone, newest first; [limit] of them. */
     /** The next [limit] backed-up documents without a 720 px copy here, newest first, after the cursor (taken, id): each with its date. */
@@ -2404,7 +2407,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     companion object {
         private const val NAME = "photo_cache.db"
-        private const val VERSION = 36
+        private const val VERSION = 37
 
         @Volatile private var shared: PhotoCache? = null
 
@@ -2491,9 +2494,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         const val HOW_LEARNED = 1
         const val HOW_AUTO = 2
         private const val WORD_RETRIES_TABLE = "CREATE TABLE IF NOT EXISTS word_retries (id TEXT PRIMARY KEY NOT NULL, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL)"
-        private const val REMOTE_TABLE = "CREATE TABLE IF NOT EXISTS remote (id TEXT PRIMARY KEY NOT NULL, device TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, path TEXT NOT NULL, md5 TEXT, at INTEGER NOT NULL)"
+        private const val REMOTE_TABLE = "CREATE TABLE IF NOT EXISTS remote (id TEXT PRIMARY KEY NOT NULL, device TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, path TEXT NOT NULL, md5 TEXT, at INTEGER NOT NULL, modified INTEGER NOT NULL DEFAULT 0)"
         private const val REMOTE_DEVICE_INDEX = "CREATE INDEX IF NOT EXISTS remote_device ON remote (device, at)"
-        private val REMOTE_COLUMNS = arrayOf("id", "device", "kind", "bytes", "path", "md5", "at")
+        private val REMOTE_COLUMNS = arrayOf("id", "device", "kind", "bytes", "path", "md5", "at", "modified")
         private const val CLOUD_TABLE = "CREATE TABLE IF NOT EXISTS cloud (id TEXT PRIMARY KEY NOT NULL, bytes INTEGER NOT NULL, at INTEGER NOT NULL)"
         private const val ALIASES_TABLE = "CREATE TABLE IF NOT EXISTS aliases (alias_id TEXT PRIMARY KEY NOT NULL, id TEXT NOT NULL)"
         /** Backed-up items whose original is on this phone although the index no longer lists them. */

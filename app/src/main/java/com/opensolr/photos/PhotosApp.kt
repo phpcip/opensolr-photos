@@ -17,6 +17,7 @@ class PhotosApp : Application(), coil.ImageLoaderFactory {
         super.onCreate()
         AppText.init(this)
         Notifier.createChannels(this)
+        runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()?.let { com.opensolr.photos.data.AppPrefs(this).settleInstall(it.firstInstallTime == it.lastUpdateTime) }
         // Every index request picks up a rotated password by itself; parallel 401s refresh once.
         com.opensolr.photos.net.SolrClient.credentials = { stale ->
             val prefs = com.opensolr.photos.data.AppPrefs(this)
