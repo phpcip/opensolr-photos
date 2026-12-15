@@ -2965,16 +2965,11 @@ internal fun PhotoViewer(
                             onDragStart = { pull.start() },
                                     onVerticalDrag = { change, amount ->
                                         change.consume()
-                                        val was = pull.up
                                         val down = pull.move(amount)
-                                        if (pull.up && !was) Haptics.tick(view, strong = false)
                                         if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
                                     },
                             onDragEnd = {
-                                if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) {
-                                    Haptics.tick(view, strong = false)
-                                    sheetFor = hit
-                                }
+                                if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) sheetFor = hit
                                 if (dismiss.value > closeAt) {
                                     Haptics.tick(view, strong = true)
                                     scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
@@ -3093,18 +3088,12 @@ internal fun PhotoViewer(
                                     onDragStart = { pull.start() },
                                     onVerticalDrag = { change, amount ->
                                         change.consume()
-                                        val was = pull.up
                                         val down = pull.move(amount)
-                                        if (pull.up && !was) Haptics.tick(view, strong = false)
                                         if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
                                     },
                                     onDragEnd = {
 
-                                        if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) {
-
-                                            Haptics.tick(view, strong = false)
-                                            sheetFor = hit
-                                        }
+                                        if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) sheetFor = hit
                                         if (dismiss.value > closeAt) {
 
                                             Haptics.tick(view, strong = true)
