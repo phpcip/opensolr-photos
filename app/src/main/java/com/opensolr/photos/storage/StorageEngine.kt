@@ -261,6 +261,22 @@ class StorageEngine(private val context: Context) {
                 if (page.size < BATCH) break
             }
 
+            // photos of this phone already in the backend are not opened again by the backup: the ones the list has no small
+            // picture for get it here, the newest first, so no scroll has to open a photo
+            val bare = cache.remoteIds().let { held -> local.values.filter { it.kind == com.opensolr.photos.media.Kind.PHOTO && it.id in held && !com.opensolr.photos.ui.Thumbs.hasList(context, it.uri, it.sizeBytes) } }
+                .sortedByDescending { it.dateTakenMs.takeIf { ms -> ms > 0 } ?: it.fileDateMs }
+            if (bare.isNotEmpty()) {
+                val drawing = AppText.s(R.string.stg_small_pictures)
+                var drawn = 0
+                inLanes(bare, { it.id }) { photo ->
+                    guard()
+                    com.opensolr.photos.sync.Quiet.heavy {
+                        PhotoReader.uprightBitmap(context, photo.uri, 720)?.let { com.opensolr.photos.ui.Thumbs.keep(context, photo.uri, photo.sizeBytes, it); it.recycle() }
+                    }
+                    tally.withLock { onProgress(Progress(drawing, ++drawn, bare.size, photo.fileName)) }
+                }
+            }
+
             // backup: what is indexed and on this phone but not in the backend yet
             val quality = config.quality
             var toSend = -1
@@ -529,6 +545,11 @@ class StorageEngine(private val context: Context) {
             val made = kept ?: PhotoReader.representativeJpeg(context, photo, RESTORE_EDGE)?.also { if (isClip) runCatching { ClipThumbs.save(context, photo.id, it) } }
             val smallBytes = made ?: PhotoReader.placeholderJpeg(photo.kind, 1280)
             small.writeBytes(smallBytes)
+            // the picture is at hand: the list's small one is made of it, when this phone has none yet
+            if (made != null && photo.kind == com.opensolr.photos.media.Kind.PHOTO && !com.opensolr.photos.ui.Thumbs.hasList(context, photo.uri, photo.sizeBytes)) {
+                android.graphics.BitmapFactory.decodeByteArray(made, 0, made.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
+                    ?.let { picture -> com.opensolr.photos.ui.Thumbs.keep(context, photo.uri, photo.sizeBytes, picture); picture.recycle() }
+            }
             val result: Triple<String, Long, String?>
             var held = false
             val already = sentFiles[mainPath]

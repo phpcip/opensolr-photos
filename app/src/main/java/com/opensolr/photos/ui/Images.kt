@@ -141,8 +141,11 @@ class VideoThumbFetcher(private val data: VideoThumb, private val options: Optio
 object Thumbs {
 
     private const val GRID_EDGE = 512
-    private const val CAP_BYTES = 256L * 1024 * 1024
-    private const val TRIM_TO = 192L * 1024 * 1024
+    /** What a photo's own picture in the list is made at. */
+    const val LIST_EDGE = 360
+
+    // room for the whole library's small pictures (some 40 KB each): a twentieth of what is free, between 512 MB and 4 GB
+    private fun cap(): Long = (Actions.freeBytes() / 20).coerceIn(512L * 1024 * 1024, 4L * 1024 * 1024 * 1024)
     private val writes = java.util.concurrent.atomic.AtomicInteger(0)
 
     // a few files read at once: the phone's decoders are shared, and a cell scrolled away gives its turn up
@@ -181,16 +184,38 @@ object Thumbs {
             tmp.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
             if (tmp.renameTo(file)) known?.add(key) else tmp.delete()
         }
-        if (writes.incrementAndGet() % 100 == 0) trim(dir)
+        if (writes.incrementAndGet() % 500 == 0) trim(dir)
         return bitmap
     }
+
+    /**
+     * A photo that is open anyway (being indexed, or going up to the backup) leaves its small picture for the list, so
+     * scrolling through a library this phone has just got never opens the photos themselves.
+     */
+    fun keep(context: Context, uri: Uri, sizeBytes: Long, picture: android.graphics.Bitmap) {
+        runCatching {
+            val key = key("i", uri, sizeBytes, 0L, LIST_EDGE)
+            if (!index(context).add(key)) return
+            val dir = java.io.File(context.cacheDir, "thumbs").apply { mkdirs() }
+            val k = LIST_EDGE.toFloat() / minOf(picture.width, picture.height)
+            val small = if (k >= 1f) picture else android.graphics.Bitmap.createScaledBitmap(picture, (picture.width * k).toInt().coerceAtLeast(1), (picture.height * k).toInt().coerceAtLeast(1), true)
+            val tmp = java.io.File(dir, "$key.part")
+            tmp.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+            if (small !== picture) small.recycle()
+            if (!tmp.renameTo(java.io.File(dir, "$key.jpg"))) { tmp.delete(); known?.remove(key) }
+            if (writes.incrementAndGet() % 500 == 0) trim(dir)
+        }
+    }
+
+    fun hasList(context: Context, uri: Uri, sizeBytes: Long): Boolean = has(context, "i", uri, sizeBytes, 0L, LIST_EDGE)
 
     private fun trim(dir: java.io.File) {
         val files = dir.listFiles()?.filter { it.name.endsWith(".jpg") } ?: return
         var total = files.sumOf { it.length() }
-        if (total <= CAP_BYTES) return
+        val cap = cap()
+        if (total <= cap) return
         for (f in files.sortedBy { it.lastModified() }) {
-            if (total <= TRIM_TO) break
+            if (total <= cap * 3 / 4) break
             total -= f.length()
             f.delete()
             known?.remove(f.name.removeSuffix(".jpg"))

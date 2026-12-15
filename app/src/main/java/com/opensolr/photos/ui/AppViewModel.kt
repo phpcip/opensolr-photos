@@ -347,8 +347,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (wasBusy && !status.busy) onStorageFinished()
                 wasBusy = status.busy
                 val step = status.done to status.total
-                // photos coming back from the backend show in the list as they land (at most every few seconds)
-                if (status.running && status.total > 0 && step != lastStep) refreshDuringRun()
+                // photos coming back from the backend show in the list as they land (at most every few seconds); one going up changes nothing in it
+                val landing = status.phase == AppText.s(R.string.stg_restoring) || status.phase == AppText.s(R.string.stg_downloading_originals)
+                if (landing && status.running && status.total > 0 && step != lastStep) refreshDuringRun()
                 lastStep = step
             }
         }
@@ -409,10 +410,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val waitingSay = HashMap<Int, Job>()
 
+    private val saidRunning = HashSet<Int>()
+
     // A run that waits longer than a moment says why in the notifications; one at work has its own, with every step.
     private fun sayWaiting(id: Int, title: Int, queued: Boolean, running: Boolean, attempt: Int, nextAt: Long) {
         waitingSay.remove(id)?.cancel()
-        if (running) { com.opensolr.photos.sync.Notifier.clearState(context); return }
+        if (running) { if (saidRunning.add(id)) com.opensolr.photos.sync.Notifier.clearState(context); return }
+        saidRunning.remove(id)
         if (!queued) return
         waitingSay[id] = viewModelScope.launch {
             kotlinx.coroutines.delay(2000)

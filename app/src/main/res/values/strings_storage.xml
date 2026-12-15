@@ -109,6 +109,7 @@
     <string name="stg_checking">Checking the files on this phone</string>
     <string name="stg_restoring">Bringing photos from the backend</string>
     <string name="stg_backing_up">Backing up</string>
+    <string name="stg_small_pictures">Making the small pictures of the list</string>
     <string name="stg_downloading_originals">Downloading originals</string>
     <string name="stg_rs_ok">Done</string>
     <string name="stg_rs_stopped">Stopped</string>

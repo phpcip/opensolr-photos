@@ -2054,7 +2054,7 @@ internal fun absentHere(hit: PhotoHit): Boolean =
     com.opensolr.photos.storage.LocalFiles.ready.value && !hit.pending &&
         !com.opensolr.photos.storage.CloudFiles.has(hit.id) && !com.opensolr.photos.storage.LocalFiles.has(hit.id)
 
-private const val GRID_THUMB_PX = 360
+private const val GRID_THUMB_PX = com.opensolr.photos.ui.Thumbs.LIST_EDGE
 
 /** Whether the grid is moving: while it is, cells that come into view load nothing until it stops. */
 internal object GridMotion {
@@ -2077,7 +2077,8 @@ private fun Thumbnail(hit: PhotoHit, modifier: Modifier = Modifier) {
     // While the grid moves, a plain photo of this phone still shows: its thumbnail is taken from the phone's
     // own store and only if it comes back at once. What costs real work -- a clip's first frame, a page of a
     // PDF, a picture that has to be made -- waits for the grid to stop, as it always did.
-    val moving = GridMotion.moving
+    // looked at, not watched: every photo in view would be built again as the list starts and stops
+    val moving = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { GridMotion.moving }
     val cheap = !hit.isVideo && !hit.isPdfPage &&
         (com.opensolr.photos.storage.LocalFiles.has(hit.id) || com.opensolr.photos.storage.CloudFiles.has(hit.id))
     var allowed by remember(hit.id) { mutableStateOf(!moving || cheap || com.opensolr.photos.ui.Images.readyNow(context, hit, EditedPhotos.stamp(hit.mediaId), GRID_THUMB_PX)) }
@@ -2099,7 +2100,7 @@ private fun Thumbnail(hit: PhotoHit, modifier: Modifier = Modifier) {
     // the request stays the same while the grid starts and stops: a picture on the screen is never asked for again
     var retry by remember(uri) { mutableStateOf(0) }
     val request = remember(uri, hit.sizeBytes, edited, retry) {
-        (uri as? com.opensolr.photos.ui.PhotoThumb)?.quick = GridMotion.moving
+        (uri as? com.opensolr.photos.ui.PhotoThumb)?.quick = moving
         ImageRequest.Builder(context).data(uri).size(GRID_THUMB_PX).setParameter("bytes", hit.sizeBytes).setParameter("edited", edited).crossfade(true).build()
     }
     val quick = (uri as? com.opensolr.photos.ui.PhotoThumb)?.quick == true

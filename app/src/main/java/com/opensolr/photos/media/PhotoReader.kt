@@ -242,6 +242,7 @@ object PhotoReader {
             ?: return IngestRead(withCarriedExif(context, placeholderJpeg(Kind.PHOTO), exif, place), md5, null, null, noRead = true)
         val pixelHash = pixelHashOf(upright)
         val small = scaled(upright, CLIP_EDGE_PX)
+        com.opensolr.photos.ui.Thumbs.keep(context, photo.uri, photo.sizeBytes, small)
         val out = ByteArrayOutputStream()
         small.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
         if (small !== upright) small.recycle()
