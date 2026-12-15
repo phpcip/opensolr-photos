@@ -34,7 +34,7 @@ import java.security.MessageDigest
  */
 class StorageEngine(private val context: Context) {
 
-    data class Progress(val phase: String, val done: Int, val total: Int)
+    data class Progress(val phase: String, val done: Int, val total: Int, val detail: String = "")
 
     private val prefs = AppPrefs(context)
     private val api = OpensolrApi()
@@ -86,7 +86,7 @@ class StorageEngine(private val context: Context) {
                 val changed = if (full) names else names.filter { it != own && sizes[it] != known.optLong(it, -2L) }
                 if (changed.isNotEmpty()) {
                     onProgress(Progress(AppText.s(R.string.stg_reading_manifests), 0, 0))
-                    readManifests(backend, layout, changed, device)
+                    readManifests(backend, layout, changed, device) { done, all -> onProgress(Progress(AppText.s(R.string.stg_reading_manifests), done, all)) }
                     sp.edit().putString("manifest_sizes", JSONObject(sizes as Map<*, *>).toString()).apply()
                     if (full) prefs.manifestsReadAt = System.currentTimeMillis()
                 }
@@ -102,32 +102,10 @@ class StorageEngine(private val context: Context) {
             // what another phone indexed after this one read the index: its documents into the clone first
             cache.remoteWithoutDoc().takeIf { it.isNotEmpty() }?.let { ids ->
                 onProgress(Progress(AppText.s(R.string.stg_reading_manifests), 0, 0))
-                runCatching { com.opensolr.photos.search.EditRepository(context).readDocsIntoCache(ids) }
+                runCatching { com.opensolr.photos.search.EditRepository(context).readDocsIntoCache(ids) { done, all -> onProgress(Progress(AppText.s(R.string.stg_reading_manifests), done, all)) } }
             }
 
-            // items deleted on any device: their files in the backend go, and this phone's manifest stops listing them
-            var ownGone = false
-            var removed = 0
-            while (true) {
-                val listed = cache.deletedInRemote(BATCH)
-                if (listed.isEmpty()) break
-                // a name saved again after its deletion is a new item: its files stay
-                val alive = Deletions.revive(context, cache.deletedAmong(listed.map { it.id }))
-                val gone = listed.filter { it.id !in alive }
-                guard()
-                onProgress(Progress(AppText.s(R.string.stg_removing), removed, 0))
-                // the batch's small copies and web pictures go together: one request where the backend takes many
-                runCatching { backend.deleteMany(gone.flatMap { listOf(layout.restoreCopy(it.id), layout.webThumb(it.id)) }) }
-                removed += gone.size
-                cache.removeRemote(gone.map { it.id })
-                // a PDF's file goes with its last page
-                gone.map { it.path }.distinct().filter { !cache.remotePathInUse(it) }
-                    .map { path -> layout.main(path.substringBeforeLast('/', ""), path.substringAfterLast('/')) }
-                    .takeIf { it.isNotEmpty() }?.let { paths -> runCatching { backend.deleteMany(paths) } }
-                if (gone.any { it.device == device }) ownGone = true
-                if (listed.size < BATCH) break
-            }
-            if (ownGone) writeManifest(backend, layout, device)
+            removeDeletedFiles(backend, layout, device, onProgress)
 
             // a run cut short (reinstall, killed app) can leave a half-written file pending in MediaStore: it goes
             onProgress(Progress(AppText.s(R.string.stg_checking), 0, 0))
@@ -167,6 +145,7 @@ class StorageEngine(private val context: Context) {
                     // the pages of one PDF share their file: they go down in one lane, the file once
                     inLanes(batch, { cache.remote(it)?.path ?: it }) { id ->
                         guard()
+                        onProgress(Progress(AppText.s(R.string.stg_downloading_originals), here + done, total, cache.remote(id)?.path.orEmpty().substringAfterLast('/')))
                         val ok = try {
                             patiently { downloadOriginal(backend, layout, id, ofRun = true) }
                             true
@@ -217,6 +196,7 @@ class StorageEngine(private val context: Context) {
                     }
                     if (remote.id in localIds || remote.id in missing || LocalFiles.has(remote.id)) return@inLanes
                     guard()
+                    onProgress(Progress(AppText.s(R.string.stg_restoring), restored + failed, maxOf(toRestore, restored + failed), remote.path.substringAfterLast('/')))
                     // videos and PDFs come back as the original file; photos as 720 px copies
                     val doc = cache.doc(remote.id)?.json?.let { runCatching { JSONObject(it) }.getOrNull() }
                     val kind = doc?.optString("kind_s").orEmpty()
@@ -282,6 +262,7 @@ class StorageEngine(private val context: Context) {
                 inLanes(batch, { it.folder.trim('/') + "/" + it.fileName }) { item ->
                     guard()
                     val photo = local[item.id] ?: return@inLanes
+                    onProgress(Progress(AppText.s(R.string.stg_backing_up), uploaded + failed, maxOf(toSend, uploaded + failed), item.fileName))
                     val ok = try {
                         val changed = Changed.has(context, item.id)
                         val sent = upload(backend, layout, photo, quality, changed)
@@ -310,6 +291,8 @@ class StorageEngine(private val context: Context) {
                 }
             }
             if (sinceManifest > 0 || Changed.manifestOwed(context)) writeManifest(backend, layout, device)
+            // what was moved is up under its new name now: the old one goes
+            removeDeletedFiles(backend, layout, device, onProgress)
             return report("ok", uploaded, restored, failed, "", downloaded)
         } catch (e: CancellationException) {
             throw e
@@ -427,10 +410,37 @@ class StorageEngine(private val context: Context) {
     }
 
     /** Every manifest in the index's folder read into the clone, line by line. */
-    private fun readManifests(backend: Backend, layout: Layout, names: List<String>, own: String) {
+    /** Items deleted on any device: their files in the backend go, and this phone's manifest stops listing them. */
+    private suspend fun removeDeletedFiles(backend: Backend, layout: Layout, device: String, onProgress: suspend (Progress) -> Unit) {
+        var ownGone = false
+        var removed = 0
+        while (true) {
+            val listed = cache.deletedInRemote(BATCH)
+            if (listed.isEmpty()) break
+            // a name saved again after its deletion is a new item: its files stay
+            val alive = Deletions.revive(context, cache.deletedAmong(listed.map { it.id }))
+            val gone = listed.filter { it.id !in alive }
+            guard()
+            onProgress(Progress(AppText.s(R.string.stg_removing), removed, 0))
+            // the batch's small copies and web pictures go together: one request where the backend takes many
+            runCatching { backend.deleteMany(gone.flatMap { listOf(layout.restoreCopy(it.id), layout.webThumb(it.id)) }) }
+            removed += gone.size
+            cache.removeRemote(gone.map { it.id })
+            // a PDF's file goes with its last page
+            gone.map { it.path }.distinct().filter { !cache.remotePathInUse(it) }
+                .map { path -> layout.main(path.substringBeforeLast('/', ""), path.substringAfterLast('/')) }
+                .takeIf { it.isNotEmpty() }?.let { paths -> runCatching { backend.deleteMany(paths) } }
+            if (gone.any { it.device == device }) ownGone = true
+            if (listed.size < BATCH) break
+        }
+        if (ownGone) writeManifest(backend, layout, device)
+    }
+
+    private suspend fun readManifests(backend: Backend, layout: Layout, names: List<String>, own: String, onCount: suspend (Int, Int) -> Unit) {
         val tmp = File.createTempFile("manifest", ".jsonl", context.cacheDir)
         try {
-            for (name in names) {
+            for ((n, name) in names.withIndex()) {
+                onCount(n, names.size)
                 val device = name.removePrefix("manifest-").removeSuffix(".jsonl")
                 tmp.outputStream().use { backend.get(layout.home + "/" + name, it) }
                 val rows = ArrayList<PhotoCache.Remote>(500)

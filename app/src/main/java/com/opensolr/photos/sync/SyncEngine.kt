@@ -28,6 +28,11 @@ import com.opensolr.photos.net.SolrClient
 import com.opensolr.photos.ui.Actions
 import com.opensolr.photos.net.VectorNotAllowedException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -43,13 +48,17 @@ class SyncEngine(private val context: Context) {
 
     private val callTimes = ArrayDeque<Long>()
 
-    data class Progress(val phase: String, val done: Int, val total: Int)
+    data class Progress(val phase: String, val done: Int, val total: Int, val detail: String = "")
 
     private val prefs = AppPrefs(context)
     private val api = OpensolrApi()
     private val cache = PhotoCache.of(context)
     private val indexes = IndexManager(context, prefs, api)
     private val edits = com.opensolr.photos.search.EditRepository(context)
+
+    /** After a "retry_later": when the service has room for this account again. */
+    var retryAfterMs = 0L
+        private set
 
     private var quotaHit = false
 
@@ -143,10 +152,31 @@ class SyncEngine(private val context: Context) {
         prefs.idsRelative = true
     }
 
+    /** The md5 of each of [photos], several files read side by side; [onFile] before each one. A stop asked for is heard at the next file. */
+    private suspend fun weigh(photos: List<LocalPhoto>, onFile: suspend (Int, LocalPhoto) -> Unit): Map<String, String> {
+        val out = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        val say = kotlinx.coroutines.sync.Mutex()
+        kotlinx.coroutines.coroutineScope {
+            repeat(minOf(WEIGH_LANES, photos.size)) {
+                launch(Dispatchers.IO) {
+                    while (true) {
+                        val n = next.getAndIncrement()
+                        val photo = photos.getOrNull(n) ?: break
+                        if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+                        say.withLock { onFile(n, photo) }
+                        PhotoReader.fileMd5(context, photo)?.let { out[photo.id] = it }
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     /** [photo] is the file [doc] describes; a clip's document can hold its full md5 (written by a download). */
-    private fun sameFile(doc: PhotoCache.Doc, photo: LocalPhoto): Boolean {
+    private fun sameFile(doc: PhotoCache.Doc, photo: LocalPhoto, read: String? = null): Boolean {
         val hash = doc.fileHash ?: return doc.sizeBytes == photo.sizeBytes
-        if (hash == PhotoReader.fileMd5(context, photo)) return true
+        if (hash == (read ?: PhotoReader.fileMd5(context, photo))) return true
         return photo.kind == com.opensolr.photos.media.Kind.VIDEO && doc.sizeBytes == photo.sizeBytes &&
             hash == PhotoReader.fileMd5(context, photo.uri)
     }
@@ -222,6 +252,43 @@ class SyncEngine(private val context: Context) {
                 break
             }
         }
+        return takeBack(found, solr)
+    }
+
+    /**
+     * Two items for one file, where one is in the backup and the file lies where a restore writes that one's file: it is
+     * the original, with its words, people and backup, and it stays. The other was made of the same file before the
+     * sync knew whose it is, and goes. True when any was undone.
+     */
+    private suspend fun dropSecondsOfRestored(local: Map<String, LocalPhoto>, solr: SolrClient): Boolean {
+        val own = local.values.filter { it.parentId == null && it.page <= 1 && it.kind != com.opensolr.photos.media.Kind.PDF }
+        val atPaths = cache.docIdsAtPaths(own.map { it.absolutePath }).filterValues { it.size > 1 }
+        if (atPaths.isEmpty()) return false
+        val found = ArrayList<Pair<String, String>>()
+        for (photo in own) {
+            for (id in atPaths[photo.absolutePath] ?: continue) {
+                if (id == photo.id || id in local) continue
+                if (!isOriginalOf(photo, id)) continue
+                val doc = cache.doc(id) ?: continue
+                if (!sameFile(doc, photo)) continue
+                found += photo.id to id
+                break
+            }
+        }
+        return takeBack(found, solr)
+    }
+
+    /** Whether the backup holds [id] as a file whose place on this phone, when brought back, is where [photo] lies. */
+    private fun isOriginalOf(photo: LocalPhoto, id: String): Boolean {
+        val path = cache.remote(id)?.path ?: return false
+        val folder = path.substringBeforeLast('/', "")
+        val name = path.substringAfterLast('/')
+        if (name != photo.fileName && name != MediaScanner.beforeAddedExtension(photo.fileName)) return false
+        return com.opensolr.photos.storage.StorageEngine.isKeptElsewhere(folder, name, MediaScanner.folderKey(photo.folder))
+    }
+
+    /** Each pair: the item made of a file by mistake, and the one the file belongs to. The first goes everywhere, the file is the second's again. */
+    private suspend fun takeBack(found: List<Pair<String, String>>, solr: SolrClient): Boolean {
         if (found.isEmpty()) return false
         val second = found.map { it.first }
         solr.delete(second, now = true)
@@ -253,6 +320,8 @@ class SyncEngine(private val context: Context) {
             val ids = atPaths[photo.absolutePath]?.takeIf { it.size > 1 } ?: continue
             for (id in ids) {
                 if (id == photo.id || id in local) continue
+                // the original of a restored file is never the one that goes
+                if (isOriginalOf(photo, id)) continue
                 val file = files[id] ?: continue
                 if (file.mediaId <= 0 || file.mediaId != photo.mediaId) continue
                 val doc = cache.doc(id) ?: continue
@@ -350,7 +419,7 @@ class SyncEngine(private val context: Context) {
             // the library is read before the files are weighed: a file an earlier install brought down is then known as its item
             if (edits.cloneMissing()) {
                 onProgress(Progress(AppText.s(R.string.sy_reading_once), 0, 0))
-                withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache() }
+                withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache { n, all -> onProgress(Progress(AppText.s(R.string.sy_reading_once), n, all)) } }
                 migrateIds()
             }
 
@@ -406,8 +475,17 @@ class SyncEngine(private val context: Context) {
             var total = 0
 
             var expected = 0
-            suspend fun progress(phase: String) = onProgress(Progress(phase, added + failed, maxOf(total, expected)))
+            // several files are read side by side and several batches are on the way to the service at once: the counts and
+            // what the screens are told go through one door
+            val books = kotlinx.coroutines.sync.Mutex()
+            val said = kotlinx.coroutines.sync.Mutex()
+            val reading = kotlinx.coroutines.sync.Semaphore(readLanes())
+            val sending = kotlinx.coroutines.sync.Semaphore(SEND_LANES)
+            val textDoor = kotlinx.coroutines.sync.Mutex()
+            var onWay: kotlinx.coroutines.CoroutineScope? = null
+            suspend fun progress(phase: String, file: String = "") = said.withLock { onProgress(Progress(phase, added + failed, maxOf(total, expected), file)) }
             suspend fun ingest(all: List<LocalPhoto>) {
+                val started = System.currentTimeMillis()
                 // the very same file may have reached another phone too, and been indexed there a moment ago:
                 // its document is taken as it is, and nothing is read or sent a second time
                 val taken = takeFromIndex(solr, all)
@@ -422,12 +500,12 @@ class SyncEngine(private val context: Context) {
                 if (SyncWorker.stopRequested.get()) {
                     throw SyncStoppedException()
                 }
-                val items = ArrayList<IngestItem>(batch.size)
-
                 val placed = cache.setPlaces(batch.map { it.id })
                 val guessed = newPhotoPlaces(batch, placed.keys)
                 val people = com.opensolr.photos.search.FaceMatcher.people(cache)
-                for (photo in batch) {
+                suspend fun readOne(photo: LocalPhoto): IngestItem? {
+                    if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+                    progress(phase, photo.fileName)
                     // the file is read once: its bytes give the md5, one decode gives the copy for the server,
                     // the picture hash and the image the face finder reads
                     val read = try {
@@ -444,12 +522,12 @@ class SyncEngine(private val context: Context) {
                         if (!PhotoReader.fileExists(context, photo)) {
                             android.media.MediaScannerConnection.scanFile(context, arrayOf(photo.absolutePath), null, null)
                             cache.removeIncoming(listOf(photo.id))
-                            continue
+                            return null
                         }
                         cache.markSkipped(photo, PhotoReader.unreadableReason(context, photo))
                         cache.removeIncoming(listOf(photo.id))
-                        failed++
-                        continue
+                        books.withLock { failed++ }
+                        return null
                     }
                     val edits = cache.getEdits(photo.id)
 
@@ -468,7 +546,7 @@ class SyncEngine(private val context: Context) {
                     val ocrPhone = prefs.ocrOnPhone && !read.noRead && read.upright != null
                     // a page that carries its own text is not read from its picture: the text is taken as written
                     val written = if (photo.kind == com.opensolr.photos.media.Kind.PDF && !read.noRead) com.opensolr.photos.media.PdfPages.text(context, photo.uri, photo.page) else null
-                    val ocrText = if (written != null) written else if (ocrPhone) try { textReader().read(read.upright!!) } catch (e: CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("SyncEngine", "text not read", e); null } else null
+                    val ocrText = if (written != null) written else if (ocrPhone) try { textDoor.withLock { textReader().read(read.upright!!) } } catch (e: CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("SyncEngine", "text not read", e); null } else null
                     val faces = try { if (photo.kind == com.opensolr.photos.media.Kind.PDF) null else readFaces(photo, people, read.upright) } finally { read.upright?.recycle() }
                     if (faces != null && edits == null && names.isEmpty()) {
                         names = cache.facesOf(photo.id).mapNotNull { it.person }.distinctBy { it.lowercase() }
@@ -477,7 +555,7 @@ class SyncEngine(private val context: Context) {
                     val measured = if (photo.kind == com.opensolr.photos.media.Kind.VIDEO && photo.durationMs <= 0)
                         com.opensolr.photos.media.Mp4Info.read(context, photo.uri)?.durationMs?.takeIf { it > 0 }?.let { photo.copy(durationMs = it) } ?: photo
                         else photo
-                    items += IngestItem(
+                    return IngestItem(
                         measured, jpeg, tags, meaning, weighed[photo.id] ?: read.md5, names, resetWording = cleared || photo.id in wordingReset,
                         ownerTags = edits != null, ownerPersons = edits?.persons != null, ownerMeaning = !edits?.meaning.isNullOrEmpty(),
                         faces = faces, pixelHash = read.pixelHash, noRead = read.noRead,
@@ -485,49 +563,63 @@ class SyncEngine(private val context: Context) {
                         ocrPhone = ocrText != null, ocrText = ocrText.orEmpty(),
                     )
                 }
-                if (items.isNotEmpty()) {
-                    val results = try {
-                        retrying { api.photosIngest(session, connection.indexName, items) }
-                    } catch (e: PhotoRejectedException) {
-
-                        failed += items.size
-                        null
-                    } catch (e: ServiceException) {
-                        failed += items.size
-                        null
-                    }
-                    results?.let { r ->
-                      val stored = ArrayList<String>(items.size)
-                      cache.inTransaction {
-                        items.forEachIndexed { k, item ->
-                            val result = r.getOrNull(k)
-                            if (result == null) {
-                                failed++
-                            } else {
-                                added++
-                                stored += item.photo.id
-                                cache.clearSkipped(item.photo.id)
-
-                                result.doc?.let { edits.storeDoc(item.photo.id, it, ownPlace = true) }
-                                cache.clearActions(listOf(item.photo.id))
-
-                                if (item.photo.id in placed) cache.markPlacesSynced(listOf(item.photo.id))
-                                cache.removeIncoming(listOf(item.photo.id))
-                                if (result.words) {
-                                    cache.clearWordRetry(item.photo.id)
+                val items = kotlinx.coroutines.coroutineScope {
+                    batch.map { photo -> async(Dispatchers.IO) { reading.withPermit { readOne(photo) } } }.awaitAll()
+                }.filterNotNull()
+                val readIn = System.currentTimeMillis() - started
+                // the batch goes up while the next one is read; the service's two boxes each take the next free one
+                sending.acquire()
+                val scope = onWay
+                suspend fun send() {
+                    if (items.isNotEmpty()) {
+                        val asked = System.currentTimeMillis()
+                        val results = try {
+                            retrying { api.photosIngest(session, connection.indexName, items) }
+                        } catch (e: PhotoRejectedException) {
+                            books.withLock { failed += items.size }
+                            null
+                        } catch (e: ServiceException) {
+                            books.withLock { failed += items.size }
+                            null
+                        }
+                        val answered = System.currentTimeMillis()
+                        if (results != null) books.withLock {
+                          val r = results
+                          val stored = ArrayList<String>(items.size)
+                          cache.inTransaction {
+                            items.forEachIndexed { k, item ->
+                                val result = r.getOrNull(k)
+                                if (result == null) {
+                                    failed++
                                 } else {
-                                    withoutWords++
-                                    if (aiAvailable) cache.noteWordsMissing(item.photo.id, System.currentTimeMillis())
+                                    added++
+                                    stored += item.photo.id
+                                    cache.clearSkipped(item.photo.id)
+
+                                    result.doc?.let { edits.storeDoc(item.photo.id, it, ownPlace = true) }
+                                    cache.clearActions(listOf(item.photo.id))
+
+                                    if (item.photo.id in placed) cache.markPlacesSynced(listOf(item.photo.id))
+                                    cache.removeIncoming(listOf(item.photo.id))
+                                    if (result.words) {
+                                        cache.clearWordRetry(item.photo.id)
+                                    } else {
+                                        withoutWords++
+                                        if (aiAvailable) cache.noteWordsMissing(item.photo.id, System.currentTimeMillis())
+                                    }
                                 }
                             }
+                          }
+                          // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
+                          cache.addSeen(stored)
                         }
-                      }
-                      // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
-                      cache.addSeen(stored)
-                    }
+                        android.util.Log.i("OpensolrSync", "batch of ${items.size}: read ${readIn} ms, sent and answered ${answered - asked} ms, kept ${System.currentTimeMillis() - answered} ms")
 
+                    }
+                    progress(phase)
                 }
-                progress(phase)
+                if (scope == null) { try { send() } finally { sending.release() } }
+                else scope.launch(Dispatchers.IO) { try { send() } finally { sending.release() } }
             }
             suspend fun sendPendingEdits() {
                 if (edits.pendingCount() == 0) return
@@ -609,12 +701,17 @@ class SyncEngine(private val context: Context) {
                 cache.putIncoming(arriving) { takenForList(it, exact) }
                 progress(phase)
             }
-            for (photo in queued) queue(photo)
-            if (pending.isNotEmpty()) {
-                val batch = pending.toList()
-                pending.clear()
-                ingest(batch)
+            // ends when the last batch on the way is answered; what stops one of them stops them all
+            kotlinx.coroutines.coroutineScope {
+                onWay = this
+                for (photo in queued) queue(photo)
+                if (pending.isNotEmpty()) {
+                    val batch = pending.toList()
+                    pending.clear()
+                    ingest(batch)
+                }
             }
+            onWay = null
 
             solr.commit()
             if (movedAway) runCatching { com.opensolr.photos.storage.Deletions.push(context) }
@@ -656,6 +753,7 @@ class SyncEngine(private val context: Context) {
             commitQuietly()
             return report("failed", added, deleted, failed, localCount, indexCount, AppText.s(R.string.sy_restore_refused, Actions.formatCount(e.refused.toLong())), recreated)
         } catch (e: RetryLaterException) {
+            retryAfterMs = (e.afterSeconds * 1000L).coerceIn(60_000L, HOUR_MS)
             commitQuietly()
             return report("retry_later", added, deleted, failed, localCount, indexCount, e.message ?: "", recreated)
         } catch (e: SignInRequiredException) {
@@ -720,6 +818,11 @@ class SyncEngine(private val context: Context) {
         // a file a restore wrote (Android added an extension to its name) that an install did not know as the item's own
         // file and sent as a new item: the new item goes everywhere and the file is the item's own again
         if (dropRestoredCopiesSentAsNew(local, solr)) {
+            local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
+                ?: return null
+        }
+        // the original's file, brought back and sent as a new photo before it was known as the original's: the original stays
+        if (dropSecondsOfRestored(local, solr)) {
             local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
                 ?: return null
         }
@@ -795,12 +898,12 @@ class SyncEngine(private val context: Context) {
         // the clone is read before the index goes, so the index comes back from it and nothing is sent again
         if (edits.cloneMissing()) {
             onProgress(Progress(AppText.s(R.string.sy_reading_once), 0, 0))
-            withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache() }
+            withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache { n, all -> onProgress(Progress(AppText.s(R.string.sy_reading_once), n, all)) } }
             migrateIds()
         }
         onProgress(Progress(AppText.s(R.string.sy_resetting), 0, 0))
         // everything the index holds must be here before it goes: what other phones sent, and what is hidden on this one
-        if (cache.docCount() + cache.parkedCount() < withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { solr.count() }) edits.readIndexIntoCache()
+        if (cache.docCount() + cache.parkedCount() < withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { solr.count() }) edits.readIndexIntoCache { n, all -> onProgress(Progress(AppText.s(R.string.sy_reading_once), n, all)) }
         cache.unparkAll()
         solr.deleteAll()
         prefs.restoreAfter = ""
@@ -817,7 +920,7 @@ class SyncEngine(private val context: Context) {
         var indexShort = ""
         if (edits.cloneMissing()) {
             onProgress(Progress(AppText.s(R.string.sy_reading_once), 0, 0))
-            withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache() }
+            withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { edits.readIndexIntoCache { n, all -> onProgress(Progress(AppText.s(R.string.sy_reading_once), n, all)) } }
             migrateIds()
         }
         val inClone = cache.docCount() + cache.parkedCount() - cache.deletedDocCount()
@@ -856,7 +959,8 @@ class SyncEngine(private val context: Context) {
         dropGoneParked(solr)
         val known = cache.docSizes()
         
-        onProgress(Progress(AppText.s(R.string.sy_comparing), 0, 0))
+        val comparing = AppText.s(R.string.sy_comparing)
+        onProgress(Progress(comparing, 0, 0))
 
         // many photos gone at once is a phone that cannot see them, not an owner who deleted them:
         // they stay in the index until the owner says otherwise on the Sync screen
@@ -880,7 +984,7 @@ class SyncEngine(private val context: Context) {
         val keptHere = cache.cloudIds()
         val strays = known.keys.filter { it !in local && it in cloud && it in seen && it !in keptHere }
         if (strays.isNotEmpty()) {
-            val moved = movedTo(strays, local.values.filter { it.id !in known })
+            val moved = movedTo(strays, local.values.filter { it.id !in known }) { done, all -> onProgress(Progress(comparing, done, all)) }
             if (moved.isNotEmpty()) {
                 carryOver(moved, local.values.filter { it.id !in known })
                 moved.chunked(500).forEach { batch -> solr.delete(batch) }
@@ -901,6 +1005,11 @@ class SyncEngine(private val context: Context) {
         val where = cache.docMedia()
         val remoteNow = cache.remoteIds()
 
+        fun touched(photo: LocalPhoto): Boolean = known[photo.id].let { it == null || it.first != photo.sizeBytes || (it.second > 0 && it.second != photo.modifiedSec) }
+        // only the files that differ from what the library knows are opened: those are the ones counted
+        val toOpen = local.values.filter { it.id in known && touched(it) }
+        val ahead = HashMap<String, String>()
+        var opened = 0
         local.values.forEach { photo ->
             val stamp = known[photo.id]
             if (stamp != null) {
@@ -910,16 +1019,23 @@ class SyncEngine(private val context: Context) {
                 }
             }
 
-            val changed = stamp == null || stamp.first != photo.sizeBytes ||
-                (stamp.second > 0 && stamp.second != photo.modifiedSec)
+            val changed = touched(photo)
             if (changed && stamp != null) {
+                if (opened % WEIGH_BATCH == 0) {
+                    val from = opened
+                    ahead.clear()
+                    ahead += weigh(toOpen.subList(from, minOf(from + WEIGH_BATCH, toOpen.size))) { i, p -> onProgress(Progress(comparing, from + i, toOpen.size, p.fileName)) }
+                }
+                opened++
                 // the file changed: the same picture (its pixels) means only the metadata did, and a photo
                 // is sent again only when the picture itself changed
-                val now = PhotoReader.fileMd5(context, photo)
+                val now = ahead[photo.id] ?: PhotoReader.fileMd5(context, photo)
                 if (now != null) weighed[photo.id] = now
-                val wasPixels = cache.doc(photo.id)?.json?.let { runCatching { org.json.JSONObject(it).optString("pixel_hash") }.getOrNull() }?.ifBlank { null }
+                // byte for byte the file the library knows: its picture needs no look, and its words were taken when it was read
+                val sameFile = now != null && cache.docFileHash(photo.id) == now
+                val wasPixels = if (sameFile) null else cache.doc(photo.id)?.json?.let { runCatching { org.json.JSONObject(it).optString("pixel_hash") }.getOrNull() }?.ifBlank { null }
                 val nowPixels = if (wasPixels == null) null else PhotoReader.pixelHash(context, photo.uri)
-                val samePicture = (cache.docFileHash(photo.id)?.let { it == now } ?: false) || (wasPixels != null && wasPixels == nowPixels)
+                val samePicture = sameFile || (wasPixels != null && wasPixels == nowPixels)
                 if (samePicture) {
                     cache.updateDocSize(photo.id, photo.sizeBytes, photo.modifiedSec, now)
                     if (wasPixels != null) takeWordsFromFile(photo)
@@ -935,6 +1051,7 @@ class SyncEngine(private val context: Context) {
             }
         }
 
+        if (toOpen.isNotEmpty()) onProgress(Progress(comparing, toOpen.size, toOpen.size))
         cache.queueActions(toIndex, PhotoCache.ACTION_INDEX)
         return Compared(known.keys, gone, movedCount)
     }
@@ -946,11 +1063,18 @@ class SyncEngine(private val context: Context) {
     private fun takenForList(photo: LocalPhoto, exact: Boolean): Long =
         (if (exact) PhotoReader.takenAsIndexed(context, photo.uri) else null)
             ?: photo.dateTakenMs.takeIf { it > 0 }
-            ?: (photo.addedSec * 1000L).takeIf { it > 0 }
-            ?: (photo.modifiedSec * 1000L)
+            ?: photo.fileDateMs
+
+    private val paceDoor = kotlinx.coroutines.sync.Mutex()
+
+    /** Files read side by side: as many as this phone has room for. */
+    private fun readLanes(): Int {
+        val low = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+        return if (low) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+    }
 
     private suspend fun <T> retrying(block: suspend () -> T): T {
-        pace()
+        paceDoor.withLock { pace() }
         try {
             return block()
         } catch (e: RateLimitedException) {
@@ -1056,9 +1180,12 @@ class SyncEngine(private val context: Context) {
         @Suppress("DEPRECATION")
         val root = android.os.Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
         var taken = false
-        for ((n, photo) in strangers.withIndex()) {
-            examined += photo.id
-            if (n % 20 == 0) onProgress(Progress(AppText.s(R.string.sy_recognising), n, strangers.size))
+        examined += strangers.map { it.id }
+        // only a file of a size the library knows is opened; each batch is settled before the next one is read, so a run cut short loses nothing
+        val look = strangers.filter { it.sizeBytes in bySize }
+        var weighed: Map<String, String> = emptyMap()
+        for ((n, photo) in look.withIndex()) {
+            if (n % WEIGH_BATCH == 0) weighed = weigh(look.subList(n, minOf(n + WEIGH_BATCH, look.size))) { i, p -> onProgress(Progress(AppText.s(R.string.sy_recognising), n + i, look.size, p.fileName)) }
             val rows = bySize[photo.sizeBytes] ?: continue
             // its own name, the names it can be a copy of, and the name it had before Android added an extension when a restore wrote it
             val names = HashSet<String>().apply {
@@ -1078,19 +1205,21 @@ class SyncEngine(private val context: Context) {
                 if (itemId == photo.id) continue
                 val doc = cache.doc(itemId) ?: continue
                 val here = itemId in local
-                // the item's own file was on this phone and is gone: a move or a rename, handled as such
-                if (!here && itemId in seen) continue
-                // where a restore writes the item's file when Android keeps its kind out of the item's folder: the app's own copy
+                // where a restore writes the item's file when Android keeps its kind out of the item's folder: the item's own file, brought back
                 val restored = name == photo.fileName && com.opensolr.photos.storage.StorageEngine.isKeptElsewhere(folder, name, MediaScanner.folderKey(photo.folder))
+                // the item's own file was on this phone and is gone: a move or a rename, handled as such
+                if (!here && !restored && itemId in seen) continue
                 // the item's own file is here too: only a copy of it in its own folder is the same item
                 if (here && !restored && (name == photo.fileName || folder != MediaScanner.folderKey(photo.folder))) continue
-                if (!sameFile(doc, photo)) continue
+                if (!sameFile(doc, photo, weighed[photo.id])) continue
                 if (isPdf) {
                     val own = photo.parentId ?: continue
                     cache.putAlias(own, fileId)
                     for (n in 1..photo.pages) cache.putAlias(MediaScanner.pageId(own, n), MediaScanner.pageId(fileId, n))
                 } else {
                     cache.putAlias(photo.id, itemId)
+                    // read whole just now: the comparison after this has nothing to read of it again
+                    cache.updateDocSize(itemId, photo.sizeBytes, photo.modifiedSec)
                 }
                 taken = true
                 break
@@ -1162,7 +1291,7 @@ class SyncEngine(private val context: Context) {
         return ghosts.size + parkedGone.size
     }
 
-    private fun movedTo(leaving: Collection<String>, arriving: List<LocalPhoto>): List<String> {
+    private suspend fun movedTo(leaving: Collection<String>, arriving: List<LocalPhoto>, count: suspend (Int, Int) -> Unit): List<String> {
         if (arriving.isEmpty()) return emptyList()
         val byHash = HashMap<String, String>()
         leaving.forEach { id -> cache.docFileHash(id)?.let { byHash[it] = id } }
@@ -1170,8 +1299,9 @@ class SyncEngine(private val context: Context) {
         // only files of a size one of the leaving photos had are hashed, so a big import costs nothing extra
         val sizes = leaving.mapNotNull { cache.doc(it)?.sizeBytes }.toHashSet()
         val out = LinkedHashSet<String>()
-        for (photo in arriving) {
-            if (photo.sizeBytes !in sizes) continue
+        val look = arriving.filter { it.sizeBytes in sizes }
+        for ((n, photo) in look.withIndex()) {
+            count(n, look.size)
             val hash = PhotoReader.fileMd5(context, photo) ?: continue
             byHash[hash]?.let { out += it }
         }
@@ -1344,6 +1474,8 @@ class SyncEngine(private val context: Context) {
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(millis)
 
     companion object {
+        private const val WEIGH_LANES = 4
+        private const val WEIGH_BATCH = 40
         private const val RESTORE_BATCH = 50
         private const val RESTORE_TRIES = 4
         private const val RESTORE_RETRY_MS = 8_000L
@@ -1352,7 +1484,8 @@ class SyncEngine(private val context: Context) {
 
         private const val DEVICE_WINDOW_MS = 2 * 60 * 60 * 1000L
 
-        private const val READ_BATCH = 5
+        private const val READ_BATCH = 10
+        private const val SEND_LANES = 3
 
         private const val QUICK_CHECK_MS = 24 * 60 * 60 * 1000L
 

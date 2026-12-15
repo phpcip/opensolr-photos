@@ -96,16 +96,27 @@ object LocalFiles {
             docs.forEach { (id, d) -> places(d).also { placesOf[id] = it; wanted += it } }
             val (files, whole) = filesByPath(context, wanted)
             val fixes = ArrayList<Triple<String, Long, String>>()
+            val restored = ArrayList<Triple<String, String, String>>()
             docs.forEach { (id, d) ->
                 // the same file: a path it can be at, and its size (a different photo of the same name is not it)
                 val found = placesOf[id].orEmpty().firstNotNullOfOrNull { path ->
                     files[path]?.takeIf { f -> d.size <= 0 || f.second == d.size || f.second == d.remoteBytes }?.let { path to it.first }
                 } ?: return@forEach
                 present[id] = found.second
+                // found where a restore writes it: the file is this item's from now on for the sync too, never a new photo
+                if (found.first != d.path && d.remotePath != null && placesOf[id].orEmpty().indexOf(found.first) >= 0) restored += Triple(id, found.first, d.remotePath)
                 // the clone follows the file it really is now
                 if (found.second != d.mediaId || found.first != d.path) fixes += Triple(id, found.second, found.first)
             }
             var fixed = true
+            restored.forEach { (id, path, own) ->
+                val here = path.removePrefix(StorageEngine.sharedRoot + "/")
+                val fileId = MediaScanner.photoId(MediaScanner.folderKey(here.substringBeforeLast('/', "")) + here.substringAfterLast('/'))
+                // a photo or a clip is known by its own path; the pages of a PDF are settled by the sync
+                val ownId = MediaScanner.photoId(MediaScanner.folderKey(own.substringBeforeLast('/', "")) + own.substringAfterLast('/'))
+                val size = files[path]?.second ?: 0L
+                if (ownId == id && fileId != id && fileId !in all && size > 0 && size == all[id]?.remoteBytes) runCatching { cache.putAlias(fileId, id) }
+            }
             fixes.forEach { (id, mid, path) -> if (runCatching { cache.relocateDoc(id, mid, path) }.isFailure) fixed = false }
             // only what changed, added in one write: a write per file into the screen's state costs seconds on a big library
             ids.keys.filter { it !in present }.forEach { ids.remove(it) }

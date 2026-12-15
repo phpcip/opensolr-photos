@@ -38,7 +38,7 @@ object NetHold {
     private fun set(app: Context, metered: Boolean) {
         val now = metered && !AppPrefs(app).useMobileData
         val was = _held.getAndUpdate(now)
-        if (!now) runCatching { com.opensolr.photos.sync.Notifier.waitingWifiDone(app) }
+        if (!now) runCatching { com.opensolr.photos.sync.Notifier.clearState(app) }
         // what waited for Wi-Fi goes now
         if (was && !now) Thread {
             runCatching { kotlinx.coroutines.runBlocking { com.opensolr.photos.storage.Deletions.push(app); com.opensolr.photos.storage.Deletions.pull(app) } }

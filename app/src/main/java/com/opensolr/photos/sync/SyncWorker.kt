@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    private val notice by lazy { RunNotice(this, AppText.s(R.string.sy_syncing_photos), Notifier.PROGRESS_ID, Notifier.SYNC_STATE_ID) }
+    private val notice by lazy { RunNotice(this, AppText.s(R.string.sy_syncing_photos), com.opensolr.photos.MainActivity.DESTINATION_SYNC) }
 
     // the work, with a watch beside it that speaks up in the notification when nothing moves
     override suspend fun doWork(): Result = kotlinx.coroutines.coroutineScope {
@@ -53,7 +53,6 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 prefs.lastWatchSyncAt = System.currentTimeMillis()
             }
             synced = true
-            Notifier.waitingWifiDone(applicationContext)
             notice.began()
             // never beside the backup: it makes room after the file in hand, and the wait is said in the notification
             if (!RunTurns.lock.tryLock()) {
@@ -67,15 +66,21 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             runCatching { com.opensolr.photos.storage.Deletions.push(applicationContext); com.opensolr.photos.storage.Deletions.pull(applicationContext) }
             // and what the other devices changed in the index comes into this phone's copy before anything is sent
             notice.step(AppText.s(R.string.run_other_devices))
-            runCatching { com.opensolr.photos.search.IndexChanges.pull(applicationContext) }
-            val report = SyncEngine(applicationContext).run { progress ->
-                setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
-                notice.step(progress.phase, progress.done, progress.total)
+            runCatching { com.opensolr.photos.search.IndexChanges.pull(applicationContext) { done, all -> notice.step(AppText.s(R.string.run_other_devices), done, all) } }
+            val told = StepGate()
+            val engine = SyncEngine(applicationContext)
+            val report = engine.run { progress ->
+                if (told.open(progress.phase)) setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
+                notice.step(progress.phase, progress.done, progress.total, progress.detail)
             }
             prefs.lastReport = report
             ended = true
 
-            if (report.status == "retry_later") { notice.retrying(report.message); return Result.retry() }
+            // the account's hourly share is used up: it goes on by itself when there is room again, however many hours that takes
+            if (report.status == "retry_later") {
+                SyncScheduler.runLater(applicationContext, engine.retryAfterMs)
+                notice.retryingIn(report.message, engine.retryAfterMs)
+            }
 
             if (report.status == "waiting_battery") SyncScheduler.runLater(applicationContext, SyncScheduler.BATTERY_RETRY_MS)
             return Result.success(workDataOf(KEY_STATUS to report.status))
@@ -84,6 +89,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             running.set(false)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
+            notice.ended()
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
             if (synced) {
@@ -95,6 +101,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
                 }
             }
+            // a backup that came while this one was at work left at once: it begins now
+            if (com.opensolr.photos.storage.StorageWorker.owed.getAndSet(false)) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
         }
     }
 
@@ -104,7 +112,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 
     // expedited runs on Android 11 and older start as a foreground service with this
-    override suspend fun getForegroundInfo(): ForegroundInfo = notice.info(AppText.s(R.string.stg_preparing))
+    override suspend fun getForegroundInfo(): ForegroundInfo = notice.info()
 
     companion object {
         const val KEY_PHASE = "phase"

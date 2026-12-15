@@ -36,6 +36,9 @@ data class LocalPhoto(
 ) {
 
     val uri: Uri get() = MediaScanner.uriOf(kind, mediaId)
+
+    /** The file's own date, for a picture that tells none: a file copied here today keeps the day it was made. */
+    val fileDateMs: Long get() = listOf(modifiedSec, addedSec).filter { it > 0 }.minOrNull()?.times(1000L) ?: 0L
 }
 
 /** Which files beside photos a scan takes in, and how many pages a PDF has (cached by the caller). */

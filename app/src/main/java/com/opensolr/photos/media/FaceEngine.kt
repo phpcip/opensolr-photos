@@ -46,6 +46,16 @@ class FaceEngine private constructor(context: Context) {
     private val faceIn = direct(ALIGN * ALIGN * 3)
     private val printOut = direct(128)
 
+    // the same on this side of the buffers: a frame is filled and an answer read in one move, never number by number
+    private val framePixels = IntArray(DETECT_SIZE * DETECT_SIZE)
+    private val frameFloats = FloatArray(DETECT_SIZE * DETECT_SIZE * 3)
+    private val headFloats = headOut.mapValues { (_, buffer) -> FloatArray(buffer.capacity() / 4) }
+    private val facePixels = IntArray(ALIGN * ALIGN)
+    private val faceFloats = FloatArray(ALIGN * ALIGN * 3)
+    private val frame: Bitmap = Bitmap.createBitmap(DETECT_SIZE, DETECT_SIZE, Bitmap.Config.ARGB_8888)
+    private val frameCanvas = Canvas(frame)
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+
     /**
      * Every face clear enough to recognise in [photo] (upright, long edge ~[READ_EDGE] px): the finder looks at
      * the whole photo shrunk to 640 for the large faces, then at 640 px tiles of the photo itself for the small
@@ -94,50 +104,50 @@ class FaceEngine private constructor(context: Context) {
 
     /** A 640x640 frame: the photo times [scale], its ([x0], [y0]) at the frame's corner, black where it ends. */
     private fun letterbox(photo: Bitmap, scale: Float, x0: Int, y0: Int): Bitmap {
-        val out = Bitmap.createBitmap(DETECT_SIZE, DETECT_SIZE, Bitmap.Config.ARGB_8888)
+        frame.eraseColor(0)
         val m = Matrix().apply { setScale(scale, scale); postTranslate(-x0.toFloat(), -y0.toFloat()) }
-        Canvas(out).drawBitmap(photo, m, Paint(Paint.FILTER_BITMAP_FLAG))
-        return out
+        frameCanvas.drawBitmap(photo, m, smooth)
+        return frame
     }
 
     /** YuNet on one 640x640 frame: raw BGR in, anchor-free heads at strides 8/16/32 out, then NMS. */
     private fun detect(frame: Bitmap, minWidth: Float): List<Found> {
-        val n = DETECT_SIZE * DETECT_SIZE
-        val pixels = IntArray(n)
+        val pixels = framePixels
+        val floats = frameFloats
         frame.getPixels(pixels, 0, DETECT_SIZE, 0, 0, DETECT_SIZE, DETECT_SIZE)
-        frame.recycle()
         // NHWC, raw 0-255, blue-green-red: what YuNet was trained on
-        val input = frameIn.asFloatBuffer()
-        for (i in 0 until n) {
-            val px = pixels[i]
-            input.put(3 * i, (px and 0xff).toFloat())
-            input.put(3 * i + 1, ((px shr 8) and 0xff).toFloat())
-            input.put(3 * i + 2, ((px shr 16) and 0xff).toFloat())
+        var at = 0
+        for (px in pixels) {
+            floats[at] = (px and 0xff).toFloat()
+            floats[at + 1] = ((px shr 8) and 0xff).toFloat()
+            floats[at + 2] = ((px shr 16) and 0xff).toFloat()
+            at += 3
         }
         frameIn.rewind()
+        frameIn.asFloatBuffer().put(floats)
         val outputs = HashMap<Int, Any>()
         headOut.forEach { (name, buffer) -> buffer.rewind(); outputs[headIndex.getValue(name)] = buffer }
         detector.runForMultipleInputsOutputs(arrayOf<Any>(frameIn), outputs)
 
         val candidates = ArrayList<Found>()
-        fun out(name: String): FloatBuffer = headOut.getValue(name).also { it.rewind() }.asFloatBuffer()
+        fun out(name: String): FloatArray = headFloats.getValue(name).also { into -> headOut.getValue(name).also { it.rewind() }.asFloatBuffer().get(into) }
         for (stride in STRIDES) {
             val cols = DETECT_SIZE / stride
             val cls = out("cls_$stride")
             val obj = out("obj_$stride")
             val box = out("bbox_$stride")
             val kps = out("kps_$stride")
-            for (i in 0 until cls.limit()) {
-                val score = sqrt(cls.get(i).coerceIn(0f, 1f) * obj.get(i).coerceIn(0f, 1f))
+            for (i in cls.indices) {
+                val score = sqrt(cls[i].coerceIn(0f, 1f) * obj[i].coerceIn(0f, 1f))
                 if (score < SCORE_MIN) continue
                 val r = i / cols
                 val c = i % cols
-                val cx = (c + box.get(i * 4)) * stride
-                val cy = (r + box.get(i * 4 + 1)) * stride
-                val w = exp(box.get(i * 4 + 2)) * stride
-                val h = exp(box.get(i * 4 + 3)) * stride
+                val cx = (c + box[i * 4]) * stride
+                val cy = (r + box[i * 4 + 1]) * stride
+                val w = exp(box[i * 4 + 2]) * stride
+                val h = exp(box[i * 4 + 3]) * stride
                 if (w < minWidth) continue
-                val points = FloatArray(10) { k -> (kps.get(i * 10 + k) + if (k % 2 == 0) c else r) * stride }
+                val points = FloatArray(10) { k -> (kps[i * 10 + k] + if (k % 2 == 0) c else r) * stride }
                 candidates += Found(cx - w / 2, cy - h / 2, w, h, score, points)
             }
         }
@@ -199,18 +209,20 @@ class FaceEngine private constructor(context: Context) {
         val m = Matrix().apply { setValues(floatArrayOf(a, -b, md0 - (a * ms0 - b * ms1), b, a, md1 - (b * ms0 + a * ms1), 0f, 0f, 1f)) }
         val crop = Bitmap.createBitmap(ALIGN, ALIGN, Bitmap.Config.ARGB_8888)
         Canvas(crop).drawBitmap(photo, m, Paint(Paint.FILTER_BITMAP_FLAG))
-        val n = ALIGN * ALIGN
-        val pixels = IntArray(n)
+        val pixels = facePixels
+        val floats = faceFloats
         crop.getPixels(pixels, 0, ALIGN, 0, 0, ALIGN, ALIGN)
         crop.recycle()
         // NHWC, raw 0-255, red-green-blue
-        val input = faceIn.asFloatBuffer()
-        for (i in 0 until n) {
-            val px = pixels[i]
-            input.put(3 * i, ((px shr 16) and 0xff).toFloat())
-            input.put(3 * i + 1, ((px shr 8) and 0xff).toFloat())
-            input.put(3 * i + 2, (px and 0xff).toFloat())
+        var at = 0
+        for (px in pixels) {
+            floats[at] = ((px shr 16) and 0xff).toFloat()
+            floats[at + 1] = ((px shr 8) and 0xff).toFloat()
+            floats[at + 2] = (px and 0xff).toFloat()
+            at += 3
         }
+        faceIn.rewind()
+        faceIn.asFloatBuffer().put(floats)
         faceIn.rewind()
         printOut.rewind()
         recognizer.run(faceIn, printOut)
@@ -246,15 +258,22 @@ class FaceEngine private constructor(context: Context) {
 
         private fun direct(floats: Int): ByteBuffer = ByteBuffer.allocateDirect(floats * 4).order(ByteOrder.nativeOrder())
 
-        private fun model(context: Context, name: String): ByteBuffer {
+        // read once, shared by every finder
+        private fun model(context: Context, name: String): ByteBuffer = models.getOrPut(name) {
             val bytes = context.assets.open(name).use { it.readBytes() }
-            return ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply { put(bytes); rewind() }
+            ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply { put(bytes); rewind() }
         }
 
-        @Volatile private var shared: FaceEngine? = null
+        // several photos are looked at side by side, each by a finder of its own; a small phone keeps one
+        private val engines = arrayOfNulls<FaceEngine>(3)
+        private val turn = java.util.concurrent.atomic.AtomicInteger()
+        private val models = HashMap<String, ByteBuffer>()
 
-        fun of(context: Context): FaceEngine = shared ?: synchronized(this) {
-            shared ?: FaceEngine(context.applicationContext).also { shared = it }
+        fun of(context: Context): FaceEngine {
+            val low = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+            val count = if (low) 1 else (Runtime.getRuntime().availableProcessors() / 2 - 1).coerceIn(1, engines.size)
+            val i = (turn.getAndIncrement() and Int.MAX_VALUE) % count
+            return synchronized(this) { engines[i] ?: FaceEngine(context.applicationContext).also { engines[i] = it } }
         }
 
         /** Cosine of two unit fingerprints. */

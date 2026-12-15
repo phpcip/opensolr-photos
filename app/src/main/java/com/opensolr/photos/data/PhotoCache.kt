@@ -1798,10 +1798,15 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     /** A file of that name came back after the deletion: it is a new one, no longer deleted. */
     fun forgetDeleted(ids: Collection<String>) = deleteByIds("deleted", ids)
 
-    /** Deleted items the backend still holds: id and path, for the storage run to remove. */
+    /**
+     * Deleted items the backend still holds: id and path, for the storage run to remove. Not yet one whose file is a
+     * photo of the library that has no backup of its own (moved or renamed): the backend lets go of a file only once
+     * it holds it under its new name.
+     */
     fun deletedInRemote(limit: Int): List<Remote> {
         val out = ArrayList<Remote>()
-        readableDatabase.rawQuery("SELECT r.id, r.device, r.kind, r.bytes, r.path, r.md5, r.at FROM remote r INNER JOIN deleted d ON d.id = r.id LIMIT ?", arrayOf(limit.toString())).use { c -> while (c.moveToNext()) out += readRemote(c) }
+        readableDatabase.rawQuery("SELECT r.id, r.device, r.kind, r.bytes, r.path, r.md5, r.at FROM remote r INNER JOIN deleted d ON d.id = r.id WHERE r.bytes NOT IN " +
+            "(SELECT size_bytes FROM docs WHERE size_bytes > 0 AND id NOT IN (SELECT id FROM remote) AND id NOT IN (SELECT id FROM deleted)) LIMIT ?", arrayOf(limit.toString())).use { c -> while (c.moveToNext()) out += readRemote(c) }
         return out
     }
 

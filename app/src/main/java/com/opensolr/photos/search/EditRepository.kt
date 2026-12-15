@@ -183,11 +183,14 @@ class EditRepository(private val context: Context) {
 
     fun cloneMissing(): Boolean = !prefs.cloneComplete || cache.docCount() == 0
 
-    suspend fun readIndexIntoCache() {
+    suspend fun readIndexIntoCache(onCount: suspend (Int, Int) -> Unit = { _, _ -> }) {
         val connection = prefs.connection ?: return
         prefs.cloneComplete = false
-        com.opensolr.photos.net.SolrClient(connection)
-            .forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE) { d ->
+        val solr = com.opensolr.photos.net.SolrClient(connection)
+        val all = solr.count().toInt()
+        var read = 0
+        solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE) { d ->
+                if (read++ % 50 == 0) onCount(read - 1, all)
                 val id = d.optString("id")
                 if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L)
             }
@@ -201,10 +204,11 @@ class EditRepository(private val context: Context) {
      * Documents another phone wrote into the shared index after this phone read it: read by id into the clone, so
      * browsing, Stats and the restore know them. In chunks, never the whole index again.
      */
-    suspend fun readDocsIntoCache(ids: Collection<String>) {
+    suspend fun readDocsIntoCache(ids: Collection<String>, onCount: suspend (Int, Int) -> Unit = { _, _ -> }) {
         val connection = prefs.connection ?: return
         val solr = com.opensolr.photos.net.SolrClient(connection)
-        ids.chunked(200).forEach { batch ->
+        ids.chunked(200).forEachIndexed { n, batch ->
+            onCount(n * 200, ids.size)
             solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE, filters = listOf("fq" to "{!terms f=id}" + batch.joinToString(","))) { d ->
                 val id = d.optString("id")
                 if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L)

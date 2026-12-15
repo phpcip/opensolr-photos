@@ -30,7 +30,7 @@ import com.opensolr.photos.sync.RunTurns
 
 class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    private val notice by lazy { com.opensolr.photos.sync.RunNotice(this, AppText.s(R.string.stg_title), Notifier.STORAGE_ID, Notifier.STORAGE_STATE_ID) }
+    private val notice by lazy { com.opensolr.photos.sync.RunNotice(this, AppText.s(R.string.stg_title), com.opensolr.photos.MainActivity.DESTINATION_STORAGE) }
 
     // the work, with a watch beside it that speaks up in the notification when nothing moves
     override suspend fun doWork(): Result = kotlinx.coroutines.coroutineScope {
@@ -43,6 +43,12 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (prefs.storagePaused || prefs.session == null) return Result.success()
         // stopped again and again: left alone, said once, never round and round
         if (notice.triesUsedUp) { notice.gaveUp(); return Result.failure() }
+        // a sync is at work: nothing waits in sight of the owner, the sync starts the backup when it is done
+        if (com.opensolr.photos.sync.SyncWorker.running.get()) {
+            owed.set(true)
+            if (com.opensolr.photos.sync.SyncWorker.running.get()) return Result.success()
+        }
+        owed.set(false)
         if (!running.compareAndSet(false, true)) return Result.success()
         stopRequested.set(false)
         var ended = false
@@ -54,23 +60,24 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         runState.edit().putBoolean("unfinished", true).apply()
         try {
             notice.began()
-            // a sync goes first: nothing begins while one is under way, said in the notification
-            RunTurns.takeForBackup { notice.step(AppText.s(R.string.run_waiting_sync)) }
+            // a sync goes first: nothing begins while one is under way
+            RunTurns.takeForBackup { }
             holding = true
             notice.step(AppText.s(R.string.stg_deletions))
             runCatching { Deletions.push(applicationContext); Deletions.pull(applicationContext) }
+            val told = com.opensolr.photos.sync.StepGate()
             val report = StorageEngine(applicationContext).run(
                 turn = {
                     // a sync waits: it gets its turn here, and this run goes on from where it is when the sync is done
                     holding = false
                     RunTurns.lock.unlock()
                     turns++
-                    RunTurns.takeForBackup { notice.step(AppText.s(R.string.run_waiting_sync)) }
+                    RunTurns.takeForBackup { notice.hold() }
                     holding = true
                 },
             ) { progress ->
-                setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
-                notice.step(progress.phase, progress.done, progress.total)
+                if (told.open(progress.phase)) setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
+                notice.step(progress.phase, progress.done, progress.total, progress.detail)
             }
             ended = true
             prefs.storageReport = report
@@ -117,10 +124,11 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             if (again && runCatching { StorageScheduler.needed(applicationContext) }.getOrDefault(false)) StorageScheduler.runNow(applicationContext)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
+            notice.ended()
         }
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = notice.info(AppText.s(R.string.stg_preparing))
+    override suspend fun getForegroundInfo(): ForegroundInfo = notice.info()
 
     companion object {
         const val KEY_PHASE = "phase"
@@ -135,6 +143,9 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val MAX_FAILS = 12
 
         val running = AtomicBoolean(false)
+
+        /** A backup was asked for while a sync was at work: the sync starts it when it ends. */
+        val owed = AtomicBoolean(false)
         val stopRequested = AtomicBoolean(false)
 
         /** A sync waits for its turn: the run makes room after the files in hand. */

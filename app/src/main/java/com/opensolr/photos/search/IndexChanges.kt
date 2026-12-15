@@ -15,7 +15,7 @@ object IndexChanges {
     private const val SP = "opensolr_photos"
     private const val PAGE = 1000
 
-    suspend fun pull(context: Context) {
+    suspend fun pull(context: Context, onCount: suspend (Int, Int) -> Unit = { _, _ -> }) {
         val prefs = AppPrefs(context)
         val connection = prefs.connection ?: return
         if (!prefs.cloneComplete) return
@@ -37,6 +37,8 @@ object IndexChanges {
             com.opensolr.photos.storage.Deletions.revive(context, cache.deletedAll())
             sp.edit().putBoolean("deleted_checked", true).apply()
         }
+        var read = 0
+        var all = 0
         while (true) {
             val answer = solr.select(listOf(
                 "q" to "*:*", "fq" to "{!frange l=$cursor incl=false}_version_",
@@ -44,6 +46,8 @@ object IndexChanges {
             ))
             val docs = answer.optJSONObject("response")?.optJSONArray("docs") ?: break
             if (docs.length() == 0) break
+            if (all == 0) all = answer.optJSONObject("response")?.optInt("numFound") ?: 0
+            onCount(read, all)
             val ids = ArrayList<String>(docs.length())
             var top = cursor
             for (i in 0 until docs.length()) {
@@ -58,6 +62,8 @@ object IndexChanges {
             com.opensolr.photos.data.CloneChanges.changed()
             cursor = top
             sp.edit().putLong(key, cursor).apply()
+            read += docs.length()
+            onCount(read, all)
             if (docs.length() < PAGE) break
         }
     }

@@ -17,12 +17,10 @@ object Notifier {
 
     const val CHANNEL_SYNC = "sync"
     const val CHANNEL_ALERTS = "alerts"
-    const val PROGRESS_ID = 1001
-    const val STORAGE_ID = 1002
-    private const val WAIT_WIFI_ID = 1003
-    const val SYNC_STATE_ID = 1004
-    const val STORAGE_STATE_ID = 1005
-    const val FACES_ID = 1006
+    /** Everything the app does by itself: one notification, whatever runs. */
+    const val RUN_ID = 1001
+    /** While nothing runs: why it waits, or why it ended early. Never beside [RUN_ID]. */
+    private const val STATE_ID = 1004
     private const val ALERT_SIGN_IN = 2001
     private const val ALERT_LIMIT = 2002
     private const val ACCOUNT_URL = "https://opensolr.com/admin/solr_manager/dashboard"
@@ -39,52 +37,58 @@ object Notifier {
         )
     }
 
-    /** What a run is doing now; [steps] are the steps it went through, shown when the notification is opened out. */
-    fun progress(context: Context, title: String, text: String, done: Int, total: Int, id: Int = PROGRESS_ID, steps: List<String> = emptyList()): Notification =
-        NotificationCompat.Builder(context, CHANNEL_SYNC)
+    /** The run at work: its line, its bar ([permille] of it full, never one that only moves) and, under it, the file in hand and the steps. */
+    fun board(context: Context, title: String, line: String, permille: Int, detail: String, steps: String, destination: String): Notification {
+        fun view(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
+            setTextViewText(R.id.notice_line, line)
+            setProgressBar(R.id.notice_bar, 1000, permille, false)
+        }
+        val big = view(R.layout.notice_big).apply {
+            // its line is always there, filled or not: nothing under it moves
+            setTextViewText(R.id.notice_detail, detail.ifEmpty { " " })
+            setTextViewText(R.id.notice_steps, steps)
+        }
+        return NotificationCompat.Builder(context, CHANNEL_SYNC)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(text)
-            .apply { if (steps.isNotEmpty()) setStyle(NotificationCompat.BigTextStyle().bigText((steps + text).joinToString("\n"))) }
+            .setContentText(line)
+            .setSubText(title)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(view(R.layout.notice_small))
+            .setCustomBigContentView(big)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
-            .setProgress(total, done, total <= 0)
-            .setContentIntent(openApp(context, if (id == STORAGE_ID) MainActivity.DESTINATION_STORAGE else MainActivity.DESTINATION_SYNC))
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openApp(context, destination))
             .build()
+    }
 
-    /** A run that is not at work: why it waits, why it was stopped, or that it was left alone. */
-    fun state(context: Context, id: Int, title: String, text: String, done: Int = 0, total: Int = 0) = post(
-        context, id,
-        NotificationCompat.Builder(context, CHANNEL_SYNC)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setAutoCancel(true)
-            .apply { if (total > 0) setProgress(total, done, false) }
-            .setContentIntent(openApp(context, if (id == STORAGE_STATE_ID) MainActivity.DESTINATION_STORAGE else MainActivity.DESTINATION_SYNC))
-            .build()
-    )
+    fun show(context: Context, notification: Notification) = post(context, RUN_ID, notification)
 
-    fun clearState(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
+    fun clearRun(context: Context) = NotificationManagerCompat.from(context).cancel(RUN_ID)
 
-    fun waitingWifi(context: Context) = post(
-        context, WAIT_WIFI_ID,
-        NotificationCompat.Builder(context, CHANNEL_SYNC)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(AppText.s(R.string.stg_wait_wifi))
-            .setContentText(AppText.s(R.string.stg_wait_wifi_text))
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setAutoCancel(true)
-            .setContentIntent(openApp(context, MainActivity.DESTINATION_BACKUP))
-            .build()
-    )
+    /** Nothing runs: why it waits, why it was stopped, or that it was left alone. While something runs it is a line among the steps. */
+    fun state(context: Context, title: String, text: String, destination: String = MainActivity.DESTINATION_SYNC) {
+        if (RunBoard.busy) { RunBoard.note("$title: $text"); return }
+        post(
+            context, STATE_ID,
+            NotificationCompat.Builder(context, CHANNEL_SYNC)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .setContentIntent(openApp(context, destination))
+                .build()
+        )
+    }
 
-    fun waitingWifiDone(context: Context) = NotificationManagerCompat.from(context).cancel(WAIT_WIFI_ID)
+    fun clearState(context: Context) = NotificationManagerCompat.from(context).cancel(STATE_ID)
+
+    fun waitingWifi(context: Context) = state(context, AppText.s(R.string.stg_wait_wifi), AppText.s(R.string.stg_wait_wifi_text), MainActivity.DESTINATION_BACKUP)
 
     fun signInRequired(context: Context) = post(
         context, ALERT_SIGN_IN,

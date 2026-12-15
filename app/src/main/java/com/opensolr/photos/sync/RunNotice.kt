@@ -7,98 +7,101 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkInfo
 import com.opensolr.photos.AppText
 import com.opensolr.photos.R
-import com.opensolr.photos.ui.Actions
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * What a run tells the owner in its notification, at all times: the step at work with its count, the steps before it
- * with the time each began, a word when nothing has moved for a while, and why it ended when the system ended it.
- */
-class RunNotice(private val worker: CoroutineWorker, private val title: String, private val id: Int, private val stateId: Int) {
+/** What one run writes on the app's one notification ([RunBoard]), and what it leaves said when it waits or ended early. */
+class RunNotice(private val worker: CoroutineWorker, private val title: String, private val destination: String) {
 
-    private val steps = ArrayDeque<String>()
-    private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
-    private var line = ""
-    private var done = 0
-    private var total = 0
-    private var shownAt = 0L
+    private val context get() = worker.applicationContext
+    private var begun = false
+    private var posted = false
+    private var after: String? = null
+    private var phase = ""
     @Volatile private var movedAt = System.currentTimeMillis()
-    @Volatile var phase = ""
-        private set
 
-    fun info(text: String = line): ForegroundInfo {
-        val notification = Notifier.progress(worker.applicationContext, title, text, done, total, id, steps.toList())
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(id, notification)
+    fun info(): ForegroundInfo {
+        val notification = RunBoard.notification(context, destination)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ForegroundInfo(Notifier.RUN_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(Notifier.RUN_ID, notification)
     }
 
-    /** A step, or a count within it: a new step shows at once, counts at most every 1.5 s. */
-    suspend fun step(name: String, doneNow: Int = 0, totalNow: Int = 0) {
-        val now = System.currentTimeMillis()
-        movedAt = now
-        val fresh = name != phase
-        if (fresh) {
-            steps.addLast(clock.format(Date(now)) + "  " + name)
-            if (steps.size > KEPT) steps.removeFirst()
-        }
+    /** The run begins: what waited or was left said before is gone. */
+    fun began() {
+        begun = true
+        Notifier.clearState(context)
+        RunBoard.begin(context, title)
+    }
+
+    /** The step at work, how many of how many are done, and the file in hand. */
+    suspend fun step(name: String, done: Int = 0, total: Int = 0, detail: String = "") {
+        movedAt = System.currentTimeMillis()
         phase = name
-        done = doneNow
-        total = totalNow
-        line = when {
-            totalNow > 0 -> AppText.s(R.string.run_count, name, Actions.formatCount(doneNow.toLong()), Actions.formatCount(totalNow.toLong()))
-            doneNow > 0 -> "$name: " + Actions.formatCount(doneNow.toLong())
-            else -> name
+        if (RunBoard.step(context, title, name, done, total, detail)) show()
+    }
+
+    /** Its turn given away: another run is on the notification until this one goes on. */
+    fun hold() = RunBoard.hold(title)
+
+    private suspend fun show() {
+        try {
+            worker.setForeground(info())
+        } catch (e: IllegalStateException) {
+            posted = true
+            Notifier.show(context, RunBoard.notification(context, destination))
         }
-        if (fresh || now - shownAt > 1500) { shownAt = now; show(line) }
     }
 
-    private suspend fun show(text: String) {
-        try { worker.setForeground(info(text)) } catch (e: IllegalStateException) { }
-    }
-
-    /** Runs beside the work: when nothing has moved for a while, the notification says so, with the step it stands at. */
+    /** Runs beside the work: when nothing has moved for a while, a line among the steps says so, with the file it stands at. */
     suspend fun watch() {
         while (true) {
             delay(WATCH_MS)
             val quiet = System.currentTimeMillis() - movedAt
-            if (quiet >= QUIET_MS) show(AppText.s(R.string.run_quiet, (quiet / 60000L).coerceAtLeast(1).toString(), phase.ifBlank { title }))
+            if (begun && quiet >= QUIET_MS && RunBoard.still(title, (quiet / 60000L).coerceAtLeast(1))) show()
         }
     }
 
-    /** The run begins: what an earlier one left said is gone. */
-    fun began() = Notifier.clearState(worker.applicationContext, stateId)
+    /** The run is over: off the notification, and whatever it has to leave said is said now. */
+    fun ended() {
+        if (!begun) return
+        begun = false
+        RunBoard.end(context, title)
+        if (posted && !RunBoard.busy) Notifier.clearRun(context)
+        after?.let { Notifier.state(context, title, it) }
+        after = null
+    }
+
+    private fun leave(text: String) {
+        if (begun) after = text else Notifier.state(context, title, text)
+    }
 
     /** The system ended the run before it was done: said, with the reason and the step it was at. */
     fun stopped() {
         val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) worker.stopReason else WorkInfo.STOP_REASON_UNKNOWN
-        Notifier.state(worker.applicationContext, stateId, title, AppText.s(R.string.run_stopped, reasonText(reason), phase.ifBlank { title }))
+        leave(AppText.s(R.string.run_stopped, reasonText(reason), phase.ifBlank { title }))
     }
 
     /** It could not finish and comes back by itself. */
-    fun retrying(why: String) = Notifier.state(
-        worker.applicationContext, stateId, title,
-        AppText.s(R.string.run_retry, why.ifBlank { AppText.s(R.string.why_other, "?") }, (worker.runAttemptCount + 1).toString(), MAX_TRIES.toString()),
-    )
+    fun retrying(why: String) =
+        leave(AppText.s(R.string.run_retry, why.ifBlank { AppText.s(R.string.why_other, "?") }, (worker.runAttemptCount + 1).toString(), MAX_TRIES.toString()))
 
     /** It waits for something, or stopped for good: said, with the reason. */
-    fun waiting(why: String) = Notifier.state(worker.applicationContext, stateId, title, why)
+    fun waiting(why: String) = leave(why)
 
     /** It could not finish and comes back by itself at a time known now. */
     fun retryingIn(why: String, ms: Long) =
-        waiting(why.ifBlank { AppText.s(R.string.why_other, "?") } + "\n" + AppText.s(R.string.run_next_try, clock.format(Date(System.currentTimeMillis() + ms))))
+        leave(why.ifBlank { AppText.s(R.string.why_other, "?") } + "\n" + AppText.s(R.string.run_next_try, SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(System.currentTimeMillis() + ms))))
 
     /** Too many tries in a row: it is left alone, never round and round. */
-    fun gaveUp() = Notifier.state(worker.applicationContext, stateId, title, AppText.s(R.string.run_gave_up, MAX_TRIES.toString()))
+    fun gaveUp() = leave(AppText.s(R.string.run_gave_up, MAX_TRIES.toString()))
 
     val triesUsedUp: Boolean get() = worker.runAttemptCount >= MAX_TRIES
 
     companion object {
         const val MAX_TRIES = 5
-        private const val KEPT = 7
         private const val WATCH_MS = 20_000L
-        private const val QUIET_MS = 90_000L
+        private const val QUIET_MS = 60_000L
 
         fun reasonText(reason: Int): String = when (reason) {
             WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> AppText.s(R.string.why_net)

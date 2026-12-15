@@ -326,7 +326,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             SyncScheduler.status(context).collect { status ->
                 _state.update { it.copy(sync = status) }
                 if (status.waiting) com.opensolr.photos.sync.Notifier.waitingWifi(context)
-                sayWaiting(com.opensolr.photos.sync.Notifier.SYNC_STATE_ID, R.string.run_sync_waits, status.queued, status.running, status.attempt, status.nextAt)
+                sayWaiting(1, R.string.run_sync_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onSyncFinished()
                 wasBusy = status.busy
                 // every batch the sync sends shows up in the list as it lands, not at the end (at most every few seconds)
@@ -340,7 +340,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var lastStep = -1 to -1
             com.opensolr.photos.storage.StorageScheduler.status(context).collect { status ->
                 _state.update { it.copy(storageStatus = status, storageCount = countOf(status, it), downloadingAll = prefs.downloadAllOriginals) }
-                sayWaiting(com.opensolr.photos.sync.Notifier.STORAGE_STATE_ID, R.string.run_backup_waits, status.queued, status.running, status.attempt, status.nextAt)
+                sayWaiting(2, R.string.run_backup_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onStorageFinished()
                 wasBusy = status.busy
                 val step = status.done to status.total
@@ -409,7 +409,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // A run that waits longer than a moment says why in the notifications; one at work has its own, with every step.
     private fun sayWaiting(id: Int, title: Int, queued: Boolean, running: Boolean, attempt: Int, nextAt: Long) {
         waitingSay.remove(id)?.cancel()
-        if (running) { com.opensolr.photos.sync.Notifier.clearState(context, id); return }
+        if (running) { com.opensolr.photos.sync.Notifier.clearState(context); return }
         if (!queued) return
         waitingSay[id] = viewModelScope.launch {
             kotlinx.coroutines.delay(2000)
@@ -418,7 +418,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 attempt > 0 && nextAt > 0 -> AppText.s(R.string.run_wait_retry, attempt.toString(), java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date(nextAt)))
                 else -> AppText.s(R.string.run_wait_start)
             }
-            com.opensolr.photos.sync.Notifier.state(context, id, AppText.s(title), text)
+            com.opensolr.photos.sync.Notifier.state(context, AppText.s(title), text)
         }
     }
 
@@ -440,7 +440,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val fresh = recent.filter { (it.id !in waiting || it.id in gone) && it.id !in indexed && skipped[it.id] != it.sizeBytes }
                 if (fresh.isNotEmpty()) {
                     photoCache.putIncoming(fresh) { p ->
-                        PhotoReader.takenAsIndexed(context, p.uri) ?: p.dateTakenMs.takeIf { it > 0 } ?: (p.addedSec * 1000L)
+                        PhotoReader.takenAsIndexed(context, p.uri) ?: p.dateTakenMs.takeIf { it > 0 } ?: p.fileDateMs
                     }
                 }
                 fresh.isNotEmpty() || gone.isNotEmpty()

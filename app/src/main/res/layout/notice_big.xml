@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:id="@+id/notice_line" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:textSize="14sp" />
+    <ProgressBar android:id="@+id/notice_bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp" android:layout_marginBottom="6dp" android:indeterminate="false" android:max="1000"
+        android:progressDrawable="@drawable/notice_bar" />
+    <TextView android:id="@+id/notice_detail" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="middle" android:textStyle="bold" android:textSize="13sp" />
+    <TextView android:id="@+id/notice_steps" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textStyle="normal" android:textSize="12sp" />
+</LinearLayout>
