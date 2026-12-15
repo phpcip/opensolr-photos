@@ -30,6 +30,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -55,6 +60,23 @@ fun rememberSyncedText(value: String, onValueChange: (String) -> Unit, cursorAtS
     return state
 }
 
+/**
+ * Enter on a keyboard with keys does what the screen's own Enter does. It is taken whole, press and release: left to the
+ * system, its release would press whatever gets the focus next, the back button among them.
+ */
+@Composable
+fun Modifier.enterKey(action: (() -> Unit)?): Modifier {
+    if (action == null) return this
+    val pressed = remember { booleanArrayOf(false) }
+    return onPreviewKeyEvent { e ->
+        if (e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown) pressed[0] = true
+        // a release whose press was somewhere else is not this box's
+        else if (e.type == KeyEventType.KeyUp && pressed[0]) { pressed[0] = false; action() }
+        true
+    }
+}
+
 /** The plain text input: a String in, every edit out. */
 @Composable
 fun TextBox(
@@ -75,7 +97,7 @@ fun TextBox(
 ) {
     BasicTextField(
         state = rememberSyncedText(value, onValueChange, cursorAtStart),
-        modifier = modifier,
+        modifier = modifier.enterKey(onImeAction.takeIf { singleLine }),
         enabled = enabled,
         textStyle = textStyle,
         keyboardOptions = keyboardOptions,
@@ -117,7 +139,7 @@ fun OutlinedTextBox(
     CompositionLocalProvider(LocalTextSelectionColors provides c.textSelectionColors) {
         BasicTextField(
             state = state,
-            modifier = modifier
+            modifier = modifier.enterKey(onImeAction.takeIf { singleLine })
                 .then(if (label != null) Modifier.padding(top = 8.dp) else Modifier)
                 .defaultMinSize(OutlinedTextFieldDefaults.MinWidth, OutlinedTextFieldDefaults.MinHeight),
             enabled = enabled,
