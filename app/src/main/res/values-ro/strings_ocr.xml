@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_zone">Text tipărit</string>
+    <string name="ocr_text">Textul tipărit în pozele tale (bonuri, etichete, documente, capturi de ecran) le face de găsit după cuvintele lor. Alege unde e citit.</string>
+    <string name="ocr_on_phone">Pe acest telefon</string>
+    <string name="ocr_on_server">Pe Opensolr</string>
+    <string name="ocr_on_phone_text">Citit aici, din poza însăși, înainte să fie trimisă: scrisul mărunt se citește cel mai bine. Sync-ul durează ceva mai mult pe telefoanele mai lente. Pozele deja indexate își păstrează textul pe care îl au.</string>
+    <string name="ocr_on_server_text">Citit de Opensolr din copia mai mică trimisă de telefon: sync-ul e mai ușor pentru telefon, dar scrisul mărunt se citește mai slab. Pozele deja indexate își păstrează textul pe care îl au.</string>
+</resources>

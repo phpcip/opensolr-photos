@@ -180,4 +180,13 @@
     <string name="ac_share_files">Partager des fichiers</string>
     <string name="ac_no_files">Aucune app de fichiers active : il faut l’activer dans Paramètres &gt; Applis.</string>
     <string name="ac_no_app">Aucune app de cet appareil ne peut l’ouvrir.</string>
+    <string name="sv_title">Gain de place</string>
+    <string name="sv_text">%1$s photos sont sur ce téléphone en taille réelle alors que votre sauvegarde les a déjà. Déplacez-les et seules leurs copies 720p restent ici, ce qui libère environ %2$s. Elles restent trouvables, et Télécharger tous les originaux ramène les fichiers complets quand vous voulez.</string>
+    <string name="sv_move">Libérer environ %1$s</string>
+    <string name="sv_working">Création des copies…</string>
+    <string name="sv_none">Rien à libérer : chaque photo de votre sauvegarde est déjà ici en copie 720p, ou son fichier complet n\'est pas sur ce téléphone.</string>
+    <string name="sv_dock">Déplacer</string>
+    <string name="sv_confirm_title">Déplacer vers le cloud</string>
+    <string name="sv_confirm_text">Les fichiers complets de %1$s photos quittent ce téléphone ; leurs copies 720p restent. Votre sauvegarde garde les originaux.</string>
+    <string name="sv_confirm_ok">Déplacer</string>
 </resources>

@@ -166,4 +166,13 @@
     <string name="ac_share_files">分享文件</string>
     <string name="ac_no_files">没有可用的文件应用，请在“设置”的“应用”中启用。</string>
     <string name="ac_no_app">此设备上没有可以打开它的应用。</string>
+    <string name="sv_title">节省空间</string>
+    <string name="sv_text">%1$s 张照片以完整大小留在本机，而备份中已经有它们。移动后这里只保留 720p 副本，可腾出约 %2$s。它们仍可搜索，“下载全部原件”随时可取回完整文件。</string>
+    <string name="sv_move">腾出约 %1$s</string>
+    <string name="sv_working">正在制作副本…</string>
+    <string name="sv_none">没有可腾出的空间：备份中的每张照片在本机已是 720p 副本，或其完整文件不在本机上。</string>
+    <string name="sv_dock">移动</string>
+    <string name="sv_confirm_title">移到云端</string>
+    <string name="sv_confirm_text">%1$s 张照片的完整文件将离开本机，720p 副本会保留。原件保存在你的备份中。</string>
+    <string name="sv_confirm_ok">移动</string>
 </resources>

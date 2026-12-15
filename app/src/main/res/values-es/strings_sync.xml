@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">Documentos</string>
     <string name="sync_btn_reset">Reinicio</string>
     <string name="sync_buttons_zone">Qué hace cada botón</string>
-    <string name="sync_buttons_text">Re-Sync: solo fotos nuevas y borradas. Stop: termina la ejecución actual. Re-read: vuelve a enviar cada foto por Opensolr sin vaciar nada. Documents: vuelve a leer el texto impreso. Reset: vacía el índice y lo vuelve a llenar desde la copia de este teléfono.</string>
+    <string name="sync_buttons_text">Resinc.: solo fotos nuevas y borradas. Parar: termina la ejecución actual. Releer: vuelve a enviar cada foto por Opensolr sin vaciar nada. Documentos: vuelve a leer el texto impreso. Reinicio: vacía el índice y lo vuelve a llenar desde la copia de este teléfono.</string>
     <string name="sync_auto">Resinc. automática</string>
     <string name="sync_daily">Cada día</string>
     <string name="sync_weekly">Cada semana</string>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_zone">印刷文字</string>
+    <string name="ocr_text">照片中的印刷文字（收据、标签、文件、截图）让你可以按文字找到它们。请选择在哪里读取。</string>
+    <string name="ocr_on_phone">在本机</string>
+    <string name="ocr_on_server">在 Opensolr</string>
+    <string name="ocr_on_phone_text">发送前直接在本机从照片本身读取：小字读得最好。较慢的手机同步会稍久。已索引的照片保留现有文字。</string>
+    <string name="ocr_on_server_text">由 Opensolr 从手机发送的较小副本读取：手机负担更轻，小字读得较差。已索引的照片保留现有文字。</string>
+</resources>

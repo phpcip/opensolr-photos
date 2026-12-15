@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_also">Clipuri și PDF-uri</string>
+    <string name="sync_videos">Clipuri</string>
+    <string name="sync_videos_text">Clipurile din aceleași foldere. În index ajung doar primul lor cadru și detaliile; clipul rămâne pe telefon și intră în backup doar dacă ai un backend de stocare.</string>
+    <string name="sync_pdfs">Fișiere PDF</string>
+    <string name="sync_pdfs_text">PDF-urile din aceleași foldere, pagină cu pagină: fiecare pagină devine un rezultat, cu textul ei citit. Fișierul rămâne pe telefon.</string>
+    <string name="sync_pdfs_access_title">Permite accesul la PDF-uri</string>
+    <string name="sync_pdfs_access_text">Android îi arată unei aplicații doar PDF-urile ei. Ca să le indexezi pe cele salvate de alte aplicații, în Download sau WhatsApp, permite accesul la toate fișierele. Aplicația citește doar PDF-urile din folderele sincronizate.</string>
+    <string name="sync_pdfs_access_allow">Permite accesul la toate fișierele</string>
+    <string name="sync_pdf_pages">Până la %1$s pagini pe fișier</string>
+    <string name="filter_type">Tip</string>
+    <string name="sw_photos">Poze</string>
+    <string name="sw_photos_hint">Doar imagini</string>
+    <string name="sw_videos">Clipuri</string>
+    <string name="sw_videos_hint">Clipuri, arătate prin primul lor cadru</string>
+    <string name="sw_pdfs">Pagini PDF</string>
+    <string name="sw_pdfs_hint">Pagini din fișiere PDF</string>
+    <string name="filter_clip_length">Durata clipului</string>
+    <string name="dur_0_10">Sub 10 s</string>
+    <string name="dur_10_30">10 - 30 s</string>
+    <string name="dur_30_60">30 s - 1 min</string>
+    <string name="dur_60_300">1 - 5 min</string>
+    <string name="dur_300_900">5 - 15 min</string>
+    <string name="dur_900">Peste 15 min</string>
+    <string name="kind_video">Clip · %1$s</string>
+    <string name="kind_pdf_page">PDF · pagina %1$s din %2$s</string>
+    <string name="mark_pages">%1$s pagini</string>
+    <string name="act_prev_page">Pagina anterioară</string>
+    <string name="act_next_page">Pagina următoare</string>
+    <string name="act_open_pdf">Deschide PDF-ul</string>
+    <string name="act_open_video">Deschide în playerul video</string>
+    <string name="act_open_other_app">Deschide în altă aplicație</string>
+    <string name="pdf_delete_title">Ștergi tot PDF-ul?</string>
+    <plurals name="pdf_delete_text">
+        <item quantity="one">%1$s are %2$s pagină. Ștergerea scoate fișierul de peste tot.</item>
+        <item quantity="few">%1$s are %2$s pagini. Ștergerea scoate fișierul și toate paginile lui de peste tot.</item>
+        <item quantity="other">%1$s are %2$s de pagini. Ștergerea scoate fișierul și toate paginile lui de peste tot.</item>
+    </plurals>
+</resources>

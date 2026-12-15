@@ -180,4 +180,13 @@
     <string name="ac_share_files">Compartir archivos</string>
     <string name="ac_no_files">No hay app de archivos activa: hay que activarla en Ajustes &gt; Aplicaciones.</string>
     <string name="ac_no_app">Ninguna app de este dispositivo puede abrirlo.</string>
+    <string name="sv_title">Ahorro de espacio</string>
+    <string name="sv_text">%1$s fotos están en este teléfono a tamaño completo aunque tu copia de seguridad ya las tiene. Muévelas y aquí quedan solo sus copias 720p, lo que libera unos %2$s. Se siguen encontrando al buscar, y Descargar todos los originales trae los archivos completos cuando quieras.</string>
+    <string name="sv_move">Liberar unos %1$s</string>
+    <string name="sv_working">Haciendo las copias…</string>
+    <string name="sv_none">Nada que liberar: cada foto de tu copia de seguridad ya está aquí como copia 720p, o su archivo completo no está en este teléfono.</string>
+    <string name="sv_dock">Mover</string>
+    <string name="sv_confirm_title">Mover a la nube</string>
+    <string name="sv_confirm_text">Los archivos completos de %1$s fotos salen de este teléfono; sus copias 720p se quedan. Tu copia de seguridad conserva los originales.</string>
+    <string name="sv_confirm_ok">Mover</string>
 </resources>

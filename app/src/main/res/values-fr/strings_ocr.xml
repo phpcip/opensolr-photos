@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_zone">Texte imprimé</string>
+    <string name="ocr_text">Le texte imprimé dans vos photos (tickets, étiquettes, documents, captures) permet de les retrouver par leurs mots. Choisissez où il est lu.</string>
+    <string name="ocr_on_phone">Sur ce téléphone</string>
+    <string name="ocr_on_server">Chez Opensolr</string>
+    <string name="ocr_on_phone_text">Lu ici, sur la photo elle-même, avant l\'envoi : les petits caractères se lisent mieux. La synchro prend un peu plus de temps sur les téléphones lents. Les photos déjà indexées gardent leur texte.</string>
+    <string name="ocr_on_server_text">Lu par Opensolr sur la copie réduite envoyée par le téléphone : la synchro est plus légère pour le téléphone, les petits caractères se lisent moins bien. Les photos déjà indexées gardent leur texte.</string>
+</resources>

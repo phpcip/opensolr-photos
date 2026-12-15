@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_zone">印刷された文字</string>
+    <string name="ocr_text">写真の中の文字（レシート、ラベル、書類、スクリーンショット）を読み取ると、言葉で写真を見つけられます。どこで読み取るかを選んでください。</string>
+    <string name="ocr_on_phone">この端末</string>
+    <string name="ocr_on_server">Opensolr</string>
+    <string name="ocr_on_phone_text">送信前に、写真そのものからこの端末で読み取ります。小さな文字が最もよく読めます。遅い端末では同期に少し時間がかかります。インデックス済みの写真は今の文字のままです。</string>
+    <string name="ocr_on_server_text">端末が送る小さなコピーから Opensolr が読み取ります。端末の負担は軽くなりますが、小さな文字は読みにくくなります。インデックス済みの写真は今の文字のままです。</string>
+</resources>

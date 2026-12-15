@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ocr_zone">Texto impreso</string>
+    <string name="ocr_text">El texto impreso en tus fotos (recibos, etiquetas, documentos, capturas) permite encontrarlas por sus palabras. Elige dónde se lee.</string>
+    <string name="ocr_on_phone">En este teléfono</string>
+    <string name="ocr_on_server">En Opensolr</string>
+    <string name="ocr_on_phone_text">Se lee aquí, de la propia foto, antes de enviarla: la letra pequeña se lee mejor. La sincronización tarda un poco más en teléfonos lentos. Las fotos ya indexadas conservan el texto que tienen.</string>
+    <string name="ocr_on_server_text">Lo lee Opensolr de la copia más pequeña que envía el teléfono: la sincronización es más ligera para el teléfono, la letra pequeña se lee peor. Las fotos ya indexadas conservan el texto que tienen.</string>
+</resources>

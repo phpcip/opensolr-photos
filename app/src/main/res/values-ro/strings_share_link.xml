@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sl_copy_link">Copiază linkul</string>
+    <string name="sl_copy_link_sub">O pagină cu acestea, doar de văzut, pentru oricine are linkul</string>
+    <string name="sl_files">Fișierele</string>
+    <string name="sl_files_sub">Clipurile și PDF-urile, așa cum sunt</string>
+    <string name="sl_album_title">Link de album</string>
+    <string name="sl_items_title">Link către %1$s</string>
+    <string name="sl_album_text">Oricine are linkul vede ce se arată aici, după cuvintele și filtrele lui, și pozele noi care se potrivesc mai târziu. Pot doar să se uite.</string>
+    <string name="sl_items_text">Oricine are linkul vede aceste elemente. Pot doar să se uite.</string>
+    <string name="sl_name">Nume</string>
+    <string name="sl_never">Nu expiră niciodată</string>
+    <string name="sl_never_lc">nu expiră niciodată</string>
+    <string name="sl_after">Expiră după</string>
+    <string name="sl_days">zile</string>
+    <string name="sl_copied">Link copiat</string>
+    <string name="sl_made_text">%1$s, %2$s. Lipește-l oriunde.</string>
+    <plurals name="sl_items">
+        <item quantity="one">%1$s element</item>
+        <item quantity="few">%1$s elemente</item>
+        <item quantity="other">%1$s de elemente</item>
+    </plurals>
+    <plurals name="sl_for_days">
+        <item quantity="one">pentru %1$s zi</item>
+        <item quantity="few">pentru %1$s zile</item>
+        <item quantity="other">pentru %1$s de zile</item>
+    </plurals>
+    <string name="sl_copy_again">Copiază din nou</string>
+    <string name="sl_done">Gata</string>
+    <string name="sl_failed">Linkul nu a putut fi făcut: %1$s</string>
+    <string name="sl_no_address">contul nu a trimis nicio adresă</string>
+    <string name="sl_default_name">Poze</string>
+    <string name="sl_toolbar">Link de album</string>
+    <string name="sl_zone">Linkuri de album</string>
+    <string name="sl_zone_text">Linkuri doar de văzut, pe care le poate deschide oricine le are. Dacă ștergi unul, se oprește pe loc.</string>
+    <string name="sl_loading">Se încarcă</string>
+    <string name="sl_none">Niciun link încă. Folosește Copiază linkul la trimitere, butonul de link de deasupra pozelor sau cel de pe un grup.</string>
+    <string name="sl_kind_album">Album</string>
+    <string name="sl_kind_items">Elemente</string>
+    <string name="sl_expires">Expiră %1$s</string>
+    <string name="sl_expired">Expirat %1$s</string>
+    <string name="sl_copy">Copiază</string>
+    <string name="sl_remove">Șterge</string>
+    <string name="sl_remove_q">Ștergi acest link?</string>
+    <string name="sl_remove_text">Cine îl are nu mai poate deschide %1$s.</string>
+    <string name="sl_could_not_read">Linkurile nu au putut fi citite: %1$s</string>
+    <string name="sl_could_not_remove">Linkul nu a putut fi șters: %1$s</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_also">Vídeos y PDF</string>
+    <string name="sync_videos">Vídeos</string>
+    <string name="sync_videos_text">Los vídeos de las mismas carpetas. A tu índice van solo su primer fotograma y sus detalles; el vídeo se queda en el teléfono y solo se respalda si tienes un backend de almacenamiento.</string>
+    <string name="sync_pdfs">Archivos PDF</string>
+    <string name="sync_pdfs_text">Los PDF de las mismas carpetas, página a página: cada página es un resultado, con su texto leído. El archivo se queda en el teléfono.</string>
+    <string name="sync_pdfs_access_title">Permitir el acceso a los PDF</string>
+    <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. La aplicación solo lee los PDF de las carpetas que sincronizas.</string>
+    <string name="sync_pdfs_access_allow">Permitir el acceso a todos los archivos</string>
+    <string name="sync_pdf_pages">Hasta %1$s páginas por archivo</string>
+    <string name="filter_type">Tipo</string>
+    <string name="sw_photos">Fotos</string>
+    <string name="sw_photos_hint">Solo imágenes</string>
+    <string name="sw_videos">Vídeos</string>
+    <string name="sw_videos_hint">Vídeos, mostrados por su primer fotograma</string>
+    <string name="sw_pdfs">Páginas PDF</string>
+    <string name="sw_pdfs_hint">Páginas de archivos PDF</string>
+    <string name="filter_clip_length">Duración del vídeo</string>
+    <string name="dur_0_10">Menos de 10 s</string>
+    <string name="dur_10_30">De 10 a 30 s</string>
+    <string name="dur_30_60">De 30 s a 1 min</string>
+    <string name="dur_60_300">De 1 a 5 min</string>
+    <string name="dur_300_900">De 5 a 15 min</string>
+    <string name="dur_900">Más de 15 min</string>
+    <string name="kind_video">Vídeo · %1$s</string>
+    <string name="kind_pdf_page">PDF · página %1$s de %2$s</string>
+    <string name="mark_pages">%1$s páginas</string>
+    <string name="act_prev_page">Página anterior</string>
+    <string name="act_next_page">Página siguiente</string>
+    <string name="act_open_pdf">Abrir el PDF</string>
+    <string name="act_open_video">Abrir en el reproductor de vídeo</string>
+    <string name="act_open_other_app">Abrir en otra aplicación</string>
+    <string name="pdf_delete_title">¿Eliminar el PDF entero?</string>
+    <plurals name="pdf_delete_text">
+        <item quantity="one">%1$s tiene %2$s página. Al eliminarlo, el archivo se quita de todas partes.</item>
+        <item quantity="many">%1$s tiene %2$s páginas. Al eliminarlo, el archivo y todas sus páginas se quitan de todas partes.</item>
+        <item quantity="other">%1$s tiene %2$s páginas. Al eliminarlo, el archivo y todas sus páginas se quitan de todas partes.</item>
+    </plurals>
+</resources>

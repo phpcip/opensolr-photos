@@ -166,4 +166,13 @@
     <string name="ac_share_files">ファイルを共有</string>
     <string name="ac_no_files">有効なファイルアプリがありません。「設定」の「アプリ」で有効にしてください。</string>
     <string name="ac_no_app">この端末には開けるアプリがありません。</string>
+    <string name="sv_title">空き容量を増やす</string>
+    <string name="sv_text">%1$s 枚の写真は、バックアップ済みなのにこの端末にフルサイズで残っています。移動するとここには 720p のコピーだけが残り、約 %2$s 空きます。検索はそのままでき、「すべてのオリジナルをダウンロード」でいつでも元のファイルに戻せます。</string>
+    <string name="sv_move">約 %1$s を空ける</string>
+    <string name="sv_working">コピーを作成中…</string>
+    <string name="sv_none">空けるものはありません。バックアップにある写真は、すでに 720p のコピーとしてここにあるか、元のファイルがこの端末にありません。</string>
+    <string name="sv_dock">移動</string>
+    <string name="sv_confirm_title">クラウドへ移動</string>
+    <string name="sv_confirm_text">%1$s 枚の写真の元のファイルがこの端末から消え、720p のコピーが残ります。オリジナルはバックアップに残ります。</string>
+    <string name="sv_confirm_ok">移動</string>
 </resources>

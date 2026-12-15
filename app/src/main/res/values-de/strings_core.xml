@@ -86,7 +86,7 @@
     <string name="ac_wallpaper_set">Hintergrund festgelegt.</string>
     <string name="ac_no_wallpaper">Dieses Telefon kann keinen Hintergrund festlegen.</string>
     <string name="wp_home">Startbildschirm</string>
-    <string name="wp_home_sub">Hinter deinen Apps</string>
+    <string name="wp_home_sub">Hinter Ihren Apps</string>
     <string name="wp_lock">Sperrbildschirm</string>
     <string name="wp_lock_sub">Wenn das Telefon gesperrt ist</string>
     <string name="wp_both">Beide</string>
@@ -173,4 +173,13 @@
     <string name="ac_share_files">Dateien teilen</string>
     <string name="ac_no_files">Keine Dateien-App aktiv: bitte unter Einstellungen &gt; Apps aktivieren.</string>
     <string name="ac_no_app">Keine App auf diesem Gerät kann das öffnen.</string>
+    <string name="sv_title">Platz schaffen</string>
+    <string name="sv_text">%1$s Fotos liegen in voller Größe auf diesem Telefon, obwohl Ihr Backup sie bereits hat. Verschieben Sie sie, dann bleiben hier nur die 720p-Kopien, das schafft etwa %2$s Platz. Sie bleiben auffindbar, und Alle Originale laden holt die vollen Dateien jederzeit zurück.</string>
+    <string name="sv_move">Etwa %1$s freigeben</string>
+    <string name="sv_working">Kopien werden erstellt…</string>
+    <string name="sv_none">Nichts freizugeben: Jedes Foto in Ihrem Backup liegt hier schon als 720p-Kopie oder seine volle Datei ist nicht auf diesem Telefon.</string>
+    <string name="sv_dock">Verschieben</string>
+    <string name="sv_confirm_title">In die Cloud verschieben</string>
+    <string name="sv_confirm_text">Die vollen Dateien von %1$s Fotos verlassen dieses Telefon; ihre 720p-Kopien bleiben. Ihr Backup behält die Originale.</string>
+    <string name="sv_confirm_ok">Verschieben</string>
 </resources>

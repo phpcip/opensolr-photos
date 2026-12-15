@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sl_copy_link">复制链接</string>
+    <string name="sl_copy_link_sub">包含这些内容的只读页面，有链接的人都能看</string>
+    <string name="sl_files">文件</string>
+    <string name="sl_files_sub">原样的视频和 PDF</string>
+    <string name="sl_album_title">相册链接</string>
+    <string name="sl_items_title">%1$s的链接</string>
+    <string name="sl_album_text">有链接的人可以看到这里按文字和筛选显示的内容，以及之后符合条件的新照片。只能查看。</string>
+    <string name="sl_items_text">有链接的人可以看到这些项目。只能查看。</string>
+    <string name="sl_name">名称</string>
+    <string name="sl_never">永不过期</string>
+    <string name="sl_never_lc">永不过期</string>
+    <string name="sl_after">多久后过期</string>
+    <string name="sl_days">天</string>
+    <string name="sl_copied">链接已复制</string>
+    <string name="sl_made_text">%1$s，%2$s。可粘贴到任何地方。</string>
+    <plurals name="sl_items">
+        <item quantity="other">%1$s 个项目</item>
+    </plurals>
+    <plurals name="sl_for_days">
+        <item quantity="other">%1$s 天</item>
+    </plurals>
+    <string name="sl_copy_again">再次复制</string>
+    <string name="sl_done">完成</string>
+    <string name="sl_failed">无法创建链接：%1$s</string>
+    <string name="sl_no_address">账户没有返回地址</string>
+    <string name="sl_default_name">照片</string>
+    <string name="sl_toolbar">相册链接</string>
+    <string name="sl_zone">相册链接</string>
+    <string name="sl_zone_text">有链接的人都能打开的只读链接。删除后立即失效。</string>
+    <string name="sl_loading">正在加载</string>
+    <string name="sl_none">还没有链接。可在分享时使用“复制链接”，或点照片上方或某个分组上的链接按钮。</string>
+    <string name="sl_kind_album">相册</string>
+    <string name="sl_kind_items">项目</string>
+    <string name="sl_expires">%1$s 过期</string>
+    <string name="sl_expired">已于 %1$s 过期</string>
+    <string name="sl_copy">复制</string>
+    <string name="sl_remove">删除</string>
+    <string name="sl_remove_q">删除此链接？</string>
+    <string name="sl_remove_text">持有该链接的人将无法再打开 %1$s。</string>
+    <string name="sl_could_not_read">无法读取链接：%1$s</string>
+    <string name="sl_could_not_remove">无法删除链接：%1$s</string>
+</resources>

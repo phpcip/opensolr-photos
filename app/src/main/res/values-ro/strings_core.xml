@@ -180,4 +180,13 @@
     <string name="ac_share_files">Partajează fișiere</string>
     <string name="ac_no_files">Nicio aplicație de fișiere activă: activeaz-o din Setări &gt; Aplicații.</string>
     <string name="ac_no_app">Nicio aplicație de pe acest dispozitiv nu îl poate deschide.</string>
+    <string name="sv_title">Eliberare spațiu</string>
+    <string name="sv_text">%1$s poze stau pe acest telefon la mărimea lor întreagă, deși backup-ul tău le are deja. Mută-le și aici rămân doar copiile lor 720p, ceea ce eliberează cam %2$s. Rămân de găsit la căutare, iar Descarcă toate originalele aduce înapoi fișierele întregi oricând le vrei.</string>
+    <string name="sv_move">Eliberează cam %1$s</string>
+    <string name="sv_working">Se fac copiile…</string>
+    <string name="sv_none">Nimic de eliberat: fiecare poză din backup e deja aici ca o copie 720p sau fișierul ei întreg nu e pe acest telefon.</string>
+    <string name="sv_dock">Mută</string>
+    <string name="sv_confirm_title">Mută în cloud</string>
+    <string name="sv_confirm_text">Fișierele întregi ale celor %1$s poze pleacă de pe acest telefon; copiile lor 720p rămân. Backup-ul tău păstrează originalele.</string>
+    <string name="sv_confirm_ok">Mută</string>
 </resources>

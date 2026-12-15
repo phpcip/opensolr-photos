@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">書類</string>
     <string name="sync_btn_reset">リセット</string>
     <string name="sync_buttons_zone">各ボタンの働き</string>
-    <string name="sync_buttons_text">Re-Sync：新規と削除された写真のみ。Stop：現在の実行を終了。Re-read：何も空にせず、すべての写真を再度 Opensolr に送信。Documents：印刷テキストを再読み込み。Reset：インデックスを空にして、この端末上のコピーから再び満たします。</string>
+    <string name="sync_buttons_text">再同期：新規と削除された写真のみ。停止：現在の実行を終了。再読込：何も空にせず、すべての写真を再度 Opensolr に送信。書類：印刷テキストを再読み込み。リセット：インデックスを空にして、この端末上のコピーから再び満たします。</string>
     <string name="sync_auto">自動再同期</string>
     <string name="sync_daily">毎日</string>
     <string name="sync_weekly">毎週</string>

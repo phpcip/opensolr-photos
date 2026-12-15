@@ -39,7 +39,7 @@
     <string name="rt_reset_confirm">Réinitialiser et resynchroniser</string>
     <string name="rt_later">Plus tard</string>
     <string name="rt_reset_title">Votre index va être réinitialisé</string>
-    <string name="rt_reset_text">Cette version d\'Opensolr Photos apporte une nouvelle configuration d\'index. Ton index va être vidé puis rempli à nouveau depuis la copie sur ce téléphone : aucune photo n\'est renvoyée, seuls les vecteurs de recherche sont refaits, ce qui compte comme des requêtes IA de ton forfait. Tes tags, personnes, lieux et descriptions sont conservés.</string>
+    <string name="rt_reset_text">Cette version d\'Opensolr Photos apporte une nouvelle configuration d\'index. Votre index va être vidé puis rempli à nouveau depuis la copie sur ce téléphone : aucune photo n\'est renvoyée, seuls les vecteurs de recherche sont refaits, ce qui compte comme des requêtes IA de votre forfait. Vos tags, personnes, lieux et descriptions sont conservés.</string>
     <string name="rt_ok">OK</string>
     <string name="rt_busy_title">Une synchro est déjà en cours</string>
     <string name="rt_busy_text">Une synchro est déjà en cours.</string>

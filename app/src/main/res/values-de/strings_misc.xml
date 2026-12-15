@@ -39,7 +39,7 @@
     <string name="rt_reset_confirm">Zurücksetzen und neu synchronisieren</string>
     <string name="rt_later">Später</string>
     <string name="rt_reset_title">Ihr Index wird zurückgesetzt</string>
-    <string name="rt_reset_text">Diese Version von Opensolr Photos bringt eine neue Index-Konfiguration. Dein Index wird geleert und aus der Kopie auf diesem Telefon neu gefüllt: kein Foto wird erneut gesendet, nur die Suchvektoren werden neu erstellt, was als KI-Anfragen deines Plans zählt. Deine Tags, Personen, Orte und Beschreibungen bleiben erhalten.</string>
+    <string name="rt_reset_text">Diese Version von Opensolr Photos bringt eine neue Index-Konfiguration. Ihr Index wird geleert und aus der Kopie auf diesem Telefon neu gefüllt: kein Foto wird erneut gesendet, nur die Suchvektoren werden neu erstellt, was als KI-Anfragen Ihres Plans zählt. Ihre Tags, Personen, Orte und Beschreibungen bleiben erhalten.</string>
     <string name="rt_ok">OK</string>
     <string name="rt_busy_title">Ein Sync läuft bereits</string>
     <string name="rt_busy_text">Ein Sync läuft bereits.</string>

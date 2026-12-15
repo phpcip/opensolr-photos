@@ -22,5 +22,5 @@
     <string name="ops_comb_b">Alle drei Operatoren lassen sich in einer Suche frei kombinieren.</string>
     <string name="ops_comb_ex">muss \"laptop\" und genau \"13 inch\" enthalten, ohne generalüberholte.</string>
     <string name="ops_why_h">Warum das mit AI wichtig ist</string>
-    <string name="ops_why_b">Die AI-Suche kann ähnliche Fotos bringen, die du nicht wolltest: laptop 1000 GB findet auch externe Festplatten mit ähnlichen Daten. Mit +laptop zählt das Stichwort, und die verschwinden sofort.</string>
+    <string name="ops_why_b">Die AI-Suche kann ähnliche Fotos bringen, die Sie nicht wollten: laptop 1000 GB findet auch externe Festplatten mit ähnlichen Daten. Mit +laptop zählt das Stichwort, und die verschwinden sofort.</string>
 </resources>
