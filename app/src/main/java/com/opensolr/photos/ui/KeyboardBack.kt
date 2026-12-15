@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalView
  */
 @Composable
 fun KeyboardBack() {
+    KeepFullScreen()
     val density = LocalDensity.current
     val up = WindowInsets.ime.getBottom(density) > 0
     val keyboard = LocalSoftwareKeyboardController.current

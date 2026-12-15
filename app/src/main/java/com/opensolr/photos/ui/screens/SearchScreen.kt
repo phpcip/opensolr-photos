@@ -2852,6 +2852,7 @@ internal fun PhotoViewer(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) { com.opensolr.photos.ui.KeyboardBack();
         val overflow = viewerWindowOverflow()
+        androidx.compose.runtime.CompositionLocalProvider(com.opensolr.photos.ui.LocalFullScreen provides true) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val closeAt = with(LocalDensity.current) { maxHeight.toPx() } * VIEWER_DISMISS_SHARE
 
@@ -3272,6 +3273,7 @@ internal fun PhotoViewer(
                 }
             }
             }
+        }
         }
     }
 }
