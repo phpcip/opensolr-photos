@@ -1058,6 +1058,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     /** The same, of what is kept from folders taken out on this phone. */
     fun parkedItemCount(): Int = itemsIn("parked_docs")
 
+    fun hasPdfPages(): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM docs WHERE $IS_PDF_PAGE LIMIT 1", null).use { it.moveToFirst() }
+
     private fun itemsIn(table: String): Int =
         readableDatabase.rawQuery("SELECT (SELECT COUNT(*) FROM $table) - (SELECT COUNT(*) - COUNT(DISTINCT $PDF_OF_PAGE) FROM $table WHERE $IS_PDF_PAGE)", null)
             .use { if (it.moveToFirst()) it.getInt(0) else 0 }

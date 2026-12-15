@@ -462,7 +462,11 @@ class SearchRepository(private val context: Context) {
                 .forEach { params += "facet.field" to "{!ex=$it key=$it}$it" }
             addFolderFacets(params)
             if (!legacy) addDurationFacets(params)
-            if (!legacy) params += "json.facet" to PDF_FACET
+            // the PDFs the found pages belong to, asked only where the library has any
+            if (!legacy && com.opensolr.photos.data.PhotoCache.of(context).hasPdfPages()) {
+                params += "facet.query" to "{!key=$PDF_PAGES}kind_s:pdf_page"
+                params += "facet.field" to "{!key=$PDF_FILES}parent_s"
+            }
         }
         val page = parse(select(params), smart, notice)
         return page.copy(didYouMean = collation(page, text))
@@ -1251,8 +1255,8 @@ class SearchRepository(private val context: Context) {
             }
         }
         val found = response.optLong("numFound")
-        val pdf = json.optJSONObject("facets")?.optJSONObject("pdf")
-        val items = found - ((pdf?.optLong("count") ?: 0L) - (pdf?.optLong("files") ?: 0L)).coerceAtLeast(0L)
+        val pages = json.optJSONObject("facet_counts")?.optJSONObject("facet_queries")?.optLong(PDF_PAGES) ?: 0L
+        val items = found - (pages - (facets.remove(PDF_FILES)?.size ?: 0)).coerceAtLeast(0L)
         return SearchPage(hits, found, facets, smart && !json.optBoolean(WORDS_ONLY_MARK), notice, collation, items)
     }
 
@@ -1261,8 +1265,9 @@ class SearchRepository(private val context: Context) {
 
         private val FACET_FIELDS = SearchFilters.FACETS.map { it.first }.toSet()
         private const val MEANING_FACET_LIMIT = 500
-        /** The PDF pages found and the PDFs they belong to. */
-        private const val PDF_FACET = "{\"pdf\":{\"type\":\"query\",\"q\":\"kind_s:pdf_page\",\"facet\":{\"files\":\"unique(parent_s)\"}}}"
+        /** The PDF pages found, and the PDFs they belong to. */
+        private const val PDF_PAGES = "pdf_pages"
+        private const val PDF_FILES = "pdf_files"
 
         /** The most pins one view of the map holds: past that, zoom in and the area asks again. */
         const val MAP_ROWS = 1000
