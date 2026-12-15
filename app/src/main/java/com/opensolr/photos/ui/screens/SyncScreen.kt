@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.ui.Haptics
 import com.opensolr.photos.ui.tapClickable
 import androidx.compose.ui.res.stringResource
@@ -61,7 +62,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 20.dp)
     ) {
         ScreenHeader(stringResource(R.string.sync_title), onBack = { viewModel.back() })

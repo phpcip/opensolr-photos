@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.ui.glass
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -214,6 +215,7 @@ fun AlbumsScreen(state: UiState, viewModel: AppViewModel) {
         com.opensolr.photos.ui.Dock(
             Modifier
                 .align(Alignment.BottomCenter)
+                .readable()
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 14.dp),

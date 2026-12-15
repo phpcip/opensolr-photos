@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.ui.glass
 import android.app.Activity
 import android.net.Uri
@@ -863,7 +864,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                 }
             }
 
-            com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), dark = true) {
+            com.opensolr.photos.ui.Dock(Modifier.readable().fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), dark = true) {
                 ToolButton(stringResource(R.string.ed_crop), R.drawable.ic_crop, tool == Tool.Crop) { pick(Tool.Crop) }
                 ToolButton(stringResource(R.string.ed_rotate), R.drawable.ic_rotate_right, tool == Tool.Rotate) { pick(Tool.Rotate) }
                 ToolButton(stringResource(R.string.ed_resize), R.drawable.ic_resize, tool == Tool.Resize) { pick(Tool.Resize) }

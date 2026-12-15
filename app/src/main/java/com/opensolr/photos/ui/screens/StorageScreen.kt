@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.Outside
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,7 +62,7 @@ fun StorageScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 20.dp)
     ) {
         ScreenHeader(stringResource(R.string.stg_title), onBack = { viewModel.back() })

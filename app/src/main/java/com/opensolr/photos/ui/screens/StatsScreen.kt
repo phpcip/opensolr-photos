@@ -1,5 +1,7 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
+import com.opensolr.photos.ui.sides
 import com.opensolr.photos.ui.tapClickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -101,7 +103,7 @@ fun StatsScreen(state: UiState, viewModel: AppViewModel) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(start = 8.dp)) { ScreenHeader(stringResource(R.string.st_title), onBack = { viewModel.back() }) }
+        Box(Modifier.readable().padding(start = 8.dp)) { ScreenHeader(stringResource(R.string.st_title), onBack = { viewModel.back() }) }
         if (state.statsLoading) {
             LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = p.accent, trackColor = p.chip)
         }
@@ -118,7 +120,7 @@ fun StatsScreen(state: UiState, viewModel: AppViewModel) {
             return@Column
         }
         val anyFolded = STAT_SECTIONS.any { it !in state.statsOpen }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.readable().fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.End) {
             IconAction(
                 icon = if (anyFolded) R.drawable.ic_expand_all else R.drawable.ic_collapse_all,
                 label = if (anyFolded) stringResource(R.string.al_expand_all) else stringResource(R.string.al_collapse_all),
@@ -135,7 +137,7 @@ fun StatsScreen(state: UiState, viewModel: AppViewModel) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
+            contentPadding = sides(top = 4.dp, bottom = 40.dp, least = 16.dp),
         ) {
             if (state.statsPartial) {
                 item(key = "partial") { Notice(stringResource(R.string.st_partial), modifier = Modifier.padding(bottom = 8.dp)) }

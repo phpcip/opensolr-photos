@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.atLeast
 import android.content.ContentUris
 import android.graphics.Bitmap
 import android.provider.MediaStore
@@ -240,7 +241,7 @@ internal fun FaceReviewPanel(review: FaceReview, topPad: androidx.compose.ui.uni
             val touch = androidx.compose.runtime.remember { GridTouch() }
             LazyVerticalGrid(
                 state = grid,
-                columns = GridCells.Fixed(3),
+                columns = atLeast(3, 130.dp),
                 modifier = Modifier.fillMaxSize().dragSelect(
                     touch = touch,
                     gridState = grid,

@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.unit.Dp
@@ -418,7 +419,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
 
         com.opensolr.photos.ui.Dock(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.readable().fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
 
             HeaderItem(stringResource(R.string.nav_me), onClick = { viewModel.open(Screen.Account) }) {
@@ -453,7 +454,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
         if (searchBarVisible) {
             LaunchedEffect(searchOpen) { if (searchOpen) searchFocus.requestFocus() }
             Row(
-                with(outside) { Modifier.keep("search") }
+                with(outside) { Modifier.readable().keep("search") }
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .height(36.dp)
@@ -510,7 +511,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
 
         if (searchBarVisible && !suggestionsHidden && state.suggestions.isNotEmpty() && state.query.isNotBlank()) {
             Column(
-                with(outside) { Modifier.keep("suggestions") }
+                with(outside) { Modifier.readable().keep("suggestions") }
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .background(p.paper, Corner)
@@ -1369,6 +1370,7 @@ private fun SelectionDock(
 ) {
     com.opensolr.photos.ui.Dock(
         modifier
+            .readable()
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .navigationBarsPadding()
@@ -2191,6 +2193,7 @@ private fun FilterSheet(
                 .fillMaxSize()
                 .background(p.paper)
                 .verticalScroll(rememberScrollState())
+                .readable()
                 .padding(horizontal = 20.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -3127,6 +3130,7 @@ internal fun PhotoViewer(
                 com.opensolr.photos.ui.Dock(
                     Modifier
                         .align(Alignment.BottomCenter)
+                        .readable()
                         .fillMaxWidth()
                         .padding(
                             start = 12.dp + sideLeft,

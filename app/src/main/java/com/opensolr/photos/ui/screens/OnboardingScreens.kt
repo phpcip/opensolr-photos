@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.ui.Haptics
 import com.opensolr.photos.R
 import androidx.compose.ui.res.pluralStringResource
@@ -65,7 +66,7 @@ fun SignInScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 24.dp, vertical = 40.dp)
     ) {
         Text(stringResource(R.string.ob_tagline), style = MaterialTheme.typography.displaySmall, color = p.ink)
@@ -124,7 +125,7 @@ fun WelcomeScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
         Text(stringResource(R.string.ob_signed_in), style = MaterialTheme.typography.displaySmall, color = p.ink)
@@ -199,7 +200,7 @@ fun PermissionsScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
         Text(stringResource(R.string.ob_allow_title), style = MaterialTheme.typography.displaySmall, color = p.ink)

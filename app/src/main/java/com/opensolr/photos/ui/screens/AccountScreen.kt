@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.ui.readable
 import com.opensolr.photos.ui.Haptics
 import com.opensolr.photos.R
 import androidx.compose.foundation.clickable
@@ -71,7 +72,7 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).readable()
             .padding(horizontal = 20.dp)
     ) {
         ScreenHeader(stringResource(R.string.acc_title), onBack = { viewModel.back() })
