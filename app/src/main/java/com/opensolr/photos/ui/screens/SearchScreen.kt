@@ -852,22 +852,23 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                     rows,
                     key = { row -> row.key },
                     span = { row -> if (row is GridRow.Heading) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                    // a cell that leaves the screen is used again for one of its kind, instead of a new one built for every photo
+                    contentType = { row -> if (row is GridRow.Heading) row.level else -1 },
                 ) { row ->
                     when (row) {
                         is GridRow.Heading -> {
                             // Asked for before anything is drawn, so a group the scroller came to rest on fills
                             // in with the finger still down. A group merely flown past is never asked for.
-                            if (!row.collapsed && row.range != null && row.ids.size < row.count) {
+                            // a group flown past is never loaded: only one the grid came to rest on
+                            val resting = GridMotion.settled.value
+                            if (resting && !row.collapsed && row.range != null && row.ids.size < row.count) {
                                 LaunchedEffect(row.key, row.count, row.ids.size) {
-                                    // a group flown past is never loaded: only one the grid came to rest on
-                                    androidx.compose.runtime.snapshotFlow { GridMotion.settled.value }.first { it }
                                     viewModel.loadGroupPhotos(row.key, row.range.first, row.range.second, row.ids.size, row.count)
                                 }
                             }
 
-                            if (row.missing) {
+                            if (resting && row.missing) {
                                 LaunchedEffect(row.key) {
-                                    androidx.compose.runtime.snapshotFlow { GridMotion.settled.value }.first { it }
                                     viewModel.loadResultGroup(row.name, row.ids)
                                 }
                             }
@@ -2083,9 +2084,9 @@ private fun Thumbnail(hit: PhotoHit, modifier: Modifier = Modifier) {
         (com.opensolr.photos.storage.LocalFiles.has(hit.id) || com.opensolr.photos.storage.CloudFiles.has(hit.id))
     var allowed by remember(hit.id) { mutableStateOf(!moving || cheap || com.opensolr.photos.ui.Images.readyNow(context, hit, EditedPhotos.stamp(hit.mediaId), GRID_THUMB_PX)) }
     if (!allowed) {
-        LaunchedEffect(hit.id) { androidx.compose.runtime.snapshotFlow { GridMotion.moving }.collect { if (!it) allowed = true } }
-        Box(modifier.aspectRatio(1f).background(p.chip))
-        return
+        // watched only here, by the cells that wait: no work of their own is started for each of them
+        if (GridMotion.moving) { Box(modifier.aspectRatio(1f).background(p.chip)); return }
+        androidx.compose.runtime.SideEffect { allowed = true }
     }
     if (absentHere(hit)) {
         // never opened by another phone's id: a sign of its kind until it is here
@@ -2359,6 +2360,7 @@ private val HELD_SETTLING = -1 to -1
 
 /** The share of the way left that the list goes at every frame while the scroller is held. */
 private const val SCROLLER_GLIDE = 0.5f
+private const val LIST_BEAT_NS = 15_000_000L
 
 @Composable
 private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>) {
@@ -2526,6 +2528,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             if (!dragging) return@LaunchedEffect
             var now = wantedAt.floatValue
             var last = 0L
+            var placed = 0L
             while (true) {
                 val frame = androidx.compose.runtime.withFrameNanos { it }
                 val ms = if (last == 0L) 8f else ((frame - last) / 1_000_000f).coerceIn(1f, 50f)
@@ -2533,7 +2536,8 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                 wantedAt.floatValue = fine.onward(wantedAt.floatValue, travelPx * grip.shown(fraction.value) + halfThumbPx, ms)
                 val left = wantedAt.floatValue - now
                 now = if (kotlin.math.abs(left) < 0.2f) wantedAt.floatValue else now + left * SCROLLER_GLIDE
-                aimAt(now)
+                // the handle moves at every beat of the screen; the list, whole screens of it at a time, sixty times a second
+                if (frame - placed >= LIST_BEAT_NS) { placed = frame; aimAt(now) }
             }
         }
 

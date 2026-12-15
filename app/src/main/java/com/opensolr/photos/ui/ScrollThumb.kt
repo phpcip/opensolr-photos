@@ -95,7 +95,7 @@ class FineDrag(private val dp: Float, private val from: Float, private val to: F
 }
 
 /** A tick for every day passed, told apart from the next one: closer than this they run into a buzz. */
-const val SCROLL_TICK_GAP_MS = 75L
+const val SCROLL_TICK_GAP_MS = 115L
 
 /** Where the handle is drawn while it is held: under the finger, always; let go, it glides to where the list really is. */
 class HandleGrip {
