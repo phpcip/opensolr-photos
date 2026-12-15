@@ -13,8 +13,12 @@ class PhotosApp : Application(), coil.ImageLoaderFactory {
         super.attachBaseContext(com.opensolr.photos.ui.AppLanguage.wrap(base))
     }
 
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // the system reads what is on screen for its own smart features: refused. It is nobody's business what the
+        // photos show, and it took more than half of the work of every frame of a scroll
+        androidx.compose.ui.contentcapture.ContentCaptureManager.isEnabled = false
         AppText.init(this)
         Notifier.createChannels(this)
         runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()?.let { com.opensolr.photos.data.AppPrefs(this).settleInstall(it.firstInstallTime == it.lastUpdateTime) }
