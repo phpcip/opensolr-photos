@@ -59,34 +59,43 @@ fun scrollThumbAlpha(active: Boolean): Float {
 }
 
 /**
- * How far the handle goes for a move of the finger. A slow finger moves it a little, to land on a day; a quick one takes
- * it as far as it goes itself, across the years. The list may fall behind the finger that way, so towards the end of the
- * screen it catches up: the first and the last photo are always within reach. The handle that is drawn stays under the
- * finger ([HandleGrip]); this is only where the list goes.
+ * Where the list goes while the handle is held. At an ordinary pace it goes with the handle, so the place on the screen
+ * is the place in the library; a slow finger moves it less, to land on a day. What it falls behind that way it makes up
+ * in the next ordinary move, and with the handle at either end it goes on by itself until the first or the last photo:
+ * the finger never runs out of screen before the list runs out of photos. All in px along the handle's way.
  */
-class FineDrag(private val dp: Float, private val room: Float, private val from: Float, private val to: Float) {
+class FineDrag(private val dp: Float, private val from: Float, private val to: Float) {
 
-    /** The new place of the handle, from [at]; [finger] is where the finger is now after moving [amount] px in [ms]. */
-    fun move(at: Float, finger: Float, amount: Float, ms: Long): Float {
+    /** The finger moved [amount] px in [ms]; the handle under it is at [handle], the list at [at]. The list's new place. */
+    fun move(at: Float, handle: Float, amount: Float, ms: Long): Float {
         if (amount == 0f) return at
         val speed = kotlin.math.abs(amount) / dp / ms.coerceAtLeast(1L) * 1000f
-        val t = ((speed - SLOW) / (QUICK - SLOW)).coerceIn(0f, 1f)
-        val gain = FINEST + (1f - FINEST) * t * t * (3f - 2f * t)
-        val fingerLeft = (if (amount > 0) room - finger else finger).coerceAtLeast(1f)
-        val handleLeft = (if (amount > 0) to - at else at - from).coerceAtLeast(0f)
-        val near = (1f - fingerLeft / (EDGE * dp)).coerceIn(0f, 1f)
-        val catchUp = (handleLeft / fingerLeft).coerceIn(1f, 12f)
-        return (at + amount * (gain + (catchUp - gain) * near)).coerceIn(from, to)
+        val t = ((speed - SLOW) / (USUAL - SLOW)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val behind = (handle - at) * if (amount > 0) 1f else -1f
+        val step = kotlin.math.abs(amount) * (FINEST + (1f - FINEST) * t)
+        // behind the handle: an ordinary move closes the gap; ahead of it: it waits for the handle
+        val go = if (behind > 0f) minOf(step + behind * CLOSING * t, maxOf(behind, step)) else if (behind < -2f * dp) step * 0.4f else step
+        return (at + (if (amount > 0) go else -go)).coerceIn(from, to)
+    }
+
+    /** The handle rests against an end of its way: the list goes on towards it, [ms] later. */
+    fun onward(at: Float, handle: Float, ms: Float): Float = when {
+        handle >= to - dp -> (at + maxOf((to - at) * ms / 900f, dp * ms / 40f)).coerceAtMost(to)
+        handle <= from + dp -> (at - maxOf((at - from) * ms / 900f, dp * ms / 40f)).coerceAtLeast(from)
+        else -> at
     }
 
     private companion object {
-        // dp a second: under the first the finger is choosing, over the second it is travelling
-        const val SLOW = 50f
-        const val QUICK = 900f
-        const val FINEST = 0.12f
-        const val EDGE = 110f
+        // dp a second: under the first the finger is choosing, over the second it is simply going somewhere
+        const val SLOW = 25f
+        const val USUAL = 220f
+        const val FINEST = 0.3f
+        const val CLOSING = 0.25f
     }
 }
+
+/** A tick for every day passed, told apart from the next one: closer than this they run into a buzz. */
+const val SCROLL_TICK_GAP_MS = 75L
 
 /** Where the handle is drawn while it is held: under the finger, always; let go, it glides to where the list really is. */
 class HandleGrip {

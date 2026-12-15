@@ -2358,7 +2358,7 @@ internal fun FilterGroup(title: String, active: Int, open: Boolean, onToggle: ()
 private val HELD_SETTLING = -1 to -1
 
 /** The share of the way left that the list goes at every frame while the scroller is held. */
-private const val SCROLLER_GLIDE = 0.3f
+private const val SCROLLER_GLIDE = 0.5f
 
 @Composable
 private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>) {
@@ -2376,6 +2376,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
     var heldAt by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     var lastInto by remember { mutableFloatStateOf(0f) }
+    val tickedAt = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var scrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     val currentRows by rememberUpdatedState(rows)
@@ -2505,14 +2506,10 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
 
             if (target != aimed) {
                 val from = if (aimed < 0) target else aimed.coerceAtMost(last)
-                var crossedMonth = false
-                var crossedYear = false
-                for (i in minOf(from, target)..maxOf(from, target)) {
-                    val row = now[i]
-                    if (row !is GridRow.Heading) continue
-                    if (row.level == 0) crossedYear = true else if (row.level == 1) crossedMonth = true
-                }
-                if (crossedYear || crossedMonth) Haptics.tick(view, crossedYear)
+                // every day, month and year passed is felt
+                val passed = (minOf(from, target)..maxOf(from, target)).any { i -> i != from && now[i] is GridRow.Heading }
+                val at = android.os.SystemClock.uptimeMillis()
+                if (passed && at - tickedAt.longValue >= com.opensolr.photos.ui.SCROLL_TICK_GAP_MS) { tickedAt.longValue = at; Haptics.tick(view, strong = false) }
             }
             aimed = target
 
@@ -2524,11 +2521,16 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
         val wantedAt = remember { mutableFloatStateOf(0f) }
         val grip = remember { com.opensolr.photos.ui.HandleGrip() }
         var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        val fine = remember(travelPx) { com.opensolr.photos.ui.FineDrag(density.density, halfThumbPx, halfThumbPx + travelPx) }
         LaunchedEffect(dragging) {
             if (!dragging) return@LaunchedEffect
             var now = wantedAt.floatValue
+            var last = 0L
             while (true) {
-                androidx.compose.runtime.withFrameNanos { }
+                val frame = androidx.compose.runtime.withFrameNanos { it }
+                val ms = if (last == 0L) 8f else ((frame - last) / 1_000_000f).coerceIn(1f, 50f)
+                last = frame
+                wantedAt.floatValue = fine.onward(wantedAt.floatValue, travelPx * grip.shown(fraction.value) + halfThumbPx, ms)
                 val left = wantedAt.floatValue - now
                 now = if (kotlin.math.abs(left) < 0.2f) wantedAt.floatValue else now + left * SCROLLER_GLIDE
                 aimAt(now)
@@ -2559,7 +2561,6 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                 .pointerInput(travelPx) {
                     var finger = 0f
                     var taken = 0f
-                    val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumbPx * 2f, halfThumbPx, halfThumbPx + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { offset ->
@@ -2577,7 +2578,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                                 change.consume()
                                 finger += amount
                                 grip.hold((finger - taken) / travelPx)
-                                wantedAt.floatValue = fine.move(wantedAt.floatValue, finger, amount, change.uptimeMillis - change.previousUptimeMillis)
+                                wantedAt.floatValue = fine.move(wantedAt.floatValue, travelPx * grip.shown(fraction.value) + halfThumbPx, amount, change.uptimeMillis - change.previousUptimeMillis)
                             },
                         )
                     } finally {

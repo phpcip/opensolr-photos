@@ -366,7 +366,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GridScroller(state: andr
                     var finger = 0f
                     var taken = 0f
                     var wantedAt = 0f
-                    val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumb * 2f, halfThumb, halfThumb + travelPx)
+                    val fine = com.opensolr.photos.ui.FineDrag(density.density, halfThumb, halfThumb + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { o ->
@@ -380,7 +380,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GridScroller(state: andr
                             },
                             onDragEnd = { dragging = false; settling = scope.launch { grip.release { fractionNow } } },
                             onDragCancel = { dragging = false; settling = scope.launch { grip.release { fractionNow } } },
-                            onVerticalDrag = { change, amount -> change.consume(); finger += amount; grip.hold((finger - taken) / travelPx); wantedAt = fine.move(wantedAt, finger, amount, change.uptimeMillis - change.previousUptimeMillis); aimAt(wantedAt) },
+                            onVerticalDrag = { change, amount -> change.consume(); finger += amount; grip.hold((finger - taken) / travelPx); (travelPx * grip.shown(fractionNow) + halfThumb).let { handle -> wantedAt = if (handle >= halfThumb + travelPx - density.density) halfThumb + travelPx else if (handle <= halfThumb + density.density) halfThumb else fine.move(wantedAt, handle, amount, change.uptimeMillis - change.previousUptimeMillis) }; aimAt(wantedAt) },
                         )
                     } finally {
                         dragging = false
