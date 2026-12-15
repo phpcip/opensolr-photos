@@ -2,7 +2,7 @@ package com.opensolr.photos.ui.screens
 
 import com.opensolr.photos.ui.readable
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -237,7 +237,7 @@ private val DOCK_PAD_X = 8.dp
 /** How long the grid must hold still before the photos on the screen are asked for. */
 private const val GRID_SETTLE_MS = 140L
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     val p = LocalPalette.current
@@ -261,7 +261,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
 
-    val systemBars = WindowInsets.systemBars.asPaddingValues()
+    // the room of the bars, there or hidden for a photo: the screen under the photo stays as it is
+    val systemBars = WindowInsets.systemBarsIgnoringVisibility.asPaddingValues()
     val topInset = systemBars.calculateTopPadding()
     val bottomInset = systemBars.calculateBottomPadding()
     var editing by remember { mutableStateOf<PhotoHit?>(null) }
@@ -1753,6 +1754,11 @@ internal fun viewerWindowOverflow(): Dp {
             androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
                 systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            }
+            // the window stands on the whole screen, bars or no bars: a sheet over the photo brings the status bar back for a
+            // moment, and a window kept under that bar would go down with it and up again, the photo with it
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && w.attributes.fitInsetsTypes != 0) {
+                w.attributes = w.attributes.apply { fitInsetsTypes = 0 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val attrs = w.attributes
