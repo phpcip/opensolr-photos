@@ -21,7 +21,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     // the work, with a watch beside it that speaks up in the notification when nothing moves
     override suspend fun doWork(): Result = kotlinx.coroutines.coroutineScope {
         val watch = launch { notice.watch() }
-        try { work() } finally { watch.cancel() }
+        try { kotlinx.coroutines.withContext(Quiet.io) { work() } } finally { watch.cancel() }
     }
 
     private suspend fun work(): Result {

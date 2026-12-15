@@ -166,6 +166,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
@@ -214,7 +215,10 @@ import com.opensolr.photos.ui.UiState
 import com.opensolr.photos.ui.theme.LocalPalette
 import android.content.ContentUris
 import android.net.Uri
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import android.provider.MediaStore
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.composed
@@ -270,6 +274,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     var shareLinkFor by remember { mutableStateOf<List<PhotoHit>?>(null) }
     var pdfFor by remember { mutableStateOf<List<PhotoHit>?>(null) }
     val gridState = rememberLazyGridState()
+    // a photo open over the list, or the list under a finger: the list is not read again under it
+    LaunchedEffect(gridState) { androidx.compose.runtime.snapshotFlow { viewing != null || gridState.isScrollInProgress }.collect { viewModel.listHeld(it) } }
 
     val gridWords = GridWords(stringResource(R.string.best_matches), stringResource(R.string.also_similar), stringResource(R.string.of_the_same))
 
@@ -1797,6 +1803,11 @@ internal fun HeaderItem(label: String, active: Boolean = false, onClick: () -> U
 @Composable
 private fun SyncIcon(running: Boolean) {
     val p = LocalPalette.current
+    // at rest nothing turns: an animation asks for a frame at every beat of the screen, seen or not
+    if (!running) {
+        Icon(painterResource(R.drawable.ic_sync), contentDescription = stringResource(R.string.nav_sync), tint = p.ink, modifier = Modifier.size(20.dp))
+        return
+    }
     val transition = rememberInfiniteTransition(label = "sync")
     val angle by transition.animateFloat(
         initialValue = 0f, targetValue = 360f,
@@ -1805,9 +1816,9 @@ private fun SyncIcon(running: Boolean) {
     )
     Icon(
         painterResource(R.drawable.ic_sync),
-        contentDescription = if (running) stringResource(R.string.cd_sync_running) else stringResource(R.string.nav_sync),
-        tint = if (running) p.accent else p.ink,
-        modifier = Modifier.size(20.dp).then(if (running) Modifier.rotate(angle) else Modifier),
+        contentDescription = stringResource(R.string.cd_sync_running),
+        tint = p.accent,
+        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = angle },
     )
 }
 
@@ -2805,7 +2816,11 @@ internal fun PhotoViewer(
     var faceToName by remember { mutableStateOf<com.opensolr.photos.data.PhotoCache.FaceRow?>(null) }
     var faceLit by remember { mutableStateOf<Long?>(null) }
     var facesVersion by remember { mutableIntStateOf(0) }
-    val viewerState by viewModel.state.collectAsState()
+    // only what this screen shows of the app's state: a sync's count moving must not build the photo's screen again
+    val viewerState by remember(viewModel) { viewModel.state.map { ViewerNeeds(it.storage, it.downloading, it.faceReview) }.distinctUntilChanged() }
+        .collectAsState(viewModel.state.value.let { ViewerNeeds(it.storage, it.downloading, it.faceReview) })
+    // read as a yes or no: the screen is built again when zooming begins and ends, not at every frame of it
+    val zoomed by remember { androidx.compose.runtime.derivedStateOf { scale > 1.01f } }
     LaunchedEffect(facesOn, pager.currentPage, facesVersion, hits.size) {
         faces = null
         if (!facesOn) return@LaunchedEffect
@@ -2839,13 +2854,12 @@ internal fun PhotoViewer(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val closeAt = with(LocalDensity.current) { maxHeight.toPx() } * VIEWER_DISMISS_SHARE
 
-            val shade = (1f - (kotlin.math.abs(dismiss.value) / (closeAt * 2f))).coerceIn(0.35f, 1f)
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = shade))) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = (1f - (kotlin.math.abs(dismiss.value) / (closeAt * 2f))).coerceIn(0.35f, 1f)) }) {
             val glass = remember { dev.chrisbanes.haze.HazeState() }
             HorizontalPager(
                 state = pager,
 
-                userScrollEnabled = scale <= 1.01f && !videoControls,
+                userScrollEnabled = !zoomed && !videoControls,
                 modifier = Modifier.fillMaxSize().haze(glass),
             ) { page ->
                 val hit = hitAt(page) ?: return@HorizontalPager
@@ -3003,8 +3017,8 @@ internal fun PhotoViewer(
                             )
                         }
 
-                        .pointerInput(hit.id, scale > 1f) {
-                            if (scale <= 1f) {
+                        .pointerInput(hit.id, zoomed) {
+                            if (!zoomed) {
 
                                 detectVerticalDragGestures(
                                     onVerticalDrag = { change, amount ->
@@ -3090,19 +3104,15 @@ internal fun PhotoViewer(
             }
             if (showActions && hit != null && !clipFull) {
 
-                if (scale <= 1.01f) {
-                val drift = rememberInfiniteTransition(label = "swipeHint")
-                val rise by drift.animateFloat(
-                    initialValue = 0f,
-                    targetValue = -6f,
-                    animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
-                    label = "swipeHintRise",
-                )
+                if (!zoomed) {
+                // the hint moves a few times as the photo opens, then rests: moving on, it would draw the whole screen again at every frame
+                val rise = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { repeat(3) { rise.animateTo(-6f, tween(1100)); rise.animateTo(0f, tween(1100)) } }
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = maxOf(bottomInset, VIEWER_MIN_BOTTOM) + overflow + 104.dp)
-                        .graphicsLayer { translationY = rise * density },
+                        .graphicsLayer { translationY = rise.value * density },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     listOf(0.16f, 0.30f, 0.55f).forEach { shade ->
@@ -3525,6 +3535,10 @@ private fun facetTitle(field: String): String = when (field) {
     else -> SearchFilters.FACETS.toMap()[field] ?: field
 }
 
+private data class ViewerNeeds(val storage: com.opensolr.photos.data.StorageConfig?, val downloading: Set<String>, val faceReview: com.opensolr.photos.ui.FaceReview?)
+
+private data class DetailsNeeds(val hit: PhotoHit?, val storage: com.opensolr.photos.data.StorageConfig?, val downloading: Set<String>)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailsSheet(
@@ -3533,8 +3547,11 @@ internal fun DetailsSheet(
     // the photo as it is NOW: a sync that read it again while this sheet is open replaces the copy
     // behind it, and the sheet has to show the new reading rather than the one it opened with
     @Suppress("NAME_SHADOWING")
-    val fresh by viewModel.state.collectAsState()
-    val hit = fresh.hits.firstOrNull { photo -> photo.id == hit.id } ?: hit
+    val opened = hit
+    val fresh by remember(viewModel, opened.id) {
+        viewModel.state.map { s -> DetailsNeeds(s.hits.firstOrNull { photo -> photo.id == opened.id }, s.storage, s.downloading) }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default)
+    }.collectAsState(viewModel.state.value.let { DetailsNeeds(null, it.storage, it.downloading) })
+    val hit = fresh.hit ?: opened
     val p = LocalPalette.current
     val context = LocalContext.current
 
@@ -3804,15 +3821,14 @@ private fun PhotoMarks(hasPlace: Boolean, hasPeople: Boolean, hasTags: Boolean, 
 
 @Composable
 private fun SyncingMark(modifier: Modifier = Modifier) {
-    val spin = rememberInfiniteTransition(label = "syncing")
-    val turn by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = androidx.compose.animation.core.LinearEasing)), label = "syncingTurn")
+    // still: one of these sits on every photo in view, and the sync's own icon at the top already turns
     Box(modifier) {
         PhotoMark {
             Icon(
                 painterResource(R.drawable.ic_sync),
                 contentDescription = stringResource(R.string.still_syncing),
                 tint = Color.White,
-                modifier = Modifier.size(12.dp).graphicsLayer { rotationZ = turn },
+                modifier = Modifier.size(12.dp),
             )
         }
     }

@@ -28,7 +28,6 @@ import com.opensolr.photos.net.SolrClient
 import com.opensolr.photos.ui.Actions
 import com.opensolr.photos.net.VectorNotAllowedException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.withLock
@@ -159,13 +158,13 @@ class SyncEngine(private val context: Context) {
         val say = kotlinx.coroutines.sync.Mutex()
         kotlinx.coroutines.coroutineScope {
             repeat(minOf(WEIGH_LANES, photos.size)) {
-                launch(Dispatchers.IO) {
+                launch(Quiet.io) {
                     while (true) {
                         val n = next.getAndIncrement()
                         val photo = photos.getOrNull(n) ?: break
                         if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
                         say.withLock { onFile(n, photo) }
-                        PhotoReader.fileMd5(context, photo)?.let { out[photo.id] = it }
+                        Quiet.heavy { PhotoReader.fileMd5(context, photo) }?.let { out[photo.id] = it }
                     }
                 }
             }
@@ -564,7 +563,7 @@ class SyncEngine(private val context: Context) {
                     )
                 }
                 val items = kotlinx.coroutines.coroutineScope {
-                    batch.map { photo -> async(Dispatchers.IO) { reading.withPermit { readOne(photo) } } }.awaitAll()
+                    batch.map { photo -> async(Quiet.io) { reading.withPermit { Quiet.heavy { readOne(photo) } } } }.awaitAll()
                 }.filterNotNull()
                 val readIn = System.currentTimeMillis() - started
                 // the batch goes up while the next one is read; the service's two boxes each take the next free one
@@ -619,7 +618,7 @@ class SyncEngine(private val context: Context) {
                     progress(phase)
                 }
                 if (scope == null) { try { send() } finally { sending.release() } }
-                else scope.launch(Dispatchers.IO) { try { send() } finally { sending.release() } }
+                else scope.launch(Quiet.io) { try { send() } finally { sending.release() } }
             }
             suspend fun sendPendingEdits() {
                 if (edits.pendingCount() == 0) return

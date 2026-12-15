@@ -345,7 +345,7 @@ class StorageEngine(private val context: Context) {
             val left = java.util.concurrent.ConcurrentLinkedQueue<List<T>>()
             kotlinx.coroutines.coroutineScope {
                 repeat(minOf(LANES, now.size)) {
-                    launch(kotlinx.coroutines.Dispatchers.IO) {
+                    launch(com.opensolr.photos.sync.Quiet.io) {
                         while (true) {
                             val lane = now.getOrNull(next.getAndIncrement()) ?: break
                             var at = 0

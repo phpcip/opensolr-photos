@@ -234,11 +234,11 @@ object PhotoReader {
      */
     fun readForIngest(context: Context, photo: LocalPhoto, place: com.opensolr.photos.data.PhotoCache.SetPlace? = null): IngestRead? {
         if (photo.kind != Kind.PHOTO) return readOtherForIngest(context, photo, place)
-        val bytes = context.contentResolver.openInputStream(photo.uri)?.use { it.readBytes() } ?: return null
-        val md5 = hex(java.security.MessageDigest.getInstance("MD5").digest(bytes))
+        // read in small pieces and decoded straight from the file: a photo of 20 MB never sits whole in the app's memory
+        val md5 = fileMd5(context, photo.uri) ?: return null
         val exif = openExif(context, photo.uri)
         // a picture this phone cannot decode is still a photo: indexed by its facts, backed up, listed
-        val upright = decodeUprightBytes(bytes, exif?.rotationDegrees ?: 0, FaceEngine.READ_EDGE)
+        val upright = decodeUpright(context, photo.uri, exif?.rotationDegrees ?: 0, FaceEngine.READ_EDGE)
             ?: return IngestRead(withCarriedExif(context, placeholderJpeg(Kind.PHOTO), exif, place), md5, null, null, noRead = true)
         val pixelHash = pixelHashOf(upright)
         val small = scaled(upright, CLIP_EDGE_PX)
@@ -305,25 +305,6 @@ object PhotoReader {
         if (longEdge <= edge) return bitmap
         val scale = edge.toFloat() / longEdge
         return Bitmap.createScaledBitmap(bitmap, max(1, (bitmap.width * scale).toInt()), max(1, (bitmap.height * scale).toInt()), true)
-    }
-
-    private fun decodeUprightBytes(bytes: ByteArray, rotationDegrees: Int, edge: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= edge) sample *= 2
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val longEdge = max(decoded.width, decoded.height)
-        val scale = if (longEdge > edge) edge.toFloat() / longEdge else 1f
-        val matrix = Matrix().apply {
-            if (scale != 1f) postScale(scale, scale)
-            if (rotationDegrees != 0) postRotate(rotationDegrees.toFloat())
-        }
-        if (matrix.isIdentity) return decoded
-        val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-        if (upright !== decoded) decoded.recycle()
-        return upright
     }
 
     fun copyForIngest(context: Context, photo: LocalPhoto, place: com.opensolr.photos.data.PhotoCache.SetPlace? = null): ByteArray? {

@@ -324,7 +324,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var wasBusy = false
             var lastStep = -1 to -1
             SyncScheduler.status(context).collect { status ->
-                _state.update { it.copy(sync = status) }
+                lastSync = status
+                // the count goes to the screen that shows it; the others hear only that a sync began or ended
+                _state.update { if (it.screen == Screen.Sync || !it.sync.sameBut(status)) it.copy(sync = status) else it }
                 if (status.waiting) com.opensolr.photos.sync.Notifier.waitingWifi(context)
                 sayWaiting(1, R.string.run_sync_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onSyncFinished()
@@ -339,7 +341,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var wasBusy = false
             var lastStep = -1 to -1
             com.opensolr.photos.storage.StorageScheduler.status(context).collect { status ->
-                _state.update { it.copy(storageStatus = status, storageCount = countOf(status, it), downloadingAll = prefs.downloadAllOriginals) }
+                lastStorage = status
+                _state.update { if (it.screen == Screen.Storage || it.storageStatus.busy != status.busy || it.storageStatus.running != status.running || it.storageStatus.waiting != status.waiting) withStorage(it, status) else it }
                 sayWaiting(2, R.string.run_backup_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onStorageFinished()
                 wasBusy = status.busy
@@ -470,21 +473,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppShown(shown: Boolean) {
         onScreen = shown
+        com.opensolr.photos.sync.Quiet.onScreen = shown
     }
 
     private fun refreshDuringRun() {
-        if (!onScreen) { listOwed = true; return }
+        if (!onScreen || held) { listOwed = true; return }
         val wait = RUN_REFRESH_MS - (System.currentTimeMillis() - runRefreshAt)
-        if (wait <= 0) { runRefreshAt = System.currentTimeMillis(); refreshLocalQuietly(); return }
+        if (wait <= 0) { runRefreshAt = System.currentTimeMillis(); refreshLocalQuietly(landedOnly = true); return }
         if (runRefreshJob?.isActive == true) return
         runRefreshJob = viewModelScope.launch {
             kotlinx.coroutines.delay(wait)
             runRefreshAt = System.currentTimeMillis()
-            refreshLocalQuietly()
+            if (held) listOwed = true else refreshLocalQuietly(landedOnly = true)
         }
     }
 
-    private fun refreshLocalQuietly() {
+    // a photo is open over the list, or the list is being scrolled: what a run brings waits until that is over
+    @Volatile private var held = false
+
+    fun listHeld(now: Boolean) {
+        held = now
+        if (!now && listOwed && onScreen) { listOwed = false; refreshDuringRun() }
+    }
+
+    /** [landedOnly]: a run of this phone moved, so of the photos already in the list only those still waiting can have changed. */
+    private fun refreshLocalQuietly(landedOnly: Boolean = false) {
         val s = _state.value
         // another screen is open: the list is read again as soon as it is back
         if (s.screen != Screen.Search) { quietRefreshOwed = true; return }
@@ -504,7 +517,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val groups = withContext(Dispatchers.IO) { if (byValue) emptyList() else buildSkeleton(photoCache.takenTimes()) }
                 val valueGroups = withContext(Dispatchers.IO) { if (!byValue) emptyList() else buildResultGroups(photoCache.groupingRows(), how) }
                 val count = withContext(Dispatchers.IO) { photoCache.browseCount() }
-                val asked = shown.mapTo(HashSet()) { it.id }
+                val asked = if (landedOnly && !quietRefreshAgain) shown.filter { it.pending }.mapTo(HashSet()) { it.id } else shown.mapTo(HashSet()) { it.id }
                 val fresh = withContext(Dispatchers.IO) {
                     photoCache.docsByIds(asked).map { searches.hitOf(org.json.JSONObject(it)) }.associateBy { it.id }
                 }
@@ -657,12 +670,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (regroup && _state.value.screen == Screen.Search) search(reset = true)
     }
 
+    private var learnedAt = 0L
+
     fun onAppResumed() {
         if (listOwed) { listOwed = false; refreshLocalQuietly() }
         if (prefs.session != null) viewModelScope.launch(Dispatchers.IO) { runCatching { com.opensolr.photos.data.AccountSettings.sync(context) } }
         if (prefs.session == null || prefs.connection == null) return
         // the people are learned from the newest tags; no photo is read here
-        com.opensolr.photos.sync.FaceWorker.next(context)
+        if (System.currentTimeMillis() - learnedAt > LEARN_EVERY_MS) { learnedAt = System.currentTimeMillis(); com.opensolr.photos.sync.FaceWorker.next(context) }
         // the folders differ from the last sync by the files the backup is bringing down now: they are synced after it
         if (com.opensolr.photos.storage.StorageWorker.running.get() && com.opensolr.photos.storage.OwnWrites.any) return
         viewModelScope.launch {
@@ -1496,6 +1511,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- storage backend ----
 
     /** The count to show for [status]: its own when it counts photos, else the one on screen already. */
+    private var lastSync: SyncStatus? = null
+    private var lastStorage: com.opensolr.photos.storage.StorageStatus? = null
+
+    private fun withStorage(now: UiState, status: com.opensolr.photos.storage.StorageStatus) =
+        now.copy(storageStatus = status, storageCount = countOf(status, now), downloadingAll = prefs.downloadAllOriginals)
+
+    private fun SyncStatus.sameBut(other: SyncStatus) = running == other.running && queued == other.queued && waiting == other.waiting && busy == other.busy
+
     private fun countOf(status: com.opensolr.photos.storage.StorageStatus, now: UiState): StorageCount? {
         if (prefs.downloadAllOriginals && prefs.downloadTotal > 0) {
             return StorageCount(StorageCount.DOWNLOADED, if (status.phase == AppText.s(R.string.stg_downloading_originals) && status.total > 0) status.done.toLong() else prefs.downloadDone.toLong(), prefs.downloadTotal.toLong())
@@ -1547,6 +1570,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openStorage() {
+        lastStorage?.let { status -> _state.update { withStorage(it, status) } }
         _state.update { it.copy(screen = Screen.Storage, storage = prefs.storage, storageReport = prefs.storageReport, storageEditing = prefs.storage == null, storageTestResult = null, storageTested = null, storageError = null) }
         refreshStorageStats()
     }
@@ -3037,7 +3061,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun open(screen: Screen) {
-        _state.update { it.copy(screen = screen) }
+        _state.update { now -> now.copy(screen = screen).let { s -> lastSync?.let { s.copy(sync = it) } ?: s } }
         if (screen == Screen.Account) refreshAccount()
         if (screen == Screen.Sync) refreshFolderCounts()
     }
@@ -3130,7 +3154,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         /** How often a running sync or backup may read the list again. */
-        private const val RUN_REFRESH_MS = 3_000L
+        /** Coming back to the app looks for people again at most this often; a sync does it after every run. */
+        private const val LEARN_EVERY_MS = 15 * 60_000L
+        private const val RUN_REFRESH_MS = 6_000L
         /** Most files one of Android's "allow changes" requests covers. */
         private const val FILE_WRITE_BATCH = 2000
 
