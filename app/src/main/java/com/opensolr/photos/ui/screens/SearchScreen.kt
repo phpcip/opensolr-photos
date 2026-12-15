@@ -3661,7 +3661,9 @@ internal fun DetailsSheet(
             fresh.storage?.let { storage ->
                 Spacer(Modifier.height(4.dp))
                 val where = storage.label.ifBlank { storage.host }
-                val bytes = remember(hit.id) { com.opensolr.photos.data.PhotoCache.of(context).remote(hit.id)?.bytes ?: 0L }
+                val bytes by androidx.compose.runtime.produceState(0L, hit.id) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.opensolr.photos.data.PhotoCache.of(context).remote(hit.id)?.bytes ?: 0L }
+                }
                 Text(
                     if (bytes > 0) stringResource(R.string.stg_original_in, where, Actions.formatFileSize(bytes)) else stringResource(R.string.stg_not_backed_up),
                     style = MaterialTheme.typography.bodyMedium, color = p.ink,

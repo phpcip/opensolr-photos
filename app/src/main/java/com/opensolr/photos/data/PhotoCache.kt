@@ -9,6 +9,11 @@ import java.nio.ByteOrder
 
 class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(context.applicationContext, NAME, null, VERSION) {
 
+    init {
+        // reads go on beside a write: a long download or sync never keeps the list waiting
+        setWriteAheadLoggingEnabled(true)
+    }
+
     data class Entry(val docJson: String, val vector: FloatArray?)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -1228,16 +1233,23 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         }
     }
 
+    /** Every parked photo back into the local clone: before the index is filled again from it. */
+    fun unparkAll() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("INSERT OR REPLACE INTO doc_words (id, kind, word) SELECT id, kind, word FROM parked_words")
+            db.execSQL("INSERT OR REPLACE INTO docs ($PARKED_COLUMNS) SELECT $PARKED_COLUMNS FROM parked_docs")
+            db.execSQL("DELETE FROM parked_words")
+            db.execSQL("DELETE FROM parked_docs")
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Parked photos under [roots] back into the local clone. Returns how many came back. */
     fun unparkInside(roots: List<String>): Int = move("parked_docs", "parked_words", "docs", "doc_words", roots, inside = true)
-
-    /** Ids of the photos in the local clone that lie outside [roots]. */
-    fun docIdsOutside(roots: List<String>): List<String> {
-        val (where, args) = underRoots(roots)
-        val out = ArrayList<String>()
-        readableDatabase.rawQuery("SELECT id FROM docs WHERE folder IS NOT NULL AND NOT ($where)", args).use { c -> while (c.moveToNext()) out += c.getString(0) }
-        return out
-    }
 
     fun parkedCount(): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM parked_docs", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }

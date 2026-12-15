@@ -794,6 +794,9 @@ class SyncEngine(private val context: Context) {
             migrateIds()
         }
         onProgress(Progress(AppText.s(R.string.sy_resetting), 0, 0))
+        // everything the index holds must be here before it goes: what other phones sent, and what is hidden on this one
+        if (cache.docCount() + cache.parkedCount() < withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { solr.count() }) edits.readIndexIntoCache()
+        cache.unparkAll()
         solr.deleteAll()
         prefs.restoreAfter = ""
         indexes.applyConfig(session, connection) { onProgress(Progress(it, 0, 0)) }
@@ -820,8 +823,11 @@ class SyncEngine(private val context: Context) {
             withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { restoreFromClone(session, connection, onProgress) }
             prefs.restoreFromClone = false
         } else if (inIndex < inClone) {
-            val left = inClone - dropGhosts(solr, onPhone)
-            if (inIndex < left) indexShort = AppText.s(R.string.sy_index_short, Actions.formatCount(inIndex), Actions.formatCount(left.toLong()))
+            val held = idsInIndex(solr)
+            val back = if (held == null) 0 else withFreshPassword(session, { connection = it; solr = SolrClient(it) }) { putBack(session, connection, held, onProgress) }
+            if (back > 0) solr.commit()
+            val left = inClone - (if (held == null) 0 else dropGhosts(held, onPhone))
+            if (inIndex + back < left) indexShort = AppText.s(R.string.sy_index_short, Actions.formatCount(inIndex + back), Actions.formatCount(left.toLong()))
         }
         return connection to indexShort
     }
@@ -1086,21 +1092,57 @@ class SyncEngine(private val context: Context) {
         return taken
     }
 
-    /**
-     * Clone entries of items that are nowhere any more: not in the index, not a file of this phone, not held by
-     * the backend, nothing of the owner's waiting on them. Only the clone entry goes. An index that cannot be
-     * walked whole changes nothing. Returns how many went.
-     */
-    private suspend fun dropGhosts(solr: SolrClient, onPhone: Set<String>): Int {
-        val inIndex = HashSet<String>()
+    /** Every id the index holds; null when it could not be walked whole, or holds none: nothing is decided on that. */
+    private suspend fun idsInIndex(solr: SolrClient): Set<String>? {
+        val ids = HashSet<String>()
         try {
-            solr.forEachDoc("id", pageSize = 10000) { d -> d.optString("id").takeIf { it.isNotEmpty() }?.let { inIndex += it } }
+            solr.forEachDoc("id", pageSize = 10000) { d -> d.optString("id").takeIf { it.isNotEmpty() }?.let { ids += it } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        }
+        return ids.ifEmpty { null }
+    }
+
+    /**
+     * Items the index lost although nobody deleted them: the backup holds them, the account has no deletion of them and
+     * this phone still has their documents whole. They go back as they were, words, people and tags included, from
+     * whichever phone has them, and no picture is read again. Returns how many went back.
+     */
+    private suspend fun putBack(session: Session, connection: IndexConnection, inIndex: Set<String>, onProgress: suspend (Progress) -> Unit): Int {
+        // a deletion not heard of yet would be undone: without the account's list nothing is put back
+        try {
+            com.opensolr.photos.storage.Deletions.push(context)
+            com.opensolr.photos.storage.Deletions.pull(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return 0
         }
-        if (inIndex.isEmpty()) return 0
+        val backed = cache.remoteIds()
+        val lost = cache.docSizes().keys.filter { it !in inIndex && it in backed }
+        if (lost.isEmpty()) return 0
+        val gone = cache.deletedAmong(lost).keys
+        val ids = lost.filter { it !in gone }.sorted()
+        var done = 0
+        ids.chunked(RESTORE_BATCH).forEach { batch ->
+            if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+            val docs = batch.mapNotNull { id ->
+                cache.doc(id)?.json?.let { json -> runCatching { JSONObject(json).apply { PhotoCache.ANSWER_KEYS.forEach { remove(it) } }.toString() }.getOrNull() }
+            }
+            if (docs.isNotEmpty()) done += restoreBatch(session, connection, docs).count { it }
+            onProgress(Progress(AppText.s(R.string.sy_restoring), done, ids.size))
+        }
+        return done
+    }
+
+    /**
+     * Clone entries of items that are nowhere any more: not in the index, not a file of this phone, not held by
+     * the backend, nothing of the owner's waiting on them. Only the clone entry goes. An index that cannot be
+     * walked whole changes nothing. Returns how many went.
+     */
+    private fun dropGhosts(inIndex: Set<String>, onPhone: Set<String>): Int {
         val parkedGone = cache.parkedIds().filter { it !in inIndex }
         parkedGone.chunked(500).forEach { cache.dropParked(it) }
         val backed = cache.remoteIds()

@@ -98,7 +98,6 @@ data class UiState(
     val liveIndexCount: Int? = null,
     val parkedCount: Int = 0,
     /** Indexed photos a folder change would take out; the Folders screen asks what to do with them. */
-    val folderRemoval: Int? = null,
     /** Faces that look like a person just named, waiting for the owner to confirm them. */
     val faceReview: FaceReview? = null,
     val indexName: String? = null,
@@ -1855,52 +1854,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runSetup()
             return
         }
-        viewModelScope.launch {
-            // photos already in the index that the new choice leaves out: the owner decides what happens to them
-            val out = withContext(Dispatchers.IO) { photoCache.docIdsOutside(com.opensolr.photos.media.EditedHere.keptRoots(context, selected)).size }
-            if (out > 0) _state.update { it.copy(folderRemoval = out) } else applyFolders(keep = true)
-        }
+        applyFolders()
     }
 
-    fun cancelFolderRemoval() {
-        _state.update { it.copy(folderRemoval = null) }
-    }
-
-    /** Saves the folder choice. Photos left out stay in the index hidden ([keep]) or are deleted from it. */
-    fun applyFolders(keep: Boolean) {
+    /**
+     * Saves the folder choice: this phone's own, about what it shows and sends. The index is every phone's, so nothing
+     * leaves it here; what is left out is hidden on this phone alone and comes back as it was with its folder.
+     */
+    private fun applyFolders() {
         val selected = _state.value.selectedFolders
         if (selected.isEmpty()) return
         prefs.folders = selected
         prefs.facetsJson = null
-        _state.update { it.copy(folderRemoval = null, screen = Screen.Sync) }
+        _state.update { it.copy(screen = Screen.Sync) }
         viewModelScope.launch {
-            val roots = com.opensolr.photos.media.EditedHere.keptRoots(context, selected)
-            var failed = false
             withContext(Dispatchers.IO) {
+                val roots = com.opensolr.photos.media.EditedHere.keptRoots(context, selected)
                 photoCache.unparkInside(roots)
-                if (keep) {
-                    photoCache.parkOutside(roots)
-                } else {
-                    val ids = photoCache.docIdsOutside(roots)
-                    try {
-                        val connection = prefs.connection ?: throw IllegalStateException()
-                        ids.chunked(500).forEach { batch ->
-                            com.opensolr.photos.net.SolrClient(connection).delete(batch, now = true)
-                            photoCache.removeDocs(batch)
-                            photoCache.clearActions(batch)
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // the index could not be reached: what is left stays hidden, never shown as if still indexed
-                        photoCache.parkOutside(roots)
-                        failed = true
-                    }
-                }
+                photoCache.parkOutside(roots)
             }
             searches.clearCache()
             refreshFolderCounts()
-            if (failed) _state.update { it.copy(notice = AppText.s(R.string.fo_delete_failed)) }
             SyncScheduler.runNow(context)
         }
     }
@@ -2524,7 +2498,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val connection = prefs.connection ?: return@afterStoppingEverything false
         // Reset is about the index only: emptied, then filled again from the local clone by the sync that
         // starts now. The clone, the source of truth, is not touched and no photo is sent again.
-        withContext(Dispatchers.IO) { com.opensolr.photos.net.SolrClient(connection).deleteAll() }
+        withContext(Dispatchers.IO) {
+            // this phone's copy must hold all the index does before the index goes: what other phones sent is read first
+            val solr = com.opensolr.photos.net.SolrClient(connection)
+            com.opensolr.photos.storage.Deletions.push(context)
+            com.opensolr.photos.search.IndexChanges.pull(context)
+            if (photoCache.docCount() + photoCache.parkedCount() < solr.count()) throw java.io.IOException("the copy on this phone is not whole")
+            photoCache.unparkAll()
+            solr.deleteAll()
+        }
         prefs.restoreFromClone = true
         prefs.restoreAfter = ""
         searches.clearCache()
