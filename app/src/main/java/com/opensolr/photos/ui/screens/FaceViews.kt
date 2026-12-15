@@ -361,18 +361,20 @@ private fun androidx.compose.foundation.layout.BoxScope.GridScroller(state: andr
                 .offset { androidx.compose.ui.unit.IntOffset(0, (travelPx * fractionNow).roundToInt()) }
                 .width(com.opensolr.photos.ui.SCROLL_TRACK).height(com.opensolr.photos.ui.SCROLL_THUMB_HEIGHT)
                 .pointerInput(travelPx) {
-                    var fingerY = 0f
+                    var finger = 0f
+                    var wantedAt = 0f
+                    val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumb * 2f, halfThumb, halfThumb + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { o ->
-                                fingerY = travelPx * fractionNow + o.y
+                                finger = travelPx * fractionNow + o.y
+                                wantedAt = travelPx * fractionNow + halfThumb
                                 dragging = true
                                 com.opensolr.photos.ui.Haptics.tap(view)
-                                aimAt(fingerY)
                             },
                             onDragEnd = { dragging = false },
                             onDragCancel = { dragging = false },
-                            onVerticalDrag = { change, amount -> change.consume(); fingerY += amount; aimAt(fingerY) },
+                            onVerticalDrag = { change, amount -> change.consume(); finger += amount; wantedAt = fine.move(wantedAt, finger, amount, change.uptimeMillis - change.previousUptimeMillis); aimAt(wantedAt) },
                         )
                     } finally {
                         dragging = false

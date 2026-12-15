@@ -58,6 +58,35 @@ fun scrollThumbAlpha(active: Boolean): Float {
     return alpha
 }
 
+/**
+ * How far the handle goes for a move of the finger. A slow finger moves it a little, to land on a day; a quick one takes
+ * it as far as it goes itself, across the years. The handle may fall behind the finger that way, so towards the end of
+ * the screen it catches up: the first and the last photo are always within reach.
+ */
+class FineDrag(private val dp: Float, private val room: Float, private val from: Float, private val to: Float) {
+
+    /** The new place of the handle, from [at]; [finger] is where the finger is now after moving [amount] px in [ms]. */
+    fun move(at: Float, finger: Float, amount: Float, ms: Long): Float {
+        if (amount == 0f) return at
+        val speed = kotlin.math.abs(amount) / dp / ms.coerceAtLeast(1L) * 1000f
+        val t = ((speed - SLOW) / (QUICK - SLOW)).coerceIn(0f, 1f)
+        val gain = FINEST + (1f - FINEST) * t * t * (3f - 2f * t)
+        val fingerLeft = (if (amount > 0) room - finger else finger).coerceAtLeast(1f)
+        val handleLeft = (if (amount > 0) to - at else at - from).coerceAtLeast(0f)
+        val near = (1f - fingerLeft / (EDGE * dp)).coerceIn(0f, 1f)
+        val catchUp = (handleLeft / fingerLeft).coerceIn(1f, 12f)
+        return (at + amount * (gain + (catchUp - gain) * near)).coerceIn(from, to)
+    }
+
+    private companion object {
+        // dp a second: under the first the finger is choosing, over the second it is travelling
+        const val SLOW = 50f
+        const val QUICK = 900f
+        const val FINEST = 0.12f
+        const val EDGE = 110f
+    }
+}
+
 private const val SCROLL_THUMB_LINGER_MS = 2000L
 
 private val ThumbCorner = RoundedCornerShape(2.dp)

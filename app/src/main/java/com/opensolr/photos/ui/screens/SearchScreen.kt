@@ -2357,6 +2357,9 @@ internal fun FilterGroup(title: String, active: Int, open: Boolean, onToggle: ()
 
 private val HELD_SETTLING = -1 to -1
 
+/** The share of the way left that the list goes at every frame while the scroller is held. */
+private const val SCROLLER_GLIDE = 0.3f
+
 @Composable
 private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>) {
     val p = LocalPalette.current
@@ -2517,8 +2520,22 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             scrollJob = scope.launch { gridState.scrollToItem(target, into.roundToInt()) }
         }
 
+        // where the handle is wanted, and where the list is on its way there: it glides, once a frame, instead of jumping at every touch
+        val wantedAt = remember { mutableFloatStateOf(0f) }
+        LaunchedEffect(dragging) {
+            if (!dragging) return@LaunchedEffect
+            var now = wantedAt.floatValue
+            while (true) {
+                androidx.compose.runtime.withFrameNanos { }
+                val left = wantedAt.floatValue - now
+                now = if (kotlin.math.abs(left) < 0.2f) wantedAt.floatValue else now + left * SCROLLER_GLIDE
+                aimAt(now)
+            }
+        }
+
         // the finger lifts: the handle stays where it was let go, and the list where it was taken; only a scroll of the list moves them again
         fun letGo() {
+            aimAt(wantedAt.floatValue)
             heldAt = HELD_SETTLING
             dragging = false
             aimed = -1
@@ -2537,17 +2554,23 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                 .width(com.opensolr.photos.ui.SCROLL_TRACK)
                 .height(FAST_SCROLL_THUMB)
                 .pointerInput(travelPx) {
-                    var fingerY = 0f
+                    var finger = 0f
+                    val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumbPx * 2f, halfThumbPx, halfThumbPx + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { offset ->
-                                fingerY = travelPx * fraction.value + offset.y
+                                // taken where it stands: the handle does not move until the finger does
+                                finger = travelPx * fraction.value + offset.y
+                                wantedAt.floatValue = travelPx * fraction.value + halfThumbPx
                                 dragging = true
-                                aimAt(fingerY)
                             },
                             onDragEnd = { letGo() },
                             onDragCancel = { letGo() },
-                            onVerticalDrag = { change, amount -> change.consume(); fingerY += amount; aimAt(fingerY) },
+                            onVerticalDrag = { change, amount ->
+                                change.consume()
+                                finger += amount
+                                wantedAt.floatValue = fine.move(wantedAt.floatValue, finger, amount, change.uptimeMillis - change.previousUptimeMillis)
+                            },
                         )
                     } finally {
                         if (dragging) letGo()
