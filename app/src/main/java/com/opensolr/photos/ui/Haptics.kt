@@ -16,7 +16,7 @@ object Haptics {
 
     private fun play(view: View) {
         if (!enabled) return
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        Motor.feel(view, HapticFeedbackConstants.CLOCK_TICK)
     }
 
     fun tick(view: View, strong: Boolean) = play(view)
