@@ -51,6 +51,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         db.execSQL(ALIASES_TABLE)
         db.execSQL(PDF_PAGES_TABLE)
         db.execSQL(SEEN_TABLE)
+        db.execSQL(PLACED_TABLE)
         db.execSQL(DELETED_TABLE)
     }
 
@@ -199,6 +200,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         }
         if (oldVersion < 34) {
             db.execSQL(DELETED_TABLE)
+        }
+        if (oldVersion < 36) {
+            db.execSQL(PLACED_TABLE)
         }
         if (oldVersion < 35) {
             // what a waiting file is (a clip, a page of a PDF): the rows written without it are listed again by the next sync
@@ -767,6 +771,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     fun clearRemote() {
         writableDatabase.delete("remote", null, null)
+        writableDatabase.delete("placed", null, null)
     }
 
     private fun readRemote(c: android.database.Cursor) = Remote(c.getString(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), if (c.isNull(5)) null else c.getString(5), c.getLong(6))
@@ -882,14 +887,17 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
-    /** Photos only the backend has: those restored as 720 px copies, with the full size the backend holds. */
-    fun cloudOnlyTotals(): Pair<Long, Long> =
-        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(r.bytes), 0) FROM cloud c INNER JOIN remote r ON r.id = c.id", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+    /** The original of [id] is on this phone. */
+    fun putPlaced(id: String) = writableDatabase.execSQL("INSERT OR IGNORE INTO placed (id) VALUES (?)", arrayOf(id))
 
-    /** The next [limit] photos held here only as 720p copies, by id after [afterId]: a walk that never meets the same one twice. */
+    /** Photos whose original only the backend has, with the full size it holds. */
+    fun cloudOnlyTotals(): Pair<Long, Long> =
+        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(r.bytes), 0) FROM remote r WHERE $STILL_OUT", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+
+    /** The next [limit] photos whose original is not here, by id after [afterId]: a walk that never meets the same one twice. Every one the backup has, in the index or not. */
     fun cloudOnlyIds(limit: Int, afterId: String = ""): List<String> {
         val out = ArrayList<String>()
-        readableDatabase.rawQuery("SELECT c.id FROM cloud c INNER JOIN remote r ON r.id = c.id INNER JOIN docs d ON d.id = c.id WHERE c.id > ? AND c.id NOT IN (SELECT id FROM deleted) ORDER BY c.id LIMIT ?", arrayOf(afterId, limit.toString())).use { c -> while (c.moveToNext()) out += c.getString(0) }
+        readableDatabase.rawQuery("SELECT r.id FROM remote r WHERE r.id > ? AND $STILL_OUT ORDER BY r.id LIMIT ?", arrayOf(afterId, limit.toString())).use { c -> while (c.moveToNext()) out += c.getString(0) }
         return out
     }
 
@@ -2379,7 +2387,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     companion object {
         private const val NAME = "photo_cache.db"
-        private const val VERSION = 35
+        private const val VERSION = 36
 
         @Volatile private var shared: PhotoCache? = null
 
@@ -2471,6 +2479,11 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         private val REMOTE_COLUMNS = arrayOf("id", "device", "kind", "bytes", "path", "md5", "at")
         private const val CLOUD_TABLE = "CREATE TABLE IF NOT EXISTS cloud (id TEXT PRIMARY KEY NOT NULL, bytes INTEGER NOT NULL, at INTEGER NOT NULL)"
         private const val ALIASES_TABLE = "CREATE TABLE IF NOT EXISTS aliases (alias_id TEXT PRIMARY KEY NOT NULL, id TEXT NOT NULL)"
+        /** Backed-up items whose original is on this phone although the index no longer lists them. */
+        private const val PLACED_TABLE = "CREATE TABLE IF NOT EXISTS placed (id TEXT PRIMARY KEY NOT NULL)"
+        /** What the backend has and this phone has no original of: held as a 720 px copy, or not at all. */
+        private const val STILL_OUT = "r.id NOT IN (SELECT id FROM deleted) AND (r.id IN (SELECT id FROM cloud) OR " +
+            "(r.id NOT IN (SELECT id FROM docs) AND r.id NOT IN (SELECT id FROM parked_docs) AND r.id NOT IN (SELECT id FROM placed)))"
         private const val SEEN_TABLE = "CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY NOT NULL)"
         // items deleted on any device of the index: when (ms), whether the account was told, whether this phone must still ask to remove its file
         private const val DELETED_TABLE = "CREATE TABLE IF NOT EXISTS deleted (id TEXT PRIMARY KEY NOT NULL, at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, prompt INTEGER NOT NULL DEFAULT 0)"

@@ -52,6 +52,11 @@ data class FaceReview(val person: String, val faces: List<com.opensolr.photos.da
 enum class Screen { SignIn, Welcome, Permissions, Folders, Setup, Search, Sync, Account, Map, Albums, Stats, Storage }
 
 /** What the backend holds and what is still to go, for the Storage screen. */
+/** [done] of [total] photos: brought down as originals, brought back as copies, or held by the backup. */
+data class StorageCount(val kind: Int, val done: Long, val total: Long) {
+    companion object { const val DOWNLOADED = 0; const val RESTORED = 1; const val BACKED_UP = 2 }
+}
+
 data class StorageStats(val inBackend: Long, val bytesInBackend: Long, val pending: Int, val cloudOnly: Long, val cloudOnlyBytes: Long, val onPhone: Int = 0, val bytesOnPhone: Long = 0)
 
 data class UiState(
@@ -221,6 +226,10 @@ data class UiState(
     val storage: com.opensolr.photos.data.StorageConfig? = null,
     val storageReport: com.opensolr.photos.data.StorageReport? = null,
     val storageStatus: com.opensolr.photos.storage.StorageStatus = com.opensolr.photos.storage.StorageStatus(false, false, "", 0, 0),
+    /** The photos counted on the backup screen: the last count stays on screen through every step that counts none. */
+    val storageCount: StorageCount? = null,
+    /** Every original was asked for and not all of them are here yet. */
+    val downloadingAll: Boolean = false,
     val storageStats: StorageStats? = null,
     val storageEditing: Boolean = false,
     val storageTesting: Boolean = false,
@@ -331,7 +340,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             var wasBusy = false
             var lastStep = -1 to -1
             com.opensolr.photos.storage.StorageScheduler.status(context).collect { status ->
-                _state.update { it.copy(storageStatus = status) }
+                _state.update { it.copy(storageStatus = status, storageCount = countOf(status, it), downloadingAll = prefs.downloadAllOriginals) }
                 sayWaiting(com.opensolr.photos.sync.Notifier.STORAGE_STATE_ID, R.string.run_backup_waits, status.queued, status.running, status.attempt, status.nextAt)
                 if (wasBusy && !status.busy) onStorageFinished()
                 wasBusy = status.busy
@@ -383,7 +392,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (withContext(Dispatchers.IO) { prefs.session == null || prefs.connection == null }) { changedUris.clear(); return@launch }
             val batch = changedUris.toList()
             changedUris.clear()
-            val relevant = withContext(Dispatchers.IO) { MediaScanner.touchesFolders(context, batch, prefs.folders, prefs.folderStamp) }
+            // the backup's own files coming down are no new photos: one sync looks at them after the last of them
+            val foreign = com.opensolr.photos.storage.OwnWrites.foreign(batch) ?: return@launch
+            val relevant = withContext(Dispatchers.IO) { MediaScanner.touchesFolders(context, foreign, prefs.folders, prefs.folderStamp) }
             if (relevant) {
                 noteIncoming()
                 syncForChange()
@@ -651,6 +662,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (prefs.session == null || prefs.connection == null) return
         // the people are learned from the newest tags; no photo is read here
         com.opensolr.photos.sync.FaceWorker.next(context)
+        // the folders differ from the last sync by the files the backup is bringing down now: they are synced after it
+        if (com.opensolr.photos.storage.StorageWorker.running.get() && com.opensolr.photos.storage.OwnWrites.any) return
         viewModelScope.launch {
             val stamp = withContext(Dispatchers.IO) { MediaScanner.folderStamp(context, prefs.folders) }
             if (stamp != null && stamp != prefs.folderStamp) {
@@ -1481,6 +1494,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- storage backend ----
 
+    /** The count to show for [status]: its own when it counts photos, else the one on screen already. */
+    private fun countOf(status: com.opensolr.photos.storage.StorageStatus, now: UiState): StorageCount? {
+        if (prefs.downloadAllOriginals && prefs.downloadTotal > 0) {
+            return StorageCount(StorageCount.DOWNLOADED, if (status.phase == AppText.s(R.string.stg_downloading_originals) && status.total > 0) status.done.toLong() else prefs.downloadDone.toLong(), prefs.downloadTotal.toLong())
+        }
+        if (!status.running || status.total <= 0) return now.storageCount
+        return when (status.phase) {
+            AppText.s(R.string.stg_downloading_originals) -> StorageCount(StorageCount.DOWNLOADED, status.done.toLong(), status.total.toLong())
+            AppText.s(R.string.stg_restoring) -> StorageCount(StorageCount.RESTORED, status.done.toLong(), status.total.toLong())
+            AppText.s(R.string.stg_backing_up) -> StorageCount(StorageCount.BACKED_UP, (now.storageStats?.inBackend ?: 0L) + status.done, (now.storageStats?.inBackend ?: 0L) + status.total)
+            else -> now.storageCount
+        }
+    }
+
     private fun onStorageFinished() {
         _state.update { it.copy(storageReport = prefs.storageReport, storage = prefs.storage) }
         if (_state.value.screen == Screen.Storage) refreshStorageStats()
@@ -1543,7 +1570,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 StorageStats(count, bytes, photoCache.backupPendingCount(local), cloud, cloudBytes, (here + cloudIds).size, fileBytes + copyBytes)
             }
             val saver = withContext(Dispatchers.IO) { com.opensolr.photos.storage.SpaceSaver.survey(context) }
-            _state.update { it.copy(storageStats = stats, storage = prefs.storage, storageReport = prefs.storageReport, spaceSaver = saver) }
+            _state.update {
+                val count = when {
+                    prefs.downloadAllOriginals && prefs.downloadTotal > 0 -> StorageCount(StorageCount.DOWNLOADED, prefs.downloadDone.toLong(), prefs.downloadTotal.toLong())
+                    it.storageStatus.busy && it.storageCount != null -> it.storageCount
+                    // all asked for and all here: said until the backup has something else to count
+                    it.storageCount?.kind == StorageCount.DOWNLOADED -> it.storageCount.copy(done = prefs.downloadDone.toLong())
+                    else -> StorageCount(StorageCount.BACKED_UP, stats.inBackend, stats.inBackend + stats.pending)
+                }
+                it.copy(storageStats = stats, storage = prefs.storage, storageReport = prefs.storageReport, spaceSaver = saver, storageCount = count, downloadingAll = prefs.downloadAllOriginals)
+            }
         }
     }
 
@@ -1650,8 +1686,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadAllOriginals() {
-        prefs.downloadAllOriginals = true
-        runStorageNow()
+        viewModelScope.launch {
+            val total = withContext(Dispatchers.IO) {
+                photoCache.cloudOnlyTotals().first.toInt().also { prefs.downloadTotal = it; prefs.downloadDone = 0; prefs.downloadAllOriginals = true }
+            }
+            _state.update { it.copy(downloadingAll = true, storageCount = StorageCount(StorageCount.DOWNLOADED, 0, total.toLong())) }
+            runStorageNow()
+        }
     }
 
     /** The account forgets the backend; nothing in it is touched. Only when nothing lives there alone. */

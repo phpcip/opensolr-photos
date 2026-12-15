@@ -82,6 +82,13 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
         AppText.s(R.string.run_retry, why.ifBlank { AppText.s(R.string.why_other, "?") }, (worker.runAttemptCount + 1).toString(), MAX_TRIES.toString()),
     )
 
+    /** It waits for something, or stopped for good: said, with the reason. */
+    fun waiting(why: String) = Notifier.state(worker.applicationContext, stateId, title, why)
+
+    /** It could not finish and comes back by itself at a time known now. */
+    fun retryingIn(why: String, ms: Long) =
+        waiting(why.ifBlank { AppText.s(R.string.why_other, "?") } + "\n" + AppText.s(R.string.run_next_try, clock.format(Date(System.currentTimeMillis() + ms))))
+
     /** Too many tries in a row: it is left alone, never round and round. */
     fun gaveUp() = Notifier.state(worker.applicationContext, stateId, title, AppText.s(R.string.run_gave_up, MAX_TRIES.toString()))
 

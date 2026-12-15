@@ -334,6 +334,16 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_DOWNLOAD_ALL, false)
         set(value) = prefs.edit().putBoolean(KEY_DOWNLOAD_ALL, value).commit().let {}
 
+    /** How many originals were to come down when the owner asked for all of them; kept after the last one is here. */
+    var downloadTotal: Int
+        get() = prefs.getInt(KEY_DOWNLOAD_TOTAL, 0)
+        set(value) = prefs.edit().putInt(KEY_DOWNLOAD_TOTAL, value).commit().let {}
+
+    /** How many of them are on this phone. */
+    var downloadDone: Int
+        get() = prefs.getInt(KEY_DOWNLOAD_DONE, 0)
+        set(value) = prefs.edit().putInt(KEY_DOWNLOAD_DONE, value).apply()
+
     var pendingNotice: String?
         get() = prefs.getString(KEY_NOTICE, null)
         set(value) {
@@ -415,6 +425,8 @@ class AppPrefs(context: Context) {
         private const val KEY_STORAGE_REPORT = "storage_report"
         private const val KEY_STORAGE_PAUSED = "storage_paused"
         private const val KEY_DOWNLOAD_ALL = "download_all_originals"
+        private const val KEY_DOWNLOAD_TOTAL = "download_total"
+        private const val KEY_DOWNLOAD_DONE = "download_done"
         private const val KEY_UPDATE_CHECKED = "update_checked_at"
         private const val KEY_WATCH_SYNC = "watch_sync_at"
         private const val KEY_INDEX_CHECKED = "index_checked"

@@ -55,11 +55,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             synced = true
             Notifier.waitingWifiDone(applicationContext)
             notice.began()
-            // never beside the backup: it gives way at its next safe point, and the wait is said in the notification
+            // never beside the backup: it makes room after the file in hand, and the wait is said in the notification
             if (!RunTurns.lock.tryLock()) {
-                com.opensolr.photos.storage.StorageWorker.yieldRequested.set(true)
                 notice.step(AppText.s(R.string.run_waiting_backup))
-                RunTurns.lock.lock()
+                RunTurns.takeForSync()
             }
             holding = true
             notice.step(AppText.s(R.string.stg_preparing))
@@ -99,8 +98,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         }
     }
 
-    private fun touchesChosenFolders(prefs: AppPrefs): Boolean =
-        MediaScanner.touchesFolders(applicationContext, triggeredContentUris, prefs.folders, prefs.folderStamp)
+    private fun touchesChosenFolders(prefs: AppPrefs): Boolean {
+        val uris = com.opensolr.photos.storage.OwnWrites.foreign(triggeredContentUris) ?: return false
+        return MediaScanner.touchesFolders(applicationContext, uris, prefs.folders, prefs.folderStamp)
+    }
 
     // expedited runs on Android 11 and older start as a foreground service with this
     override suspend fun getForegroundInfo(): ForegroundInfo = notice.info(AppText.s(R.string.stg_preparing))

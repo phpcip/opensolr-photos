@@ -126,31 +126,36 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
 
     SectionLabel(stringResource(R.string.stg_status))
     Spacer(Modifier.height(10.dp))
-    when {
-        status.running -> {
-            Text(status.phase.ifBlank { stringResource(R.string.stg_running) }, style = MaterialTheme.typography.titleMedium, color = p.ink)
-            if (status.total > 0) {
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(progress = { status.done.toFloat() / status.total }, modifier = Modifier.fillMaxWidth(), color = p.accent, trackColor = p.hairline)
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.stg_x_of_y, Actions.formatCount(status.done.toLong()), Actions.formatCount(status.total.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.muted)
-            }
-        }
-        status.waiting -> Text(stringResource(R.string.stg_rs_wifi), style = MaterialTheme.typography.titleMedium, color = p.ink)
-        status.queued -> Text(stringResource(R.string.stg_queued), style = MaterialTheme.typography.titleMedium, color = p.ink)
-        else -> state.storageReport?.let { report ->
-            val parts = buildList {
-                if (report.uploaded > 0) add(stringResource(R.string.stg_n_uploaded, Actions.formatCount(report.uploaded.toLong())))
-                if (report.restored > 0) add(stringResource(R.string.stg_n_restored, Actions.formatCount(report.restored.toLong())))
-                if (report.failed > 0) add(stringResource(R.string.stg_n_failed, Actions.formatCount(report.failed.toLong())))
-            }
-            Text(storageResult(report.status) + (if (report.message.isNotBlank()) ": " + report.message else ""), style = MaterialTheme.typography.titleMedium, color = p.ink)
-            Spacer(Modifier.height(4.dp))
-            Text(if (parts.isEmpty()) stringResource(R.string.stg_nothing) else parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = p.accent)
-            Spacer(Modifier.height(4.dp))
-            InfoRow(stringResource(R.string.stg_last_run), Actions.formatDate(report.finishedAt))
-        } ?: Text(stringResource(R.string.stg_nothing), style = MaterialTheme.typography.bodyMedium, color = p.muted)
-    }
+    // photos only, counted: the same three lines in the same place whatever the run is at. Its steps are told in the notification.
+    val count = state.storageCount
+    val x = Actions.formatCount(count?.done ?: 0L)
+    val y = Actions.formatCount(count?.total ?: 0L)
+    Text(
+        when (count?.kind) {
+            null -> ""
+            com.opensolr.photos.ui.StorageCount.DOWNLOADED -> stringResource(R.string.stg_are_downloaded, x, y)
+            com.opensolr.photos.ui.StorageCount.RESTORED -> stringResource(R.string.stg_are_restored, x, y)
+            else -> stringResource(R.string.stg_are_backed_up, x, y)
+        },
+        style = MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 1,
+    )
+    Spacer(Modifier.height(8.dp))
+    LinearProgressIndicator(
+        progress = { if (count == null || count.total <= 0) 0f else (count.done.toFloat() / count.total).coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth(), color = p.accent, trackColor = p.hairline,
+    )
+    Spacer(Modifier.height(6.dp))
+    val report = state.storageReport
+    Text(
+        when {
+            status.busy || report == null -> ""
+            // Done only when there is nothing left of what was asked
+            report.status == "ok" -> if (!state.downloadingAll && count != null && count.done >= count.total) stringResource(R.string.stg_rs_ok) + " · " + Actions.formatDate(report.finishedAt) else ""
+            report.status in setOf("no_backend", "no_index", "sign_in_required", "failed") -> storageResult(report.status) + (if (report.message.isNotBlank()) ": " + report.message else "")
+            else -> ""
+        },
+        style = MaterialTheme.typography.bodyMedium, color = p.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
     state.storageError?.let { Spacer(Modifier.height(10.dp)); Notice(it) }
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

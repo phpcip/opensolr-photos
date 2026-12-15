@@ -58,9 +58,12 @@ data class StorageReport(
     val restored: Int,
     val failed: Int,
     val message: String,
+    /** Originals brought down by the run. */
+    val downloaded: Int = 0,
 ) {
 
     fun toJson(): String = JSONObject()
+        .put("downloaded", downloaded)
         .put("finished_at", finishedAt)
         .put("status", status)
         .put("uploaded", uploaded)
@@ -80,6 +83,7 @@ data class StorageReport(
                     restored = json.optInt("restored"),
                     failed = json.optInt("failed"),
                     message = json.optString("message"),
+                    downloaded = json.optInt("downloaded"),
                 )
             }
         } catch (e: Exception) {

@@ -68,12 +68,16 @@
     <string name="stg_size_phone">Size on this phone</string>
     <string name="stg_pending">Waiting to be backed up</string>
     <string name="stg_cloud_only">Only in the backend</string>
-    <string name="stg_cloud_only_text">%1$s photos (%2$s) are in the backend but not on this phone: they show as 720p copies with a cloud mark. Download brings the full copy.</string>
+    <string name="stg_cloud_only_text">%1$s photos (%2$s) are in the backend and their originals are not on this phone. Download brings them.</string>
     <string name="stg_last_run">Last run</string>
     <string name="stg_status">Status</string>
     <string name="stg_running">Running</string>
     <string name="stg_queued">Starting…</string>
     <string name="stg_x_of_y">%1$s of %2$s</string>
+    <string name="stg_are_downloaded">%1$s of %2$s are downloaded</string>
+    <string name="stg_are_restored">%1$s of %2$s are brought back</string>
+    <string name="stg_are_backed_up">%1$s of %2$s are backed up</string>
+    <string name="run_next_try">Next try at %1$s.</string>
     <string name="stg_run_now">Back up now</string>
     <string name="stg_stop">Stop</string>
     <string name="stg_read_manifests">Re-read the backend</string>

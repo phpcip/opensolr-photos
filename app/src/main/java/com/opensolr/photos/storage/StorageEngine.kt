@@ -41,16 +41,20 @@ class StorageEngine(private val context: Context) {
     private val cache = PhotoCache.of(context)
 
     private class StoppedException : Exception()
-    private class YieldException : Exception()
     private class LowBatteryException : Exception()
     private class MeteredException : Exception()
 
-    suspend fun run(onProgress: suspend (Progress) -> Unit): StorageReport {
+    // gives a waiting sync its turn and comes back when it is done
+    private var giveTurn: suspend () -> Unit = {}
+
+    suspend fun run(turn: suspend () -> Unit = {}, onProgress: suspend (Progress) -> Unit): StorageReport {
+        giveTurn = turn
         val session = prefs.session ?: return report("sign_in_required")
         val indexName = prefs.connection?.indexName ?: return report("no_index")
         var uploaded = 0
         var restored = 0
         var failed = 0
+        var downloaded = 0
         var backend: Backend? = null
         try {
             val config = resolveConfig(session, indexName) ?: return report("no_backend")
@@ -147,8 +151,14 @@ class StorageEngine(private val context: Context) {
 
             // originals asked for in bulk (before a change or a clear) come down first
             if (prefs.downloadAllOriginals) {
-                val total = cache.cloudOnlyTotals().first.toInt()
+                val left = cache.cloudOnlyTotals().first.toInt()
+                // the count goes on from the runs before this one: so many asked for, so many here
+                val total = maxOf(prefs.downloadTotal, left)
+                prefs.downloadTotal = total
+                val here = total - left
                 var done = 0
+                var notThere = 0
+                onProgress(Progress(AppText.s(R.string.stg_downloading_originals), here, total))
                 var after = ""
                 while (true) {
                     val batch = cache.cloudOnlyIds(BATCH, after)
@@ -158,21 +168,25 @@ class StorageEngine(private val context: Context) {
                     inLanes(batch, { cache.remote(it)?.path ?: it }) { id ->
                         guard()
                         val ok = try {
-                            downloadOriginal(backend, layout, id)
+                            patiently { downloadOriginal(backend, layout, id, ofRun = true) }
                             true
                         } catch (e: NotFoundException) {
                             // the full copy is not up there: the 720p copy stays, nothing is removed on a miss
                             false
                         }
                         tally.withLock {
-                            if (ok) done++ else failed++
-                            onProgress(Progress(AppText.s(R.string.stg_downloading_originals), done + failed, total))
+                            if (ok) { done++; downloaded++ } else { notThere++; failed++ }
+                            prefs.downloadDone = here + done
+                            onProgress(Progress(AppText.s(R.string.stg_downloading_originals), here + done, total))
                         }
                     }
                     if (batch.size < BATCH) break
                 }
-                // a run cut short (Wi-Fi, battery, stop) leaves the request on: the next run carries on
-                prefs.downloadAllOriginals = false
+                // a run cut short (Wi-Fi, battery, stop) leaves the request on: the next run carries on. It is over only
+                // when every one of them is here, but for those the backend turned out not to have.
+                val stillOut = cache.cloudOnlyTotals().first.toInt()
+                prefs.downloadDone = total - minOf(stillOut, total)
+                if (stillOut <= notThere) prefs.downloadAllOriginals = false
             }
 
             // restore: the photos in the backend that this phone has no file for
@@ -208,7 +222,7 @@ class StorageEngine(private val context: Context) {
                     val kind = doc?.optString("kind_s").orEmpty()
                     if ((kind == "video" && clipFiles) || (kind == "pdf_page" && pageFiles)) {
                         val ok = try {
-                            downloadOriginal(backend, layout, remote.id)
+                            downloadOriginal(backend, layout, remote.id, ofRun = true)
                             true
                         } catch (e: NotFoundException) {
                             missing += remote.id
@@ -296,25 +310,23 @@ class StorageEngine(private val context: Context) {
                 }
             }
             if (sinceManifest > 0 || Changed.manifestOwed(context)) writeManifest(backend, layout, device)
-            return report("ok", uploaded, restored, failed)
+            return report("ok", uploaded, restored, failed, "", downloaded)
         } catch (e: CancellationException) {
             throw e
         } catch (e: StoppedException) {
-            return report("stopped", uploaded, restored, failed)
-        } catch (e: YieldException) {
-            return report(YIELDED, uploaded, restored, failed)
+            return report("stopped", uploaded, restored, failed, "", downloaded)
         } catch (e: LowBatteryException) {
-            return report("waiting_battery", uploaded, restored, failed)
+            return report("waiting_battery", uploaded, restored, failed, "", downloaded)
         } catch (e: MeteredException) {
-            return report("waiting_wifi", uploaded, restored, failed)
+            return report("waiting_wifi", uploaded, restored, failed, "", downloaded)
         } catch (e: SignInRequiredException) {
-            return report("sign_in_required", uploaded, restored, failed, e.message ?: "")
+            return report("sign_in_required", uploaded, restored, failed, e.message ?: "", downloaded)
         } catch (e: NotFoundException) {
-            return report("failed", uploaded, restored, failed, e.message ?: "")
+            return report("failed", uploaded, restored, failed, e.message ?: "", downloaded)
         } catch (e: BackendException) {
-            return report("failed", uploaded, restored, failed, e.message ?: "")
+            return report("failed", uploaded, restored, failed, e.message ?: "", downloaded)
         } catch (e: Exception) {
-            return report("failed", uploaded, restored, failed, e.message ?: e.javaClass.simpleName)
+            return report("failed", uploaded, restored, failed, e.message ?: e.javaClass.simpleName, downloaded)
         } finally {
             runCatching { backend?.close() }
         }
@@ -328,25 +340,44 @@ class StorageEngine(private val context: Context) {
 
     /**
      * [items] worked on [LANES] at a time, on the IO threads; those with the same [key] in one lane, one after
-     * another, in their order. The first error stops every lane and is thrown here.
+     * another, in their order. The first error stops every lane and is thrown here. A sync that waits gets its turn as
+     * soon as the files in hand are done, and what is left goes on after it.
      */
     private suspend fun <T> inLanes(items: List<T>, key: (T) -> String, work: suspend (T) -> Unit) {
-        val lanes = items.groupBy(key).values.toList()
-        if (lanes.isEmpty()) return
-        val next = java.util.concurrent.atomic.AtomicInteger(0)
-        kotlinx.coroutines.coroutineScope {
-            repeat(minOf(LANES, lanes.size)) {
-                launch(kotlinx.coroutines.Dispatchers.IO) {
-                    while (true) {
-                        val lane = lanes.getOrNull(next.getAndIncrement()) ?: break
-                        for (item in lane) {
-                            ensureActive()
-                            work(item)
+        var lanes = items.groupBy(key).values.toList()
+        while (lanes.isNotEmpty()) {
+            val now = lanes
+            val next = java.util.concurrent.atomic.AtomicInteger(0)
+            val left = java.util.concurrent.ConcurrentLinkedQueue<List<T>>()
+            kotlinx.coroutines.coroutineScope {
+                repeat(minOf(LANES, now.size)) {
+                    launch(kotlinx.coroutines.Dispatchers.IO) {
+                        while (true) {
+                            val lane = now.getOrNull(next.getAndIncrement()) ?: break
+                            var at = 0
+                            while (at < lane.size && !StorageWorker.yieldRequested.get()) {
+                                ensureActive()
+                                work(lane[at++])
+                            }
+                            if (at < lane.size) left += lane.subList(at, lane.size)
                         }
                     }
                 }
             }
+            lanes = left.toList()
+            if (StorageWorker.yieldRequested.get()) giveTurn()
         }
+    }
+
+    /** A line that drops for a moment does not end a run of thousands of files: the same file is asked for again, twice. */
+    private suspend fun patiently(work: () -> Unit) {
+        for (wait in listOf(2_000L, 8_000L)) {
+            try { return work() } catch (e: NotFoundException) { throw e } catch (e: BackendException) {
+                guard()
+                kotlinx.coroutines.delay(wait)
+            }
+        }
+        work()
     }
 
     private class UnreadableException : Exception()
@@ -534,17 +565,20 @@ class StorageEngine(private val context: Context) {
      * The full copy of [id] brought into the phone's photo folders, into the photo's own folder where Android
      * allows it (DCIM, Pictures), else under Pictures with the folder's name; the photo keeps its id either way.
      */
-    fun downloadOriginal(backend: Backend, layout: Layout, id: String) {
+    /** [ofRun]: one of the many a backup run brings down, whose file starts no sync of its own. */
+    fun downloadOriginal(backend: Backend, layout: Layout, id: String, ofRun: Boolean = false) {
         val remote = cache.remote(id) ?: throw NotFoundException(id)
         val folder = remote.path.substringBeforeLast('/', "").trim('/')
         val name = remote.path.substringAfterLast('/')
         val mainPath = layout.main(folder, name)
-        val isClip = cache.doc(id)?.json?.let { runCatching { org.json.JSONObject(it).optString("kind_s") }.getOrNull() } == "video"
+        // one the index no longer lists has no document to say what it is: its name does
+        val isClip = cache.doc(id)?.json?.let { runCatching { org.json.JSONObject(it).optString("kind_s") }.getOrNull() }?.let { it == "video" }
+            ?: mimeOf(name).startsWith("video/")
         // the size the backend holds: the file already on the phone at that size is used as it is, nothing comes down
         val size = remote.bytes.takeIf { it > 0 } ?: backend.stat(mainPath) ?: throw NotFoundException(mainPath)
         // the md5 is worked out as the bytes come down (a clip is known by its partial hash, read after)
         val digest = if (isClip) null else MessageDigest.getInstance("MD5")
-        val written = writeIntoFolders(folder, name, size) { out ->
+        val written = writeIntoFolders(folder, name, size, ofRun) { out ->
             backend.get(mainPath, digest?.let { java.security.DigestOutputStream(out, it) } ?: out)
         }
         // the file's identity as the sync reads it: a clip's partial hash, the md5 of anything else
@@ -577,6 +611,7 @@ class StorageEngine(private val context: Context) {
             // the file on the phone is now the one the index knows: its size and hash, so the sync reads nothing
             cache.updateDocSize(docId, written.bytes, 0L, md5)
             cache.relocateDoc(docId, written.mediaId, written.absolutePath)
+            cache.putPlaced(docId)
             cache.removeCloud(docId)
             CloudFiles.remove(context, docId)
         }
@@ -691,7 +726,7 @@ class StorageEngine(private val context: Context) {
      * The file of [folder]/[name], [size] bytes, in the phone's folders: the same file already there is used as it
      * is; else [fill] writes it, straight into its place where Android hands one out.
      */
-    private fun writeIntoFolders(folder: String, name: String, size: Long, fill: (java.io.OutputStream) -> Unit): Written {
+    private fun writeIntoFolders(folder: String, name: String, size: Long, ofRun: Boolean, fill: (java.io.OutputStream) -> Unit): Written {
         val mime = mimeOf(name)
         val target = placedFolder(folder, name)
         val resolver = context.contentResolver
@@ -713,7 +748,9 @@ class StorageEngine(private val context: Context) {
                 while (out.exists()) out = File(dir, name.substringBeforeLast('.') + " (" + n++ + ")" + name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" })
                 tmp.copyTo(out, overwrite = false)
                 // Android is told of the file and its id is known before the run goes on
-                return Written(target, out.name, scanNow(out.absolutePath, mime), out.absolutePath, out.length(), true, Uri.fromFile(out))
+                val mediaId = scanNow(out.absolutePath, mime)
+                if (ofRun) OwnWrites.add(mediaId)
+                return Written(target, out.name, mediaId, out.absolutePath, out.length(), true, Uri.fromFile(out))
             } finally {
                 tmp.delete()
             }
@@ -741,6 +778,7 @@ class StorageEngine(private val context: Context) {
         }
         // written straight into the pending item: a run cut short leaves it pending, and the next run removes it
         val created = resolver.insert(collection, values) ?: throw BackendException("cannot write into $target")
+        if (ofRun) OwnWrites.add(android.content.ContentUris.parseId(created))
         var bytes = 0L
         try {
             val out = resolver.openOutputStream(created, "w") ?: throw java.io.IOException("no output stream")
@@ -796,8 +834,6 @@ class StorageEngine(private val context: Context) {
     // the stop is seen at once; the battery and the network are asked of the system every few seconds, not per file
     private fun guard() {
         if (StorageWorker.stopRequested.get()) throw StoppedException()
-        // a sync waits for its turn: the run gives way here and carries on after it
-        if (StorageWorker.yieldRequested.get()) throw YieldException()
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - checkedAt < GUARD_EVERY_MS) return
         checkBattery()
@@ -811,8 +847,8 @@ class StorageEngine(private val context: Context) {
 
     private fun networkAllowed(): Boolean = prefs.useMobileData || !Actions.onMeteredNetwork(context)
 
-    private fun report(status: String, uploaded: Int = 0, restored: Int = 0, failed: Int = 0, message: String = "") =
-        StorageReport(System.currentTimeMillis(), status, uploaded, restored, failed, message)
+    private fun report(status: String, uploaded: Int = 0, restored: Int = 0, failed: Int = 0, message: String = "", downloaded: Int = 0) =
+        StorageReport(System.currentTimeMillis(), status, uploaded, restored, failed, message, downloaded)
 
     companion object {
 
@@ -870,7 +906,6 @@ class StorageEngine(private val context: Context) {
             return sharedRoot + "/" + placedFolder(folder, name) + name
         }
 
-        const val YIELDED = "yielded"
 
         /** The phone's shared storage (/storage/emulated/0), asked of Android once: every ask is a call into the system, slow on some phones. */
         @Suppress("DEPRECATION")

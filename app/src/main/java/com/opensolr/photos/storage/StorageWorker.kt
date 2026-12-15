@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import com.opensolr.photos.sync.RunTurns
 
 class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -46,27 +47,32 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         stopRequested.set(false)
         var ended = false
         var holding = false
+        var turns = 0
+        var again = false
         // a run cut short is told apart at the next start of the app, which then carries it on
         val runState = applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE)
         runState.edit().putBoolean("unfinished", true).apply()
         try {
             notice.began()
-            // never beside a sync: it waits for the sync to end, said in the notification
-            if (!com.opensolr.photos.sync.RunTurns.lock.tryLock()) {
-                notice.step(AppText.s(R.string.run_waiting_sync))
-                com.opensolr.photos.sync.RunTurns.lock.lock()
-            }
+            // a sync goes first: nothing begins while one is under way, said in the notification
+            RunTurns.takeForBackup { notice.step(AppText.s(R.string.run_waiting_sync)) }
             holding = true
-            yieldRequested.set(false)
             notice.step(AppText.s(R.string.stg_deletions))
             runCatching { Deletions.push(applicationContext); Deletions.pull(applicationContext) }
-            val report = StorageEngine(applicationContext).run { progress ->
+            val report = StorageEngine(applicationContext).run(
+                turn = {
+                    // a sync waits: it gets its turn here, and this run goes on from where it is when the sync is done
+                    holding = false
+                    RunTurns.lock.unlock()
+                    turns++
+                    RunTurns.takeForBackup { notice.step(AppText.s(R.string.run_waiting_sync)) }
+                    holding = true
+                },
+            ) { progress ->
                 setProgress(workDataOf(KEY_PHASE to progress.phase, KEY_DONE to progress.done, KEY_TOTAL to progress.total))
                 notice.step(progress.phase, progress.done, progress.total)
             }
             ended = true
-            // gave way to a sync: the run stays unfinished and the sync starts it again when it ends
-            if (report.status == StorageEngine.YIELDED) return Result.success(workDataOf(KEY_STATUS to report.status))
             prefs.storageReport = report
             runState.edit().putBoolean("unfinished", false).apply()
             notice.step(AppText.s(R.string.stg_checking))
@@ -74,15 +80,41 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             // what this run saw: a sync after it starts the backup again only when this changed
             if (report.status == "ok" && looked) runState.edit().putLong(KEY_SEEN, LocalFiles.stateStamp).apply()
             else runState.edit().remove(KEY_SEEN).apply()
+            // originals still to come down: the run comes back by itself, and the notification says what it waits for
+            val wanted = prefs.downloadAllOriginals
+            val fails = if (report.status != "failed" || report.downloaded > 0) 0 else runState.getInt(KEY_FAILS, 0) + 1
+            runState.edit().putInt(KEY_FAILS, fails).apply()
             when (report.status) {
-                "waiting_battery" -> StorageScheduler.runLater(applicationContext, BATTERY_RETRY_MS)
-                "waiting_wifi" -> StorageScheduler.runLater(applicationContext, NETWORK_RETRY_MS)
-                "failed" -> if (report.uploaded + report.restored > 0) StorageScheduler.runLater(applicationContext, FAIL_RETRY_MS)
+                "waiting_battery" -> {
+                    StorageScheduler.runLater(applicationContext, BATTERY_RETRY_MS)
+                    if (wanted) notice.waiting(AppText.s(R.string.stg_rs_battery))
+                }
+                "waiting_wifi" -> {
+                    StorageScheduler.runLater(applicationContext, NETWORK_RETRY_MS)
+                    if (wanted) notice.waiting(AppText.s(R.string.stg_rs_wifi))
+                }
+                "failed" -> when {
+                    // nothing came down in many tries one after another: it stops and says why
+                    wanted && fails > MAX_FAILS -> notice.waiting(AppText.s(R.string.stg_download_failed) + ": " + report.message)
+                    wanted -> {
+                        val wait = minOf(FAIL_RETRY_MS, 30_000L shl minOf(fails, 6))
+                        StorageScheduler.runLater(applicationContext, wait)
+                        notice.retryingIn(report.message, wait)
+                    }
+                    report.uploaded + report.restored > 0 -> StorageScheduler.runLater(applicationContext, FAIL_RETRY_MS)
+                }
             }
+            // the originals brought into the synced folders are looked at by one sync, after all of them
+            if (OwnWrites.any && !(wanted && report.status == "failed")) {
+                OwnWrites.clear()
+                com.opensolr.photos.sync.SyncScheduler.runNow(applicationContext)
+            } else if (turns > 0 && report.status == "ok") again = true
             return Result.success(workDataOf(KEY_STATUS to report.status))
         } finally {
-            if (holding) com.opensolr.photos.sync.RunTurns.lock.unlock()
+            if (holding) RunTurns.lock.unlock()
             running.set(false)
+            // what a sync brought in the middle of this run is looked at now
+            if (again && runCatching { StorageScheduler.needed(applicationContext) }.getOrDefault(false)) StorageScheduler.runNow(applicationContext)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
         }
@@ -99,11 +131,13 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val BATTERY_RETRY_MS = 15 * 60 * 1000L
         private const val NETWORK_RETRY_MS = 30 * 60 * 1000L
         private const val FAIL_RETRY_MS = 30 * 60 * 1000L
+        private const val KEY_FAILS = "fails"
+        private const val MAX_FAILS = 12
 
         val running = AtomicBoolean(false)
         val stopRequested = AtomicBoolean(false)
 
-        /** A sync waits for its turn: the run gives way at its next safe point. */
+        /** A sync waits for its turn: the run makes room after the files in hand. */
         val yieldRequested = AtomicBoolean(false)
 
         const val RUN_STATE = "storage_run"
