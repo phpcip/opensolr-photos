@@ -355,26 +355,32 @@ private fun androidx.compose.foundation.layout.BoxScope.GridScroller(state: andr
             scope.launch { state.scrollToItem(target) }
         }
         val fractionNow by androidx.compose.runtime.rememberUpdatedState(fraction)
+        val grip = remember { com.opensolr.photos.ui.HandleGrip() }
+        var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         // only the visible handle answers the finger; the rest of the edge belongs to the grid
         if (dragging || alpha > 0f) Box(
             Modifier.align(Alignment.TopEnd)
-                .offset { androidx.compose.ui.unit.IntOffset(0, (travelPx * fractionNow).roundToInt()) }
+                .offset { androidx.compose.ui.unit.IntOffset(0, (travelPx * grip.shown(fractionNow)).roundToInt()) }
                 .width(com.opensolr.photos.ui.SCROLL_TRACK).height(com.opensolr.photos.ui.SCROLL_THUMB_HEIGHT)
                 .pointerInput(travelPx) {
                     var finger = 0f
+                    var taken = 0f
                     var wantedAt = 0f
                     val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumb * 2f, halfThumb, halfThumb + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { o ->
-                                finger = travelPx * fractionNow + o.y
+                                settling?.cancel()
+                                taken = o.y
+                                finger = travelPx * grip.shown(fractionNow) + o.y
                                 wantedAt = travelPx * fractionNow + halfThumb
+                                grip.hold((finger - taken) / travelPx)
                                 dragging = true
                                 com.opensolr.photos.ui.Haptics.tap(view)
                             },
-                            onDragEnd = { dragging = false },
-                            onDragCancel = { dragging = false },
-                            onVerticalDrag = { change, amount -> change.consume(); finger += amount; wantedAt = fine.move(wantedAt, finger, amount, change.uptimeMillis - change.previousUptimeMillis); aimAt(wantedAt) },
+                            onDragEnd = { dragging = false; settling = scope.launch { grip.release { fractionNow } } },
+                            onDragCancel = { dragging = false; settling = scope.launch { grip.release { fractionNow } } },
+                            onVerticalDrag = { change, amount -> change.consume(); finger += amount; grip.hold((finger - taken) / travelPx); wantedAt = fine.move(wantedAt, finger, amount, change.uptimeMillis - change.previousUptimeMillis); aimAt(wantedAt) },
                         )
                     } finally {
                         dragging = false
@@ -383,7 +389,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GridScroller(state: andr
         )
         com.opensolr.photos.ui.ScrollThumb(
             dragging, alpha,
-            Modifier.align(Alignment.TopEnd).offset { androidx.compose.ui.unit.IntOffset(0, (travelPx * fraction).roundToInt()) }.padding(end = 4.dp),
+            Modifier.align(Alignment.TopEnd).offset { androidx.compose.ui.unit.IntOffset(0, (travelPx * grip.shown(fractionNow)).roundToInt()) }.padding(end = 4.dp),
         )
     }
 }

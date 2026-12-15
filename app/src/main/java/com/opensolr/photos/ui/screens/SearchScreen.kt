@@ -2522,6 +2522,8 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
 
         // where the handle is wanted, and where the list is on its way there: it glides, once a frame, instead of jumping at every touch
         val wantedAt = remember { mutableFloatStateOf(0f) }
+        val grip = remember { com.opensolr.photos.ui.HandleGrip() }
+        var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         LaunchedEffect(dragging) {
             if (!dragging) return@LaunchedEffect
             var now = wantedAt.floatValue
@@ -2542,6 +2544,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             val last = scrollJob
             scope.launch {
                 last?.join()
+                settling = scope.launch { grip.release { fraction.value } }
                 heldAt = gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
             }
         }
@@ -2550,18 +2553,22 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
         if (dragging || alpha > 0f) Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset { IntOffset(0, (travelPx * fraction.value).roundToInt()) }
+                .offset { IntOffset(0, (travelPx * grip.shown(fraction.value)).roundToInt()) }
                 .width(com.opensolr.photos.ui.SCROLL_TRACK)
                 .height(FAST_SCROLL_THUMB)
                 .pointerInput(travelPx) {
                     var finger = 0f
+                    var taken = 0f
                     val fine = com.opensolr.photos.ui.FineDrag(density.density, travelPx + halfThumbPx * 2f, halfThumbPx, halfThumbPx + travelPx)
                     try {
                         detectVerticalDragGestures(
                             onDragStart = { offset ->
                                 // taken where it stands: the handle does not move until the finger does
-                                finger = travelPx * fraction.value + offset.y
+                                settling?.cancel()
+                                taken = offset.y
+                                finger = travelPx * grip.shown(fraction.value) + offset.y
                                 wantedAt.floatValue = travelPx * fraction.value + halfThumbPx
+                                grip.hold((finger - taken) / travelPx)
                                 dragging = true
                             },
                             onDragEnd = { letGo() },
@@ -2569,6 +2576,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                             onVerticalDrag = { change, amount ->
                                 change.consume()
                                 finger += amount
+                                grip.hold((finger - taken) / travelPx)
                                 wantedAt.floatValue = fine.move(wantedAt.floatValue, finger, amount, change.uptimeMillis - change.previousUptimeMillis)
                             },
                         )
@@ -2580,7 +2588,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
 
         com.opensolr.photos.ui.ScrollThumb(
             dragging, alpha,
-            Modifier.offset { IntOffset(0, (travelPx * fraction.value).roundToInt()) }.align(Alignment.TopEnd).padding(end = 4.dp),
+            Modifier.offset { IntOffset(0, (travelPx * grip.shown(fraction.value)).roundToInt()) }.align(Alignment.TopEnd).padding(end = 4.dp),
         )
 
         if (dragging) {
@@ -2602,7 +2610,7 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
                 Box(
                     Modifier
 
-                        .offset { IntOffset(0, (travelPx * fraction.value - labelLiftPx).roundToInt().coerceAtLeast(0)) }
+                        .offset { IntOffset(0, (travelPx * grip.shown(fraction.value) - labelLiftPx).roundToInt().coerceAtLeast(0)) }
                         .align(Alignment.TopEnd)
                         .padding(end = com.opensolr.photos.ui.SCROLL_THUMB_WIDTH + 12.dp)
                         .background(p.accentFill, Corner)
