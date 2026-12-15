@@ -77,7 +77,7 @@
     <string name="ix_creating">この端末のインデックスを作成中</string>
     <string name="ix_setting_up">インデックスを設定中</string>
     <string name="ix_updating">インデックス設定を更新中</string>
-    <string name="ac_no_browser">ブラウザがインストールされていません。</string>
+    <string name="ac_no_browser">有効なブラウザがありません。有効にするか、インストールしてください。</string>
     <string name="ac_photos_gone">これらの写真はもう端末にありません。</string>
     <string name="ac_share_photos">写真を共有</string>
     <string name="ac_no_share">この端末には写真を共有できるアプリがありません。</string>
@@ -163,4 +163,6 @@
     <string name="pdf_default_name">写真 %1$s</string>
     <plurals name="sh_files"><item quantity="other">%1$s 件のファイルを共有</item></plurals>
     <string name="ac_share_files">ファイルを共有</string>
+    <string name="ac_no_files">有効なファイルアプリがありません。「設定」の「アプリ」で有効にしてください。</string>
+    <string name="ac_no_app">この端末には開けるアプリがありません。</string>
 </resources>

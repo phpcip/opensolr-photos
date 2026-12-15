@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.Outside
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -235,7 +236,7 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
             onConfirm = { password ->
                 askExport = false
                 exportPassword = password
-                exportLauncher.launch(com.opensolr.photos.storage.BackendFile.FILE_NAME)
+                if (!Outside.pick(context, exportLauncher, com.opensolr.photos.storage.BackendFile.FILE_NAME)) { exportPassword = null; password.fill(' ') }
             },
         )
     }
@@ -411,7 +412,7 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
         Spacer(Modifier.height(16.dp))
     }
     importMessage?.takeIf { importBytes == null }?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
-    GhostButton(stringResource(R.string.stg_import), onClick = { importMessage = null; importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, enabled = !state.storageTesting && !state.storageSaving, modifier = Modifier.fillMaxWidth())
+    GhostButton(stringResource(R.string.stg_import), onClick = { importMessage = null; Outside.pick(context, importLauncher, arrayOf("application/json", "application/octet-stream", "text/plain")) }, enabled = !state.storageTesting && !state.storageSaving, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.stg_backend))
     Spacer(Modifier.height(10.dp))

@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui
 
+import com.opensolr.photos.Outside
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -109,7 +110,7 @@ private fun ExternalView(uri: Uri, mime: String, name: String) {
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                runCatching { context.startActivity(Intent.createChooser(send, null)) }
+                Outside.start(context, Intent.createChooser(send, null))
             },
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
         ) {

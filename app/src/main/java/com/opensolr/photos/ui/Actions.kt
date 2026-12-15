@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui
 
+import com.opensolr.photos.Outside
 import com.opensolr.photos.R
 import com.opensolr.photos.AppText
 import android.content.ActivityNotFoundException
@@ -72,11 +73,7 @@ object Actions {
     const val DELETE_ACCOUNT_URL = "https://opensolr.com/delete-account"
 
     fun openUrl(context: Context, url: String) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, AppText.s(R.string.ac_no_browser), Toast.LENGTH_LONG).show()
-        }
+        Outside.web(context, url)
     }
 
     /** The Opensolr app, which manages the indexes of the account; its product page links every way to install it. */
@@ -319,7 +316,7 @@ object Actions {
         try {
             context.startActivity(own)
         } catch (e: ActivityNotFoundException) {
-            runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            Outside.start(context, Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
         }
     }
 

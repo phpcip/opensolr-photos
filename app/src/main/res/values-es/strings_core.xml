@@ -77,7 +77,7 @@
     <string name="ix_creating">Creando el índice de este teléfono</string>
     <string name="ix_setting_up">Preparando el índice</string>
     <string name="ix_updating">Actualizando la configuración del índice</string>
-    <string name="ac_no_browser">No hay ningún navegador instalado.</string>
+    <string name="ac_no_browser">No hay ningún navegador activo: hay que activar o instalar uno.</string>
     <string name="ac_photos_gone">Estas fotos ya no están en tu teléfono.</string>
     <string name="ac_share_photos">Compartir fotos</string>
     <string name="ac_no_share">Nada en este teléfono puede compartir fotos.</string>
@@ -177,4 +177,6 @@
     <string name="pdf_default_name">Fotos %1$s</string>
     <plurals name="sh_files"><item quantity="one">Compartir %1$s archivo</item><item quantity="other">Compartir %1$s archivos</item></plurals>
     <string name="ac_share_files">Compartir archivos</string>
+    <string name="ac_no_files">No hay app de archivos activa: hay que activarla en Ajustes &gt; Aplicaciones.</string>
+    <string name="ac_no_app">Ninguna app de este dispositivo puede abrirlo.</string>
 </resources>

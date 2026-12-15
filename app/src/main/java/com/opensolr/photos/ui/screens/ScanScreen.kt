@@ -1,5 +1,6 @@
 package com.opensolr.photos.ui.screens
 
+import com.opensolr.photos.Outside
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -595,10 +596,7 @@ private fun PermissionAsk(asked: Boolean, needed: List<String>, onAsk: () -> Uni
                     !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, it)
             }
             if (final) {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+                Outside.start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
             } else {
                 onAsk()
             }

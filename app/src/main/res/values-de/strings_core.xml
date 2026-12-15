@@ -77,7 +77,7 @@
     <string name="ix_creating">Index dieses Telefons wird erstellt</string>
     <string name="ix_setting_up">Index wird eingerichtet</string>
     <string name="ix_updating">Indexkonfiguration wird aktualisiert</string>
-    <string name="ac_no_browser">Kein Browser installiert.</string>
+    <string name="ac_no_browser">Kein Browser aktiv: bitte einen aktivieren oder installieren.</string>
     <string name="ac_photos_gone">Diese Fotos sind nicht mehr auf Ihrem Telefon.</string>
     <string name="ac_share_photos">Fotos teilen</string>
     <string name="ac_no_share">Nichts auf diesem Telefon kann Fotos teilen.</string>
@@ -170,4 +170,6 @@
     <string name="pdf_default_name">Fotos %1$s</string>
     <plurals name="sh_files"><item quantity="one">%1$s Datei teilen</item><item quantity="other">%1$s Dateien teilen</item></plurals>
     <string name="ac_share_files">Dateien teilen</string>
+    <string name="ac_no_files">Keine Dateien-App aktiv: bitte unter Einstellungen &gt; Apps aktivieren.</string>
+    <string name="ac_no_app">Keine App auf diesem Gerät kann das öffnen.</string>
 </resources>

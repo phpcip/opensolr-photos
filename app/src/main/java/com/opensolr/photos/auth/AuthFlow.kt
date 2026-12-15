@@ -1,8 +1,8 @@
 package com.opensolr.photos.auth
 
+import com.opensolr.photos.Outside
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
@@ -37,7 +37,7 @@ object AuthFlow {
         try {
             CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
         } catch (e: ActivityNotFoundException) {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Outside.web(context, uri)
         }
     }
 

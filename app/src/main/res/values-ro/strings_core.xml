@@ -77,7 +77,7 @@
     <string name="ix_creating">Se creează indexul acestui telefon</string>
     <string name="ix_setting_up">Se configurează indexul</string>
     <string name="ix_updating">Se actualizează configurația indexului</string>
-    <string name="ac_no_browser">Nu e instalat niciun browser.</string>
+    <string name="ac_no_browser">Niciun browser activ: activează sau instalează unul și încearcă din nou.</string>
     <string name="ac_photos_gone">Aceste poze nu mai sunt pe telefon.</string>
     <string name="ac_share_photos">Trimite pozele</string>
     <string name="ac_no_share">Nimic de pe telefon nu poate trimite poze.</string>
@@ -177,4 +177,6 @@
     <string name="pdf_default_name">Poze %1$s</string>
     <plurals name="sh_files"><item quantity="one">Partajează %1$s fișier</item><item quantity="few">Partajează %1$s fișiere</item><item quantity="other">Partajează %1$s de fișiere</item></plurals>
     <string name="ac_share_files">Partajează fișiere</string>
+    <string name="ac_no_files">Nicio aplicație de fișiere activă: activeaz-o din Setări &gt; Aplicații.</string>
+    <string name="ac_no_app">Nicio aplicație de pe acest dispozitiv nu îl poate deschide.</string>
 </resources>
