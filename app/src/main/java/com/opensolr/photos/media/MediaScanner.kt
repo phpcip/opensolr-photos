@@ -160,15 +160,6 @@ object MediaScanner {
         mediaId,
     )
 
-    /** How many photos lie in [folders], without keeping them. */
-    fun count(context: Context, folders: Set<String>): Int {
-        val prefixes = folders.map { normalizeFolder(it) }
-        if (prefixes.isEmpty()) return 0
-        var n = 0
-        query(context, keep = { folder -> prefixes.any { folder.startsWith(it, ignoreCase = true) } }) { n++ }
-        return n
-    }
-
     fun addedSince(context: Context, folders: Set<String>, sinceSec: Long): List<LocalPhoto> {
         val prefixes = folders.map { normalizeFolder(it) }
         if (prefixes.isEmpty()) return emptyList()

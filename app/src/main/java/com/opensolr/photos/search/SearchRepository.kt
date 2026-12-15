@@ -263,6 +263,8 @@ data class SearchPage(
     val smart: Boolean,
     val notice: String?,
     val didYouMean: String? = null,
+    /** What was found as its owner counts it: a PDF once, whatever the pages of it that match. */
+    val items: Long = numFound,
 )
 
 class SearchRepository(private val context: Context) {
@@ -460,6 +462,7 @@ class SearchRepository(private val context: Context) {
                 .forEach { params += "facet.field" to "{!ex=$it key=$it}$it" }
             addFolderFacets(params)
             if (!legacy) addDurationFacets(params)
+            if (!legacy) params += "json.facet" to PDF_FACET
         }
         val page = parse(select(params), smart, notice)
         return page.copy(didYouMean = collation(page, text))
@@ -1247,7 +1250,10 @@ class SearchRepository(private val context: Context) {
                 }
             }
         }
-        return SearchPage(hits, response.optLong("numFound"), facets, smart && !json.optBoolean(WORDS_ONLY_MARK), notice, collation)
+        val found = response.optLong("numFound")
+        val pdf = json.optJSONObject("facets")?.optJSONObject("pdf")
+        val items = found - ((pdf?.optLong("count") ?: 0L) - (pdf?.optLong("files") ?: 0L)).coerceAtLeast(0L)
+        return SearchPage(hits, found, facets, smart && !json.optBoolean(WORDS_ONLY_MARK), notice, collation, items)
     }
 
     companion object {
@@ -1255,6 +1261,8 @@ class SearchRepository(private val context: Context) {
 
         private val FACET_FIELDS = SearchFilters.FACETS.map { it.first }.toSet()
         private const val MEANING_FACET_LIMIT = 500
+        /** The PDF pages found and the PDFs they belong to. */
+        private const val PDF_FACET = "{\"pdf\":{\"type\":\"query\",\"q\":\"kind_s:pdf_page\",\"facet\":{\"files\":\"unique(parent_s)\"}}}"
 
         /** The most pins one view of the map holds: past that, zoom in and the area asks again. */
         const val MAP_ROWS = 1000

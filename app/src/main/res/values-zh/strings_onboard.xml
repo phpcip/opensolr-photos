@@ -57,6 +57,6 @@
     <string name="ob_setup_failed">设置未完成</string>
     <string name="ob_try_again">重试</string>
     <plurals name="ob_n_photos">
-        <item quantity="other">%1$s 张照片</item>
+        <item quantity="other">%1$s 个项目</item>
     </plurals>
 </resources>

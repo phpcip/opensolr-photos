@@ -37,7 +37,7 @@
     <string name="acc_not_included">含まれない</string>
     <string name="acc_indexes">アカウントのインデックス</string>
     <string name="acc_x_of_y">%1$s / %2$s</string>
-    <string name="acc_photos_index">インデックス内の写真</string>
+    <string name="acc_photos_index">インデックス内の項目</string>
     <string name="acc_updated">更新日時</string>
     <string name="acc_limit_text">ディスクか帯域が上限に達すると停止します。AIリクエストがなくなると、写真は言葉なしでインデックスされます。</string>
     <string name="acc_limit_title">上限に達したとき</string>

@@ -100,7 +100,8 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
             LaunchedEffect(report.finishedAt) {
                 if (showOutcome) { delay(OUTCOME_VISIBLE_MS); showOutcome = false }
             }
-            if (showOutcome && report.status == "ok") {
+            // what the last run did, not while another one runs above it
+            if (showOutcome && report.status == "ok" && !sync.running) {
                 val parts = buildList {
                     if (report.added > 0) add(stringResource(R.string.sync_n_synced, Actions.formatCount(report.added.toLong())))
                     if (report.deleted > 0) add(stringResource(R.string.sync_n_removed, Actions.formatCount(report.deleted.toLong())))

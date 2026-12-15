@@ -173,6 +173,8 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
     var snapped by remember { mutableStateOf<EditOp.Shape?>(null) }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    // the mark tapped: outlined, a color picked now is its color
+    var chosen by remember { mutableIntStateOf(-1) }
     var textAt by remember { mutableStateOf<Offset?>(null) }
     var askDiscard by remember { mutableStateOf(false) }
     var askSave by remember { mutableStateOf(false) }
@@ -205,6 +207,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                     eraseStrokes.clear()
                     textBoxes.clear()
                 }
+                if (s.marks.size != marks.size) chosen = -1
                 marks = s.marks
                 imgW = s.width
                 imgH = s.height
@@ -332,9 +335,17 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
         })
     }
 
+    // the selected mark takes the color; the next line or text starts with it too
+    fun paint(to: Int) {
+        color = to
+        val at = chosen
+        if (at >= 0) edit({ it.paintMark(at, to) })
+    }
+
     fun pick(next: Tool) {
         if (next == tool) return
         applyCrop()
+        chosen = -1
         tool = next
     }
 
@@ -505,6 +516,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                         val jitter = with(density) { HOLD_JITTER.toPx() }
                         fun points(): FloatArray = FloatArray(live.size * 2).also { a -> live.forEachIndexed { i, o -> a[i * 2] = o.x; a[i * 2 + 1] = o.y } }
                         fun commit(mark: EditOp) {
+                            chosen = -1
                             drawn += mark
                             edit({ it.addMark(mark) }, after = { drawn.remove(mark) })
                         }
@@ -534,18 +546,20 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                             }
 
                             if (tool == Tool.Text) {
-                                // text: a drag on any mark moves it, a tap on an empty spot places new text
+                                // text: a tap on any mark selects it, a drag moves it; a tap on an empty spot lets go of the
+                                // selected one, or places new text
                                 if (picked >= 0) {
                                     Haptics.tick(view, false)
+                                    chosen = picked
                                     carry(picked)
                                 } else if (waitForUpOrCancellation() != null) {
-                                    textAt = start
+                                    if (chosen >= 0) chosen = -1 else textAt = start
                                 }
                                 return@awaitEachGesture
                             }
 
                             if (picked >= 0) {
-                                // draw: holding still on a mark picks it up; moving right away draws over it
+                                // draw: a tap on a mark selects it, holding still picks it up; moving right away draws over it
                                 val outcome = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                                     while (true) {
                                         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull HOLD_UP
@@ -556,11 +570,18 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                                 }
                                 if (outcome == null) {
                                     Haptics.tick(view, true)
+                                    chosen = picked
                                     carry(picked)
                                     return@awaitEachGesture
                                 }
                                 if (outcome == HOLD_UP) {
-                                    commit(EditOp.Stroke(floatArrayOf(start.x, start.y), color, width))
+                                    // on the mark itself it is selected; beside it, the dot of an i is still a dot
+                                    val onIt = PhotoEditor.hitMark(currentMarks, start.x, start.y, reach / 2f)
+                                    if (onIt >= 0) {
+                                        Haptics.tick(view, false)
+                                        chosen = onIt
+                                    } else if (chosen >= 0) chosen = -1
+                                    else commit(EditOp.Stroke(floatArrayOf(start.x, start.y), color, width))
                                     return@awaitEachGesture
                                 }
                             }
@@ -574,6 +595,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                             var still = down.uptimeMillis
                             var tried = false
                             var lifted = false
+                            var moved = false
                             fun snap() {
                                 tried = true
                                 if (live.size >= 2) {
@@ -588,6 +610,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                                 val c = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!c.pressed) { lifted = true; break }
                                 c.consume()
+                                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                                 live += toImage(c.position)
                                 if ((c.position - anchor).getDistance() > jitter) {
                                     anchor = c.position
@@ -603,6 +626,8 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                             live.clear()
                             snapped = null
                             if (!lifted && stroke.size < 4) return@awaitEachGesture
+                            // a tap beside the selected mark only lets go of it
+                            if (!moved && chosen >= 0) { chosen = -1; return@awaitEachGesture }
                             commit(shape ?: EditOp.Stroke(stroke, color, width))
                         }
                     }
@@ -688,6 +713,7 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                 }
 
                 // the crop corners take the finger even inside the system's back-gesture strip
+                val chosenBox = remember(marks, chosen) { marks.getOrNull(chosen)?.let { PhotoEditor.boundsOf(it) } }
                 val cropBox = crop?.let { c -> Rect(left + c.left * s, top + c.top * s, left + c.right * s, top + c.bottom * s) }
                 val reach = handle * 1.5f
                 val exclusions = if (cropBox == null) Modifier else listOf(
@@ -726,6 +752,18 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                                 }
                             }
                             drawn.forEach { PhotoEditor.drawMark(native, it) }
+                            chosenBox?.let { b ->
+                                // two lines, dark under light, so it shows on any picture
+                                val room = CHOSEN_ROOM.toPx() / s
+                                val r = android.graphics.RectF(b).apply { inset(-room, -room); if (chosen == dragIndex) offset(dragOffset.x, dragOffset.y) }
+                                val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE }
+                                line.strokeWidth = 4.dp.toPx() / s
+                                line.color = 0x99000000.toInt()
+                                native.drawRect(r, line)
+                                line.strokeWidth = 2.dp.toPx() / s
+                                line.color = 0xFFFFFFFF.toInt()
+                                native.drawRect(r, line)
+                            }
                             val shape = snapped
                             if (shape != null) {
                                 PhotoEditor.drawMark(native, shape)
@@ -840,11 +878,12 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
                         },
                     ) { w, h -> edit({ it.transform(EditOp.Resize(w, h)) }) }
                     Tool.Draw -> {
-                        ColorRow(color) { color = it }
+                        ColorRow(marks.getOrNull(chosen)?.let { PhotoEditor.colorOf(it) } ?: color) { paint(it) }
                         SizeRow(stringResource(R.string.ed_size), penDp, PEN_MIN_DP..PEN_MAX_DP, color) { penDp = it }
+                        Text(stringResource(R.string.ed_tap_to_select), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                     }
                     Tool.Text -> {
-                        ColorRow(color) { color = it }
+                        ColorRow(marks.getOrNull(chosen)?.let { PhotoEditor.colorOf(it) } ?: color) { paint(it) }
                         SizeRow(stringResource(R.string.ed_size), textDp, TEXT_MIN_DP..TEXT_MAX_DP, color) { textDp = it }
                         Text(stringResource(R.string.ed_tap_for_text), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -991,7 +1030,7 @@ private fun StraightenRow(value: Float, enabled: Boolean, onChange: (Float) -> U
     val p = LocalPalette.current
     val view = LocalView.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
-        Text(stringResource(R.string.ed_straighten), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(96.dp), maxLines = 1)
+        Text(stringResource(R.string.ed_straighten), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 10.dp), maxLines = 1)
         Slider(
             value = value,
             onValueChange = { v ->
@@ -1258,6 +1297,9 @@ private const val SNAP_HOLD_MS = 450L
 private const val HOLD_UP = 1
 private const val HOLD_MOVED = 2
 private val MARK_REACH = 16.dp
+
+/** Between the selected mark and its outline. */
+private val CHOSEN_ROOM = 6.dp
 private val HOLD_JITTER = 6.dp
 private const val GRAB_LEFT = 1
 private const val GRAB_TOP = 2

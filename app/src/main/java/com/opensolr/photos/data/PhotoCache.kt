@@ -32,6 +32,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         db.execSQL(DOCS_INDEXED_INDEX)
         db.execSQL(DOCS_STAMP_INDEX)
         db.execSQL(DOCS_WORDLESS_INDEX)
+        db.execSQL(DOCS_PDF_INDEX)
         db.execSQL(DOCS_CAMERA_INDEX)
         db.execSQL(DOCS_PLACE_INDEX)
         db.execSQL(WORDS_TABLE)
@@ -210,6 +211,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
             db.execSQL(PLACED_TABLE)
         }
         // the file's own date, for the phones it comes down on
+        if (oldVersion < 38) db.execSQL(DOCS_PDF_INDEX)
         if (oldVersion < 37) addColumnIfMissing(db, "remote", "modified", "INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 35) {
             // what a waiting file is (a clip, a page of a PDF): the rows written without it are listed again by the next sync
@@ -769,9 +771,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
-    /** Count and bytes of everything the backend holds (as the manifests say). */
+    /** Count and bytes of everything the backend holds (as the manifests say): files, so a PDF once, whatever its pages. */
     fun remoteTotals(): Pair<Long, Long> =
-        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM remote", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(b), 0) FROM (SELECT MAX(bytes) AS b FROM remote GROUP BY CASE WHEN path = '' THEN id ELSE path END)", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
 
     fun forEachRemoteOfDevice(device: String, block: (Remote) -> Unit) {
         readableDatabase.query("remote", REMOTE_COLUMNS, "device = ?", arrayOf(device), null, null, "at ASC").use { c -> while (c.moveToNext()) block(readRemote(c)) }
@@ -834,9 +836,12 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
-    fun backupPendingCount(local: Set<String>): Int {
-        var n = 0
-        readableDatabase.rawQuery("SELECT id FROM docs WHERE id NOT IN (SELECT id FROM remote) AND id NOT IN (SELECT id FROM deleted)", null).use { c -> while (c.moveToNext()) if (c.getString(0) in local) n++ }
+    fun backupPendingCount(local: Set<String>): Int = backupPending(local).size
+
+    /** The documents of [local] whose file is not in the backend yet. */
+    fun backupPending(local: Set<String>): List<String> {
+        val n = ArrayList<String>()
+        readableDatabase.rawQuery("SELECT id FROM docs WHERE id NOT IN (SELECT id FROM remote) AND id NOT IN (SELECT id FROM deleted)", null).use { c -> while (c.moveToNext()) c.getString(0).let { if (it in local) n += it } }
         return n
     }
 
@@ -901,6 +906,10 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     /** Photos whose original only the backend has, with the full size it holds. */
     fun cloudOnlyTotals(): Pair<Long, Long> =
         readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(r.bytes), 0) FROM remote r WHERE $STILL_OUT", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+
+    /** The same as files: a PDF once, whatever its pages. */
+    fun cloudOnlyItems(): Pair<Long, Long> =
+        readableDatabase.rawQuery("SELECT COUNT(*), COALESCE(SUM(b), 0) FROM (SELECT MAX(r.bytes) AS b FROM remote r WHERE $STILL_OUT GROUP BY CASE WHEN r.path = '' THEN r.id ELSE r.path END)", null).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
 
     /** The next [limit] photos whose original is not here, by id after [afterId]: a walk that never meets the same one twice. Every one the backup has, in the index or not. */
     fun cloudOnlyIds(limit: Int, afterId: String = ""): List<String> {
@@ -1043,6 +1052,16 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
+    /** What the index holds as its owner counts it: a photo, a clip, or a PDF once, whatever its pages. */
+    fun itemCount(): Int = itemsIn("docs")
+
+    /** The same, of what is kept from folders taken out on this phone. */
+    fun parkedItemCount(): Int = itemsIn("parked_docs")
+
+    private fun itemsIn(table: String): Int =
+        readableDatabase.rawQuery("SELECT (SELECT COUNT(*) FROM $table) - (SELECT COUNT(*) - COUNT(DISTINCT $PDF_OF_PAGE) FROM $table WHERE $IS_PDF_PAGE)", null)
+            .use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
     fun docCount(): Int =
         readableDatabase.rawQuery("SELECT COUNT(*) FROM docs", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
@@ -1066,7 +1085,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     }
 
     fun browseCount(): Int =
-        readableDatabase.rawQuery("SELECT (SELECT COUNT(*) FROM docs) + (SELECT COUNT(*) FROM incoming WHERE id NOT IN (SELECT id FROM docs))", null)
+        itemCount() + readableDatabase.rawQuery("SELECT COUNT(DISTINCT CASE WHEN parent = '' THEN id ELSE parent END) FROM incoming WHERE id NOT IN (SELECT id FROM docs)", null)
             .use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     fun putIncoming(photos: Collection<com.opensolr.photos.media.LocalPhoto>, takenMs: (com.opensolr.photos.media.LocalPhoto) -> Long) {
@@ -2407,7 +2426,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     companion object {
         private const val NAME = "photo_cache.db"
-        private const val VERSION = 37
+        private const val VERSION = 38
 
         @Volatile private var shared: PhotoCache? = null
 
@@ -2435,6 +2454,13 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         private const val SPACE_SAVER_IDS = "SELECT d.id, d.taken_ms $SPACE_SAVER_WHERE AND d.id IN (?IDS?)"
 
         private const val SPACE_SAVER_SOME = "SELECT d.id $SPACE_SAVER_WHERE AND d.id IN (?IDS?)"
+
+        // the pages of PDFs alone, so counting a PDF once never reads the whole library
+        private const val IS_PDF_PAGE = "instr(json, '\"kind_s\":\"pdf_page\"') > 0"
+        private const val DOCS_PDF_INDEX = "CREATE INDEX IF NOT EXISTS docs_pdf_pages ON docs (id) WHERE $IS_PDF_PAGE"
+
+        /** The PDF a page belongs to; the page itself when its document does not say. */
+        private const val PDF_OF_PAGE = "COALESCE(NULLIF(CASE WHEN instr(json, '\"parent_s\":\"') > 0 THEN substr(json, instr(json, '\"parent_s\":\"') + 12, 32) END, ''), id)"
 
         private const val DOCS_TAKEN_INDEX = "CREATE INDEX IF NOT EXISTS docs_taken_ms ON docs (taken_ms)"
 

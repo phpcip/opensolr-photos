@@ -12,8 +12,8 @@
     <string name="sync_last">上次同步</string>
     <string name="sync_finished">完成时间</string>
     <string name="sync_result">结果</string>
-    <string name="sync_photos_folders">文件夹中的照片</string>
-    <string name="sync_photos_index">索引中的照片</string>
+    <string name="sync_photos_folders">文件夹中的项目</string>
+    <string name="sync_photos_index">索引中的项目</string>
     <string name="sync_recreated_text">账户中找不到它；你的照片已放入新的索引。</string>
     <string name="sync_recreated_title">索引已重建</string>
     <string name="sync_btn_resync">重新同步</string>

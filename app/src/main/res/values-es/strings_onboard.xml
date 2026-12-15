@@ -57,8 +57,8 @@
     <string name="ob_setup_failed">La configuración no terminó</string>
     <string name="ob_try_again">Reintentar</string>
     <plurals name="ob_n_photos">
-        <item quantity="one">%1$s foto</item>
-        <item quantity="many">%1$s fotos</item>
-        <item quantity="other">%1$s fotos</item>
+        <item quantity="one">%1$s elemento</item>
+        <item quantity="many">%1$s elementos</item>
+        <item quantity="other">%1$s elementos</item>
     </plurals>
 </resources>

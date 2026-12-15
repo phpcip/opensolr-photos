@@ -64,9 +64,9 @@
     <string name="stg_saving">Saving…</string>
     <string name="stg_save_failed">Could not save to your account</string>
     <string name="stg_backend">Backend</string>
-    <string name="stg_in_backend">Photos in the backend</string>
+    <string name="stg_in_backend">Items in the backend</string>
     <string name="stg_size_backend">Size in the backend</string>
-    <string name="stg_on_phone">Photos on this phone</string>
+    <string name="stg_on_phone">Items on this phone</string>
     <string name="stg_size_phone">Size on this phone</string>
     <string name="stg_pending">Waiting to be backed up</string>
     <string name="stg_cloud_only">Only in the backend</string>

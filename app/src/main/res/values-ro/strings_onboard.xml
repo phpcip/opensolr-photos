@@ -57,8 +57,8 @@
     <string name="ob_setup_failed">Configurarea nu s-a terminat</string>
     <string name="ob_try_again">Încearcă din nou</string>
     <plurals name="ob_n_photos">
-        <item quantity="one">%1$s poză</item>
-        <item quantity="few">%1$s poze</item>
-        <item quantity="other">%1$s de poze</item>
+        <item quantity="one">%1$s element</item>
+        <item quantity="few">%1$s elemente</item>
+        <item quantity="other">%1$s de elemente</item>
     </plurals>
 </resources>

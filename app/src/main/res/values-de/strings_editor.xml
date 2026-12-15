@@ -20,7 +20,8 @@
     <string name="ed_now">Jetzt %1$s × %2$s px</string>
     <string name="ed_too_big">Zu groß für dieses Telefon</string>
     <string name="ed_size">Größe</string>
-    <string name="ed_tap_for_text">Tippen Sie dort aufs Foto, wo der Text hin soll</string>
+    <string name="ed_tap_for_text">Tippen Sie dort aufs Foto, wo der Text hin soll. Einen Text oder eine Linie antippen, um sie auszuwählen, dann eine Farbe wählen.</string>
+    <string name="ed_tap_to_select">Eine Linie oder einen Text antippen, um sie auszuwählen, dann eine Farbe wählen.</string>
     <string name="ed_erase">Radieren</string>
     <string name="ed_find_text">Text finden</string>
     <string name="ed_clear">Leeren</string>

@@ -20,7 +20,8 @@
     <string name="ed_now">Actuellement %1$s × %2$s px</string>
     <string name="ed_too_big">Trop grand pour ce téléphone</string>
     <string name="ed_size">Taille</string>
-    <string name="ed_tap_for_text">Touchez la photo là où va le texte</string>
+    <string name="ed_tap_for_text">Touchez la photo là où va le texte. Touchez un texte ou une ligne pour les sélectionner, puis choisissez une couleur.</string>
+    <string name="ed_tap_to_select">Touchez une ligne ou un texte pour les sélectionner, puis choisissez une couleur.</string>
     <string name="ed_erase">Gommer</string>
     <string name="ed_find_text">Trouver le texte</string>
     <string name="ed_clear">Vider</string>

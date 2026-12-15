@@ -12,8 +12,8 @@
     <string name="sync_last">Dernière synchro</string>
     <string name="sync_finished">Terminée</string>
     <string name="sync_result">Résultat</string>
-    <string name="sync_photos_folders">Photos dans vos dossiers</string>
-    <string name="sync_photos_index">Photos dans votre index</string>
+    <string name="sync_photos_folders">Éléments dans vos dossiers</string>
+    <string name="sync_photos_index">Éléments dans votre index</string>
     <string name="sync_recreated_text">Il manquait dans votre compte ; vos photos sont allées dans un nouveau.</string>
     <string name="sync_recreated_title">Index recréé</string>
     <string name="sync_btn_resync">Resync</string>

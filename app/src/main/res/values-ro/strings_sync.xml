@@ -12,8 +12,8 @@
     <string name="sync_last">Ultimul sync</string>
     <string name="sync_finished">Terminat</string>
     <string name="sync_result">Rezultat</string>
-    <string name="sync_photos_folders">Poze în folderele tale</string>
-    <string name="sync_photos_index">Poze în index</string>
+    <string name="sync_photos_folders">Elemente în folderele tale</string>
+    <string name="sync_photos_index">Elemente în index</string>
     <string name="sync_recreated_text">Lipsea din contul tău; pozele au intrat într-unul nou.</string>
     <string name="sync_recreated_title">Index recreat</string>
     <string name="sync_btn_resync">Re-Sync</string>

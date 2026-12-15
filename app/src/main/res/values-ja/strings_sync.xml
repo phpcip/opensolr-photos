@@ -12,8 +12,8 @@
     <string name="sync_last">前回の同期</string>
     <string name="sync_finished">終了</string>
     <string name="sync_result">結果</string>
-    <string name="sync_photos_folders">フォルダー内の写真</string>
-    <string name="sync_photos_index">インデックス内の写真</string>
+    <string name="sync_photos_folders">フォルダー内の項目</string>
+    <string name="sync_photos_index">インデックス内の項目</string>
     <string name="sync_recreated_text">アカウントにありませんでした。写真は新しいインデックスに入りました。</string>
     <string name="sync_recreated_title">インデックスを再作成</string>
     <string name="sync_btn_resync">再同期</string>

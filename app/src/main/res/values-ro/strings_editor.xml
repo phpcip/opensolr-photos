@@ -20,7 +20,8 @@
     <string name="ed_now">Acum %1$s × %2$s px</string>
     <string name="ed_too_big">Prea mare pentru acest telefon</string>
     <string name="ed_size">Mărime</string>
-    <string name="ed_tap_for_text">Atinge poza unde vrei textul</string>
+    <string name="ed_tap_for_text">Atinge poza unde vrei textul. Atinge un text sau o linie ca să le selectezi, apoi alege culoarea.</string>
+    <string name="ed_tap_to_select">Atinge o linie sau un text ca să le selectezi, apoi alege culoarea.</string>
     <string name="ed_erase">Șterge</string>
     <string name="ed_find_text">Găsește textul</string>
     <string name="ed_clear">Golește</string>

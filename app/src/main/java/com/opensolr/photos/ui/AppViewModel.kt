@@ -1585,7 +1585,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val scanned = MediaScanner.scan(context, prefs.folders, photoCache.aliases(), com.opensolr.photos.media.ScanOptions.of(context)) ?: emptyMap()
                 val local = scanned.keys
                 val (count, bytes) = photoCache.remoteTotals()
-                val (cloud, cloudBytes) = photoCache.cloudOnlyTotals()
+                val (cloud, cloudBytes) = photoCache.cloudOnlyItems()
                 // on the phone: every item whose file is here, in any folder (a restored clip or PDF too), plus the 720p copies
                 com.opensolr.photos.storage.LocalFiles.refresh(context, scanned)
                 val here = com.opensolr.photos.storage.LocalFiles.ids.keys.toSet()
@@ -1596,7 +1596,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val fileBytes = scanned.values.distinctBy { it.parentId ?: it.id }.sumOf { it.sizeBytes } +
                     files.values.filter { it.path.isNotEmpty() }.distinctBy { it.path }.sumOf { it.size }
                 val copyBytes = com.opensolr.photos.storage.CloudFiles.dir(context).listFiles()?.sumOf { it.length() } ?: 0L
-                StorageStats(count, bytes, photoCache.backupPendingCount(local), cloud, cloudBytes, (here + cloudIds).size, fileBytes + copyBytes)
+                // files, as everywhere else: a PDF once, whatever its pages
+                fun fileOf(id: String): String = scanned[id]?.let { it.parentId ?: it.id } ?: files[id]?.path?.ifEmpty { null } ?: id
+                val onPhone = HashSet<String>().also { all -> here.forEach { all += fileOf(it) }; cloudIds.forEach { all += fileOf(it) } }.size
+                val waiting = photoCache.backupPending(local).mapTo(HashSet()) { fileOf(it) }.size
+                StorageStats(count, bytes, waiting, cloud, cloudBytes, onPhone, fileBytes + copyBytes)
             }
             val saver = withContext(Dispatchers.IO) { com.opensolr.photos.storage.SpaceSaver.survey(context) }
             _state.update {
@@ -1913,7 +1917,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshFolderCounts() {
         viewModelScope.launch {
             val read = withContext(Dispatchers.IO) {
-                Triple(MediaScanner.count(context, prefs.folders), photoCache.docCount(), photoCache.parkedCount())
+                // everything the sync sends from the folders, counted as the index's own number is: a PDF once, whatever its pages
+                val here = MediaScanner.scan(context, prefs.folders, photoCache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
+                    ?.let { all -> all.values.mapTo(HashSet(all.size * 2)) { it.parentId ?: it.id }.size }
+                Triple(here, photoCache.itemCount(), photoCache.parkedItemCount())
             }
             _state.update { it.copy(liveFolderCount = read.first, liveIndexCount = read.second, parkedCount = read.third) }
         }
@@ -2042,7 +2049,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         searching = false,
                         hits = hits,
-                        numFound = page.numFound,
+                        // a later page says only how many documents there are: the number of items came with the first
+                        numFound = if (start <= 0) page.items else it.numFound,
 
                         // Facets come with the first page only; the next pages keep the ones the filters show.
                         facets = if (start <= 0) page.facets else it.facets,
@@ -2930,12 +2938,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }.toSet()
         // not synced yet: nothing of it is in the index or the backup, so nothing is asked of either
         val waiting = (_state.value.hits.asSequence() + _state.value.selectedOffscreen.values.asSequence()).filter { it.pending && it.id in ids }.mapTo(HashSet()) { it.id }
+        // a PDF is one item, whatever its pages
+        val gone = _state.value.hits.asSequence().filter { it.id in ids }.mapTo(HashSet()) { it.parentId ?: it.id }.size
         _state.update {
             it.copy(
                 hits = it.hits.filterNot { hit -> hit.id in ids },
                 selectedIds = it.selectedIds - ids,
                 selecting = false,
-                numFound = (it.numFound - ids.size).coerceAtLeast(0),
+                numFound = (it.numFound - gone).coerceAtLeast(0),
             )
         }
         viewModelScope.launch {

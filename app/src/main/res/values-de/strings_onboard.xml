@@ -57,7 +57,7 @@
     <string name="ob_setup_failed">Einrichtung nicht abgeschlossen</string>
     <string name="ob_try_again">Erneut versuchen</string>
     <plurals name="ob_n_photos">
-        <item quantity="one">%1$s Foto</item>
-        <item quantity="other">%1$s Fotos</item>
+        <item quantity="one">%1$s Element</item>
+        <item quantity="other">%1$s Elemente</item>
     </plurals>
 </resources>

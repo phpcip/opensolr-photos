@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -73,6 +74,13 @@ class EditSession(private val source: Bitmap) {
         val list = marks
         if (index !in list.indices) return
         push(State(history[at].steps, list.toMutableList().also { it[index] = PhotoEditor.translate(list[index], dx, dy) }))
+    }
+
+    /** The mark at [index] in another color, where it is. */
+    fun paintMark(index: Int, color: Int) {
+        val list = marks
+        if (index !in list.indices || PhotoEditor.colorOf(list[index]) == color) return
+        push(State(history[at].steps, list.toMutableList().also { it[index] = PhotoEditor.recolor(list[index], color) }))
     }
 
     /** A crop, turn or resize: the marks so far are set into the pixels first, then the step is applied. */
@@ -310,6 +318,49 @@ object PhotoEditor {
             }
             is EditOp.Label -> op.copy(x = op.x + dx, y = op.y + dy)
             else -> op
+        }
+    }
+
+    fun colorOf(op: EditOp): Int? = when (op) {
+        is EditOp.Stroke -> op.color
+        is EditOp.Shape -> op.color
+        is EditOp.Label -> op.color
+        else -> null
+    }
+
+    /** [op] as it is, in another [color]. */
+    fun recolor(op: EditOp, color: Int): EditOp = when (op) {
+        is EditOp.Stroke -> EditOp.Stroke(op.points, color, op.width)
+        is EditOp.Shape -> EditOp.Shape(op.kind, op.points, color, op.width)
+        is EditOp.Label -> op.copy(color = color)
+        else -> op
+    }
+
+    /** The box a mark fills, in image pixels, its line's thickness with it. */
+    fun boundsOf(op: EditOp): RectF {
+        fun around(points: FloatArray, width: Float): RectF {
+            val r = RectF(points[0], points[1], points[0], points[1])
+            var i = 2
+            while (i + 1 < points.size) { r.union(points[i], points[i + 1]); i += 2 }
+            r.inset(-width / 2f, -width / 2f)
+            return r
+        }
+        return when (op) {
+            is EditOp.Stroke -> around(op.points, op.width)
+            is EditOp.Shape -> when (op.kind) {
+                EditOp.ShapeKind.ELLIPSE -> around(ellipsePoints(op.points), op.width)
+                EditOp.ShapeKind.ARROW -> RectF().also { r ->
+                    @Suppress("DEPRECATION")
+                    arrowPath(op.points[0], op.points[1], op.points[2], op.points[3], op.width).computeBounds(r, true)
+                    r.inset(-op.width / 2f, -op.width / 2f)
+                }
+                else -> around(op.points, op.width)
+            }
+            is EditOp.Label -> {
+                val layout = labelLayout(op.text, op.color, op.size)
+                RectF(op.x - layout.width / 2f, op.y - layout.height / 2f, op.x + layout.width / 2f, op.y + layout.height / 2f)
+            }
+            else -> RectF()
         }
     }
 

@@ -205,6 +205,7 @@ import com.opensolr.photos.search.SearchFilters
 import com.opensolr.photos.ui.AccentButton
 import com.opensolr.photos.ui.Actions
 import com.opensolr.photos.ui.AppViewModel
+import com.opensolr.photos.ui.PullSheetHost
 import com.opensolr.photos.ui.GhostButton
 import com.opensolr.photos.ui.InfoRow
 import com.opensolr.photos.ui.MapFocus
@@ -1185,15 +1186,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             start = startAt,
             onClose = { viewing = null },
 
-            onSheet = { photo, close, openEdit ->
-                DetailsSheet(
-                    hit = photo,
-                    viewModel = viewModel,
-                    onDismiss = close,
-                    onLeave = { viewing = null },
-
-                    onEdit = { openEdit(it); close() },
-                )
+            onDetails = { photo, close, openEdit ->
+                DetailsBody(hit = photo, viewModel = viewModel, onDismiss = close, onEdit = { openEdit(it); close() })
             },
             onEditSheet = { photo, close -> EditSheet(hit = photo, state = state, viewModel = viewModel, onDismiss = close) },
             topInset = topInset,
@@ -1725,6 +1719,9 @@ private class ViewerPull(private val decides: Float) {
     /** How far up the finger is. */
     val far: Float get() = if (way < 0) -run else 0f
 
+    /** How far up what follows the finger is to stand: it starts from nothing once the way is clear. */
+    val lift: Float get() = (far - decides).coerceAtLeast(0f)
+
     fun start() { run = 0f; way = 0 }
 
     /** The finger moved [amount]; how far down the photo is to stand now. */
@@ -1734,6 +1731,9 @@ private class ViewerPull(private val decides: Float) {
         return if (way > 0) (run - decides).coerceAtLeast(0f) else 0f
     }
 }
+
+/** A photo rests this long before its details are made ready. */
+private const val DETAILS_READY_MS = 350L
 
 private const val VIEWER_DISMISS_SHARE = 0.18f
 
@@ -1760,6 +1760,11 @@ internal fun viewerWindowOverflow(): Dp {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && w.attributes.fitInsetsTypes != 0) {
                 w.attributes = w.attributes.apply { fitInsetsTypes = 0 }
             }
+            // the window paints behind the navigation bar itself, so a sheet reaches the bottom: left to Android it is a black strip
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            @Suppress("DEPRECATION")
+            w.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) w.isNavigationBarContrastEnforced = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val attrs = w.attributes
                 val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -2788,7 +2793,8 @@ internal fun PhotoViewer(
     start: Int,
     onClose: () -> Unit,
 
-    onSheet: @Composable (PhotoHit, () -> Unit, (PhotoHit) -> Unit) -> Unit,
+    /** What its details show: the photo, how they are put away, and how its words are edited. */
+    onDetails: @Composable (PhotoHit, () -> Unit, (PhotoHit) -> Unit) -> Unit,
     onEditSheet: @Composable (PhotoHit, () -> Unit) -> Unit,
 
     topInset: Dp,
@@ -2873,7 +2879,6 @@ internal fun PhotoViewer(
     LaunchedEffect(pager.currentPage, hitAt(pager.currentPage)?.id) { zoomJob?.cancel(); scale = 1f; offset = Offset.Zero }
     val panDecay = rememberSplineBasedDecay<Float>()
 
-    var sheetFor by remember { mutableStateOf<PhotoHit?>(null) }
     var viewerShare by remember { mutableStateOf<PhotoHit?>(null) }
     var confirmPdfDelete by remember { mutableStateOf<PhotoHit?>(null) }
     var confirmOneDelete by remember { mutableStateOf<PhotoHit?>(null) }
@@ -2910,6 +2915,48 @@ internal fun PhotoViewer(
     val pull = LocalDensity.current.density.let { dp -> remember(dp) { ViewerPull(PULL_DECIDES_DP * dp) } }
     val scope = rememberCoroutineScope()
 
+    // the details of the photo on screen, made ready out of sight while it rests: pulling them up only moves them
+    val details = com.opensolr.photos.ui.rememberPullSheet()
+    var detailsOf by remember { mutableStateOf<PhotoHit?>(null) }
+    val restsOn = hitAt(pager.settledPage)
+    LaunchedEffect(restsOn?.id, restsOn?.pending) {
+        if (restsOn == null || restsOn.pending) return@LaunchedEffect
+        kotlinx.coroutines.delay(DETAILS_READY_MS)
+        if (!details.open) detailsOf = restsOn
+    }
+    fun openDetails(photo: PhotoHit) { detailsOf = photo; details.show() }
+
+    // up brings the details along with the finger, down lets go of the photo
+    fun Modifier.pulls(hit: PhotoHit, closeAt: Float): Modifier = pointerInput(hit.id, hit.pending, closeAt) {
+        val speed = VelocityTracker()
+        detectVerticalDragGestures(
+            onDragStart = { pull.start(); speed.resetTracking() },
+            onVerticalDrag = { change, amount ->
+                change.consume()
+                speed.addPosition(change.uptimeMillis, change.position)
+                val down = pull.move(amount)
+                if (pull.up && !hit.pending) {
+                    if (detailsOf?.id != hit.id) detailsOf = hit
+                    details.moveTo(pull.lift)
+                }
+                if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
+            },
+            onDragEnd = {
+                if (pull.up && !hit.pending) { if (pull.far > VIEWER_SWIPE_UP) details.show(-speed.calculateVelocity().y) else details.hide() }
+                if (dismiss.value > closeAt) {
+                    Haptics.tick(view, strong = true)
+                    scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
+                } else {
+                    scope.launch { dismiss.animateTo(0f, spring()) }
+                }
+            },
+            onDragCancel = {
+                if (pull.up) details.hide()
+                scope.launch { dismiss.animateTo(0f, spring()) }
+            },
+        )
+    }
+
     // side bars and cutouts in landscape, read from the activity window (the dialog window may report none)
     val sides = WindowInsets.safeDrawing.asPaddingValues()
     val sideLeft = sides.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
@@ -2944,7 +2991,7 @@ internal fun PhotoViewer(
                 Box(Modifier.fillMaxSize()) {
                 if (absentHere(hit)) {
                     // not on this phone: where it is and Download, never another phone's file id
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxSize().pulls(hit, closeAt).graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(if (hit.isVideo) R.drawable.ic_play else if (hit.isPdfPage) R.drawable.ic_pdf else R.drawable.ic_cloud), contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(12.dp))
                         Text(stringResource(R.string.stg_not_here), color = Color.White, style = MaterialTheme.typography.bodyMedium)
@@ -2955,31 +3002,12 @@ internal fun PhotoViewer(
                     }
                 } else if (hit.noPicture && !hit.isVideo && cloudFile == null) {
                     // this phone cannot draw it: the file opens in an app that can
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().pulls(hit, closeAt).graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f }, contentAlignment = Alignment.Center) {
                         com.opensolr.photos.ui.GhostButton(stringResource(R.string.act_open_other_app), onClick = { Actions.openFile(context, hit.uri, hit.mime.ifBlank { "*/*" }) }, modifier = Modifier.padding(24.dp))
                     }
                 } else if (playable) {
                     // the player takes every touch: a layer over it gives the clip the same swipes as a photo
-                    VideoPage(uri, still = model, active = page == pager.currentPage, full = clipFull, onFull = { on, portrait -> setVideoFull(on, portrait) }, onTap = { shown -> showActions = shown }, onControls = { shown -> if (page == pager.currentPage) videoControls = shown }, gestures = Modifier.pointerInput(hit.id) {
-                        detectVerticalDragGestures(
-                            onDragStart = { pull.start() },
-                                    onVerticalDrag = { change, amount ->
-                                        change.consume()
-                                        val down = pull.move(amount)
-                                        if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
-                                    },
-                            onDragEnd = {
-                                if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) sheetFor = hit
-                                if (dismiss.value > closeAt) {
-                                    Haptics.tick(view, strong = true)
-                                    scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
-                                } else {
-                                    scope.launch { dismiss.animateTo(0f, spring()) }
-                                }
-                            },
-                            onDragCancel = { scope.launch { dismiss.animateTo(0f, spring()) } },
-                        )
-                    }.graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f })
+                    VideoPage(uri, still = model, active = page == pager.currentPage, full = clipFull, onFull = { on, portrait -> setVideoFull(on, portrait) }, onTap = { shown -> showActions = shown }, onControls = { shown -> if (page == pager.currentPage) videoControls = shown }, gestures = Modifier.pulls(hit, closeAt).graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f })
                 } else
                 AsyncImage(
 
@@ -3081,36 +3109,7 @@ internal fun PhotoViewer(
                             )
                         }
 
-                        .pointerInput(hit.id, zoomed) {
-                            if (!zoomed) {
-
-                                detectVerticalDragGestures(
-                                    onDragStart = { pull.start() },
-                                    onVerticalDrag = { change, amount ->
-                                        change.consume()
-                                        val down = pull.move(amount)
-                                        if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
-                                    },
-                                    onDragEnd = {
-
-                                        if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) sheetFor = hit
-                                        if (dismiss.value > closeAt) {
-
-                                            Haptics.tick(view, strong = true)
-                                            scope.launch {
-                                                dismiss.animateTo(closeAt * 4f, tween(160))
-                                                onClose()
-                                            }
-                                        } else {
-                                            scope.launch { dismiss.animateTo(0f, spring()) }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        scope.launch { dismiss.animateTo(0f, spring()) }
-                                    },
-                                )
-                            }
-                        }
+                        .then(if (zoomed) Modifier else Modifier.pulls(hit, closeAt))
 
                         .graphicsLayer {
                             scaleX = scale
@@ -3262,15 +3261,6 @@ internal fun PhotoViewer(
                 )
             }
 
-            sheetFor?.let { held ->
-                val photo = hits.firstOrNull { it.id == held.id } ?: held
-                onSheet(
-                    photo,
-                    { Haptics.tick(view, strong = true); sheetFor = null },
-                    { editFor = it },
-                )
-            }
-
             // composed inside the viewer's window, so the choice shows above the photo
             viewerShare?.let { one -> com.opensolr.photos.ui.ShareChooser(listOf(one), fullScreen = true, viewModel = viewModel) { viewerShare = null } }
             wallpaperFor?.let { one ->
@@ -3295,6 +3285,13 @@ internal fun PhotoViewer(
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = maxOf(topInset, 24.dp) + 8.dp)
                             .background(Color(0xCC000000), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
+                }
+            }
+            detailsOf?.let { held ->
+                val photo = remember(hits, held) { hits.firstOrNull { it.id == held.id } ?: held }
+                val closed = { Haptics.tick(view, strong = true) }
+                PullSheetHost(details, topRoom = maxOf(topInset, 24.dp) + 8.dp, onClosed = closed) {
+                    onDetails(photo, { details.hide(); closed() }, { editFor = it })
                 }
             }
             faceToName?.let { face ->
@@ -3322,7 +3319,7 @@ internal fun PhotoViewer(
                 val photo = hits.firstOrNull { it.id == held.id } ?: held
                 onEditSheet(photo) {
                     editFor = null
-                    sheetFor = photo
+                    openDetails(photo)
                 }
             }
             }
@@ -3597,9 +3594,17 @@ private data class DetailsNeeds(val hit: PhotoHit?, val storage: com.opensolr.ph
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun DetailsSheet(
+internal fun DetailsSheet(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -> Unit, onEdit: (PhotoHit) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalPalette.current.paper, shape = Corner) {
+        com.opensolr.photos.ui.KeyboardBack()
+        DetailsBody(hit, viewModel, onDismiss, onEdit)
+    }
+}
 
-    onLeave: () -> Unit = {},hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -> Unit, onEdit: (PhotoHit) -> Unit) {
+/** What the details of a photo show, in whatever sheet holds them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -> Unit, onEdit: (PhotoHit) -> Unit) {
     // the photo as it is NOW: a sync that read it again while this sheet is open replaces the copy
     // behind it, and the sheet has to show the new reading rather than the one it opened with
     @Suppress("NAME_SHADOWING")
@@ -3607,7 +3612,7 @@ internal fun DetailsSheet(
     val fresh by remember(viewModel, opened.id) {
         viewModel.state.map { s -> DetailsNeeds(s.hits.firstOrNull { photo -> photo.id == opened.id }, s.storage, s.downloading) }.distinctUntilChanged().flowOn(kotlinx.coroutines.Dispatchers.Default)
     }.collectAsState(viewModel.state.value.let { DetailsNeeds(null, it.storage, it.downloading) })
-    val hit = fresh.hit ?: opened
+    val hit = fresh.hit?.takeIf { it.id == opened.id } ?: opened
     val p = LocalPalette.current
     val context = LocalContext.current
 
@@ -3618,8 +3623,8 @@ internal fun DetailsSheet(
         viewModel.setPlace(listOf(hit), lat, lon)
         onDismiss()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.paper, shape = Corner) { com.opensolr.photos.ui.KeyboardBack();
-
+    val scroll = rememberScrollState()
+    LaunchedEffect(opened.id) { scroll.scrollTo(0) }
         if (picking) {
             PlacePickerDialog(start = hit.latLon, viewModel = viewModel, onDismiss = { picking = false }, onPick = { lat, lon -> savePlace(lat, lon) })
         }
@@ -3630,7 +3635,7 @@ internal fun DetailsSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
         ) {
@@ -3777,8 +3782,7 @@ internal fun DetailsSheet(
             }
             Spacer(Modifier.height(24.dp))
         }
-    }
-    }
+        }
 }
 
 @Composable

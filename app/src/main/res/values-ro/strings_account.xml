@@ -37,7 +37,7 @@
     <string name="acc_not_included">Neinclusă</string>
     <string name="acc_indexes">Indexuri în cont</string>
     <string name="acc_x_of_y">%1$s din %2$s</string>
-    <string name="acc_photos_index">Poze în index</string>
+    <string name="acc_photos_index">Elemente în index</string>
     <string name="acc_updated">Actualizat</string>
     <string name="acc_limit_text">Fără disc sau trafic, se oprește. Fără cereri AI, pozele se indexează fără cuvinte.</string>
     <string name="acc_limit_title">Când se atinge o limită</string>

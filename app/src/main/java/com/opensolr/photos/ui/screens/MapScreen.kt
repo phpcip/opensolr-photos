@@ -258,8 +258,8 @@ fun MapScreen(state: UiState, viewModel: AppViewModel) {
             hits = photos,
             start = startAt,
             onClose = { viewing = null },
-            onSheet = { photo, close, openEdit ->
-                DetailsSheet(hit = photo, viewModel = viewModel, onDismiss = close, onLeave = { viewing = null }, onEdit = { openEdit(it); close() })
+            onDetails = { photo, close, openEdit ->
+                DetailsBody(hit = photo, viewModel = viewModel, onDismiss = close, onEdit = { openEdit(it); close() })
             },
             onEditSheet = { photo, close -> EditSheet(hit = photo, state = state, viewModel = viewModel, onDismiss = close) },
             topInset = topInset,

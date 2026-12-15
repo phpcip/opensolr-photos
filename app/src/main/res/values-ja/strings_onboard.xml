@@ -57,6 +57,6 @@
     <string name="ob_setup_failed">設定が完了しませんでした</string>
     <string name="ob_try_again">再試行</string>
     <plurals name="ob_n_photos">
-        <item quantity="other">写真 %1$s 枚</item>
+        <item quantity="other">%1$s 件</item>
     </plurals>
 </resources>

@@ -37,7 +37,7 @@
     <string name="acc_not_included">No incluida</string>
     <string name="acc_indexes">Índices en la cuenta</string>
     <string name="acc_x_of_y">%1$s de %2$s</string>
-    <string name="acc_photos_index">Fotos en el índice</string>
+    <string name="acc_photos_index">Elementos en el índice</string>
     <string name="acc_updated">Actualizado</string>
     <string name="acc_limit_text">Sin disco o ancho de banda, se detiene. Sin solicitudes de IA, las fotos se indexan sin palabras.</string>
     <string name="acc_limit_title">Al llegar a un límite</string>
