@@ -21,6 +21,7 @@
     <string name="sync_btn_reread">Re-read</string>
     <string name="sync_btn_documents">Documents</string>
     <string name="sync_btn_reset">Reset</string>
+    <string name="sync_buttons_zone">What each button does</string>
     <string name="sync_buttons_text">Re-Sync: new and deleted photos only. Stop: ends the current run. Re-read: sends every photo through Opensolr again, without emptying anything. Documents: reads printed text again. Reset: empties the index and fills it again from the copy on this phone.</string>
     <string name="sync_auto">Automatic Re-Sync</string>
     <string name="sync_daily">Every day</string>

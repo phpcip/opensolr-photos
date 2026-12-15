@@ -21,6 +21,7 @@
     <string name="sync_btn_reread">Recitește</string>
     <string name="sync_btn_documents">Documente</string>
     <string name="sync_btn_reset">Reset</string>
+    <string name="sync_buttons_zone">Ce face fiecare buton</string>
     <string name="sync_buttons_text">Re-Sync: doar pozele noi și cele șterse. Stop: oprește rularea curentă. Re-read: trimite fiecare poză din nou prin Opensolr, fără să golească nimic. Documents: citește din nou textul tipărit. Reset: golește indexul și îl umple la loc din copia de pe acest telefon.</string>
     <string name="sync_auto">Re-Sync automat</string>
     <string name="sync_daily">Zilnic</string>

@@ -67,6 +67,7 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
     LaunchedEffect(Unit) {
         viewModel.refreshCacheInfo()
         viewModel.refreshPlacesToWrite()
+        viewModel.refreshFolderCounts()
     }
 
     Column(
@@ -154,7 +155,8 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                     account.photosLeftThisMonth?.let { InfoRow(stringResource(R.string.acc_photos_left), stringResource(R.string.acc_about, Actions.formatCount(it.toLong()))) }
                     InfoRow(stringResource(R.string.acc_meaning_search), if (account.vectorAllowed) stringResource(R.string.acc_included) else stringResource(R.string.acc_not_included))
                     InfoRow(stringResource(R.string.acc_indexes), stringResource(R.string.acc_x_of_y, account.indexesUsed.toString(), account.indexLimit.toString()))
-                    if (account.indexedDocs > 0) InfoRow(stringResource(R.string.acc_photos_index), Actions.formatCount(account.indexedDocs))
+                    // the same number the Sync screen shows: a PDF once, whatever its pages
+                    (state.liveIndexCount?.toLong() ?: account.indexedDocs).let { if (it > 0) InfoRow(stringResource(R.string.acc_photos_index), Actions.formatCount(it)) }
                     InfoRow(stringResource(R.string.acc_updated), Actions.formatDate(account.refreshedAt))
                     Spacer(Modifier.height(20.dp))
 

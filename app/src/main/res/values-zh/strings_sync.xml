@@ -21,6 +21,7 @@
     <string name="sync_btn_reread">重新读取</string>
     <string name="sync_btn_documents">文档</string>
     <string name="sync_btn_reset">重置</string>
+    <string name="sync_buttons_zone">各按钮的作用</string>
     <string name="sync_buttons_text">Re-Sync：仅新照片和已删除的照片。Stop：结束当前运行。Re-read：将每张照片重新发送给 Opensolr，不清空任何内容。Documents：重新读取印刷文字。Reset：清空索引并从本机副本重新填充。</string>
     <string name="sync_auto">自动重新同步</string>
     <string name="sync_daily">每天</string>

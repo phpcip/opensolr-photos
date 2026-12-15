@@ -110,13 +110,6 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 Text(if (parts.isEmpty()) stringResource(R.string.sync_nothing) else parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = p.accent)
                 Spacer(Modifier.height(14.dp))
             }
-            SectionLabel(stringResource(R.string.sync_last))
-            InfoRow(stringResource(R.string.sync_finished), Actions.formatDate(report.finishedAt))
-            InfoRow(stringResource(R.string.sync_result), resultLabel(report.status))
-            // read now, so a folder change shows at once instead of after the next sync
-            InfoRow(stringResource(R.string.sync_photos_folders), Actions.formatCount((state.liveFolderCount ?: report.localCount).toLong()))
-            InfoRow(stringResource(R.string.sync_photos_index), Actions.formatCount((state.liveIndexCount ?: report.indexAfter).toLong()))
-            if (state.parkedCount > 0) InfoRow(stringResource(R.string.sync_hidden), Actions.formatCount(state.parkedCount.toLong()))
             if (report.message.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
                 // the notice says when it was written: a sync running now has not replaced it yet
@@ -130,7 +123,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 Spacer(Modifier.height(14.dp))
                 Notice(stringResource(R.string.sync_recreated_text), title = stringResource(R.string.sync_recreated_title))
             }
-            Spacer(Modifier.height(20.dp))
+            if (report.message.isNotBlank() || state.missingHeld > 0 || report.recreated) Spacer(Modifier.height(14.dp))
         }
 
         com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
@@ -156,34 +149,111 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 Icon(painterResource(R.drawable.ic_reset), contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.sync_buttons_text),
-            style = MaterialTheme.typography.bodySmall,
-            color = p.muted,
-        )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(14.dp))
 
+        // the numbers are there when the screen opens; the rest folds like the zones of Me, each where it was left
+        state.lastReport?.let { report ->
+            FilterGroup(stringResource(R.string.sync_last), 0, "sync_last_shut" !in state.meZonesOpen, { viewModel.toggleMeZone("sync_last_shut") }) {
+                Column {
+                    InfoRow(stringResource(R.string.sync_finished), Actions.formatDate(report.finishedAt))
+                    InfoRow(stringResource(R.string.sync_result), resultLabel(report.status))
+                    // read now, so a folder change shows at once instead of after the next sync
+                    InfoRow(stringResource(R.string.sync_photos_folders), Actions.formatCount((state.liveFolderCount ?: report.localCount).toLong()))
+                    InfoRow(stringResource(R.string.sync_photos_index), Actions.formatCount((state.liveIndexCount ?: report.indexAfter).toLong()))
+                    if (state.parkedCount > 0) InfoRow(stringResource(R.string.sync_hidden), Actions.formatCount(state.parkedCount.toLong()))
+                    Spacer(Modifier.height(18.dp))
+                }
+            }
+        }
+        FilterGroup(stringResource(R.string.sync_folders), 0, "sync_folders" in state.meZonesOpen, { viewModel.toggleMeZone("sync_folders") }) {
+            Column {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                // each indexed folder: a tap opens it in the phone's files app, nothing else
+                com.opensolr.photos.search.SearchFilters.folderRoots(state.selectedFolders).forEach { root -> FolderRow(root) { Actions.openFolder(context, root) } }
+                Spacer(Modifier.height(14.dp))
+                GhostButton(stringResource(R.string.sync_change_folders), onClick = { viewModel.openFolders(Screen.Sync) }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        FilterGroup(stringResource(R.string.sync_also), 0, "sync_also" in state.meZonesOpen, { viewModel.toggleMeZone("sync_also") }) {
+            Column {
+                val videoContext = androidx.compose.ui.platform.LocalContext.current
+                val videoAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { viewModel.setIncludeVideos(true) }
+                KindSwitch(stringResource(R.string.sync_videos), stringResource(R.string.sync_videos_text), state.includeVideos) { on ->
+                    val needs = on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(videoContext, android.Manifest.permission.READ_MEDIA_VIDEO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (needs) videoAsk.launch(android.Manifest.permission.READ_MEDIA_VIDEO) else viewModel.setIncludeVideos(on)
+                }
+                HorizontalDivider(color = p.hairline)
+                KindSwitch(stringResource(R.string.sync_pdfs), stringResource(R.string.sync_pdfs_text), state.includePdfs) { viewModel.setIncludePdfs(it) }
+                if (state.includePdfs) {
+                    // GitHub build, Android 11+: PDFs of other apps need All files access, granted in the system settings
+                    var allFiles by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Actions.hasAllFilesAccess()) }
+                    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(owner) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                                val now = Actions.hasAllFilesAccess()
+                                if (now && !allFiles) viewModel.forceResync()
+                                allFiles = now
+                            }
+                        }
+                        owner.lifecycle.addObserver(observer)
+                        onDispose { owner.lifecycle.removeObserver(observer) }
+                    }
+                    if (!allFiles) {
+                        Spacer(Modifier.height(8.dp))
+                        com.opensolr.photos.ui.Notice(stringResource(R.string.sync_pdfs_access_text), title = stringResource(R.string.sync_pdfs_access_title))
+                        Spacer(Modifier.height(8.dp))
+                        GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { Actions.openAllFilesAccess(videoContext) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    Text(stringResource(R.string.sync_pdf_pages, Actions.formatCount(state.pdfMaxPages.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.ink, modifier = Modifier.padding(top = 10.dp))
+                    androidx.compose.material3.Slider(
+                        value = state.pdfMaxPages.toFloat(),
+                        onValueChange = { viewModel.setPdfMaxPages(it.toInt()) },
+                        valueRange = 10f..500f,
+                        steps = 48,
+                        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.hairline),
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        FilterGroup(stringResource(R.string.sync_auto), 0, "sync_auto" in state.meZonesOpen, { viewModel.toggleMeZone("sync_auto") }) {
+            Column {
+                ScheduleOption(stringResource(R.string.sync_daily), state.schedule == SyncSchedule.DAILY) { viewModel.setSchedule(SyncSchedule.DAILY) }
+                HorizontalDivider(color = p.hairline)
+                ScheduleOption(stringResource(R.string.sync_weekly), state.schedule == SyncSchedule.WEEKLY) { viewModel.setSchedule(SyncSchedule.WEEKLY) }
+                HorizontalDivider(color = p.hairline)
+                ScheduleOption(stringResource(R.string.sync_monthly), state.schedule == SyncSchedule.MONTHLY) { viewModel.setSchedule(SyncSchedule.MONTHLY) }
+                HorizontalDivider(color = p.hairline)
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.sync_safety), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                Spacer(Modifier.height(18.dp))
+            }
+        }
         // Faces in every photo: only when the owner asks, with progress and a stop
         val faceScan by com.opensolr.photos.sync.FaceWorker.progress.collectAsState()
         var confirmFaceScan by remember { mutableStateOf(false) }
-        SectionLabel(stringResource(R.string.fc_people))
-        Spacer(Modifier.height(4.dp))
-        if (faceScan.running) {
-            Text(stringResource(R.string.fc_scan_progress, Actions.formatCount(faceScan.done.toLong()), Actions.formatCount(faceScan.total.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.ink)
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { if (faceScan.total == 0) 0f else faceScan.done.toFloat() / faceScan.total },
-                modifier = Modifier.fillMaxWidth().height(6.dp), color = p.accent, trackColor = p.chip, strokeCap = StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
-            )
-            Spacer(Modifier.height(12.dp))
-            GhostButton(stringResource(R.string.sync_btn_stop), onClick = { viewModel.stopFaceScan() }, modifier = Modifier.fillMaxWidth())
-        } else {
-            GhostButton(stringResource(R.string.fc_scan_all), onClick = { confirmFaceScan = true }, modifier = Modifier.fillMaxWidth())
+        FilterGroup(stringResource(R.string.fc_people), 0, faceScan.running || "sync_faces" in state.meZonesOpen, { viewModel.toggleMeZone("sync_faces") }) {
+            Column {
+                if (faceScan.running) {
+                    Text(stringResource(R.string.fc_scan_progress, Actions.formatCount(faceScan.done.toLong()), Actions.formatCount(faceScan.total.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.ink)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { if (faceScan.total == 0) 0f else faceScan.done.toFloat() / faceScan.total },
+                        modifier = Modifier.fillMaxWidth().height(6.dp), color = p.accent, trackColor = p.chip, strokeCap = StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GhostButton(stringResource(R.string.sync_btn_stop), onClick = { viewModel.stopFaceScan() }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    GhostButton(stringResource(R.string.fc_scan_all), onClick = { confirmFaceScan = true }, modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.fc_scan_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                Spacer(Modifier.height(18.dp))
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.fc_scan_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
-        Spacer(Modifier.height(28.dp))
         if (confirmFaceScan) {
             AlertDialog(
                 onDismissRequest = { confirmFaceScan = false },
@@ -196,69 +266,12 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 textContentColor = p.muted,
             )
         }
-
-        SectionLabel(stringResource(R.string.sync_also))
-        Spacer(Modifier.height(4.dp))
-        val videoContext = androidx.compose.ui.platform.LocalContext.current
-        val videoAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { viewModel.setIncludeVideos(true) }
-        KindSwitch(stringResource(R.string.sync_videos), stringResource(R.string.sync_videos_text), state.includeVideos) { on ->
-            val needs = on && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                androidx.core.content.ContextCompat.checkSelfPermission(videoContext, android.Manifest.permission.READ_MEDIA_VIDEO) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (needs) videoAsk.launch(android.Manifest.permission.READ_MEDIA_VIDEO) else viewModel.setIncludeVideos(on)
-        }
-        HorizontalDivider(color = p.hairline)
-        KindSwitch(stringResource(R.string.sync_pdfs), stringResource(R.string.sync_pdfs_text), state.includePdfs) { viewModel.setIncludePdfs(it) }
-        if (state.includePdfs) {
-            // GitHub build, Android 11+: PDFs of other apps need All files access, granted in the system settings
-            var allFiles by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Actions.hasAllFilesAccess()) }
-            val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-            androidx.compose.runtime.DisposableEffect(owner) {
-                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                        val now = Actions.hasAllFilesAccess()
-                        if (now && !allFiles) viewModel.forceResync()
-                        allFiles = now
-                    }
-                }
-                owner.lifecycle.addObserver(observer)
-                onDispose { owner.lifecycle.removeObserver(observer) }
+        FilterGroup(stringResource(R.string.sync_buttons_zone), 0, "sync_buttons" in state.meZonesOpen, { viewModel.toggleMeZone("sync_buttons") }) {
+            Column {
+                Text(stringResource(R.string.sync_buttons_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                Spacer(Modifier.height(18.dp))
             }
-            if (!allFiles) {
-                Spacer(Modifier.height(8.dp))
-                com.opensolr.photos.ui.Notice(stringResource(R.string.sync_pdfs_access_text), title = stringResource(R.string.sync_pdfs_access_title))
-                Spacer(Modifier.height(8.dp))
-                GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { Actions.openAllFilesAccess(videoContext) }, modifier = Modifier.fillMaxWidth())
-            }
-            Text(stringResource(R.string.sync_pdf_pages, Actions.formatCount(state.pdfMaxPages.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.ink, modifier = Modifier.padding(top = 10.dp))
-            androidx.compose.material3.Slider(
-                value = state.pdfMaxPages.toFloat(),
-                onValueChange = { viewModel.setPdfMaxPages(it.toInt()) },
-                valueRange = 10f..500f,
-                steps = 48,
-                colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.hairline),
-            )
         }
-        HorizontalDivider(color = p.hairline)
-        Spacer(Modifier.height(28.dp))
-
-        SectionLabel(stringResource(R.string.sync_auto))
-        Spacer(Modifier.height(4.dp))
-        ScheduleOption(stringResource(R.string.sync_daily), state.schedule == SyncSchedule.DAILY) { viewModel.setSchedule(SyncSchedule.DAILY) }
-        HorizontalDivider(color = p.hairline)
-        ScheduleOption(stringResource(R.string.sync_weekly), state.schedule == SyncSchedule.WEEKLY) { viewModel.setSchedule(SyncSchedule.WEEKLY) }
-        HorizontalDivider(color = p.hairline)
-        ScheduleOption(stringResource(R.string.sync_monthly), state.schedule == SyncSchedule.MONTHLY) { viewModel.setSchedule(SyncSchedule.MONTHLY) }
-        HorizontalDivider(color = p.hairline)
-        Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.sync_safety), style = MaterialTheme.typography.bodySmall, color = p.muted)
-        Spacer(Modifier.height(28.dp))
-
-        SectionLabel(stringResource(R.string.sync_folders))
-        val context = androidx.compose.ui.platform.LocalContext.current
-        // each indexed folder: a tap opens it in the phone's files app, nothing else
-        com.opensolr.photos.search.SearchFilters.folderRoots(state.selectedFolders).forEach { root -> FolderRow(root) { Actions.openFolder(context, root) } }
-        Spacer(Modifier.height(14.dp))
-        GhostButton(stringResource(R.string.sync_change_folders), onClick = { viewModel.openFolders(Screen.Sync) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(40.dp))
     }
 

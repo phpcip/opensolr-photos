@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_also">Also index</string>
+    <string name="sync_also">Videos and PDFs</string>
     <string name="sync_videos">Videos</string>
     <string name="sync_videos_text">The clips in the same folders. Only their first frame and their details go to your index; the clip itself stays on the phone, and is backed up only when you have a storage backend.</string>
     <string name="sync_pdfs">PDF files</string>
