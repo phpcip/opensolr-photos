@@ -34,6 +34,8 @@
     <string name="cd_has_location">Con lugar</string>
     <string name="this_one">Esta</string>
     <string name="delete_text">Se elimina de todos los dispositivos, de tu índice y de tu copia de seguridad. No se puede deshacer.</string>
+    <string name="delete_type_count">Escribe %1$s para eliminarlos.</string>
+    <string name="sy_missing_text">Salen del índice en todos los dispositivos. Las fotos que están en tu copia de seguridad no están entre ellas.</string>
     <string name="delete">Eliminar</string>
     <string name="cancel">Cancelar</string>
     <string name="cd_remove">Quitar</string>

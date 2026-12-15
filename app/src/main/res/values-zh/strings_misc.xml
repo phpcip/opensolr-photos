@@ -13,7 +13,7 @@
     <string name="al_del_sections">将删除以下分类中每个相册的每张照片：%1$s。</string>
     <string name="al_del_album">将删除相册 %1$s 中的每张照片。</string>
     <string name="al_del_albums">将删除以下相册中的每张照片：%1$s。</string>
-    <string name="al_del_note">照片会从本手机删除并从索引中移除。同时属于多个相册的照片会从所有相册中消失。</string>
+    <string name="al_del_note">同时属于多个相册的照片会从所有相册中消失。</string>
     <string name="al_open_section">展开此分类</string>
     <string name="al_fold_section">折叠此分类</string>
     <string name="al_sec_people">人物</string>

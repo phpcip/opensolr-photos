@@ -59,6 +59,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
     var confirmReset by remember { mutableStateOf(false) }
     var confirmReread by remember { mutableStateOf(false) }
     var confirmRebuildOcr by remember { mutableStateOf(false) }
+    var confirmMissing by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -122,7 +123,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
             }
             if (state.missingHeld > 0) {
                 Spacer(Modifier.height(10.dp))
-                com.opensolr.photos.ui.GhostButton(stringResource(R.string.sy_remove_missing, Actions.formatCount(state.missingHeld.toLong())), onClick = { viewModel.removeMissingPhotos() }, modifier = Modifier.fillMaxWidth())
+                com.opensolr.photos.ui.GhostButton(stringResource(R.string.sy_remove_missing, Actions.formatCount(state.missingHeld.toLong())), onClick = { confirmMissing = true }, modifier = Modifier.fillMaxWidth())
             }
             if (report.recreated) {
                 Spacer(Modifier.height(14.dp))
@@ -258,6 +259,13 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
         Spacer(Modifier.height(14.dp))
         GhostButton(stringResource(R.string.sync_change_folders), onClick = { viewModel.openFolders(Screen.Sync) }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(40.dp))
+    }
+
+    if (confirmMissing) {
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.sy_remove_missing, Actions.formatCount(state.missingHeld.toLong())), text = stringResource(R.string.sy_missing_text), count = state.missingHeld,
+            onDismiss = { confirmMissing = false }, onDelete = { confirmMissing = false; viewModel.removeMissingPhotos() },
+        )
     }
 
     if (confirmRebuildOcr) {

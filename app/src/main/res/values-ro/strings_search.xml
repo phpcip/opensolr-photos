@@ -34,6 +34,8 @@
     <string name="cd_has_location">Are loc</string>
     <string name="this_one">Aceasta</string>
     <string name="delete_text">Se șterge de pe toate dispozitivele, din index și din backup. Nu se poate anula.</string>
+    <string name="delete_type_count">Scrie %1$s ca să le ștergi.</string>
+    <string name="sy_missing_text">Ies din index pe toate dispozitivele. Pozele aflate în backup nu sunt printre ele.</string>
     <string name="delete">Șterge</string>
     <string name="cancel">Anulează</string>
     <string name="cd_remove">Scoate</string>

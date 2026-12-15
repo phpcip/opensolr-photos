@@ -34,6 +34,8 @@
     <string name="cd_has_location">Mit Ort</string>
     <string name="this_one">Dieses</string>
     <string name="delete_text">Wird von allen Geräten, aus deinem Index und aus deinem Backup entfernt. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="delete_type_count">Gib %1$s ein, um sie zu löschen.</string>
+    <string name="sy_missing_text">Sie verlassen den Index auf allen Geräten. Fotos aus deinem Backup sind nicht dabei.</string>
     <string name="delete">Löschen</string>
     <string name="cancel">Abbrechen</string>
     <string name="cd_remove">Entfernen</string>

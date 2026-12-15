@@ -13,7 +13,7 @@
     <string name="al_del_sections">This deletes every photo in every album of: %1$s.</string>
     <string name="al_del_album">This deletes every photo in the album %1$s.</string>
     <string name="al_del_albums">This deletes every photo in the albums: %1$s.</string>
-    <string name="al_del_note">The photos are deleted from this phone and removed from your index. A photo that is in several albums goes from all of them.</string>
+    <string name="al_del_note">A photo that is in several albums goes from all of them.</string>
     <string name="al_open_section">Open this section</string>
     <string name="al_fold_section">Fold this section away</string>
     <string name="al_sec_people">People</string>

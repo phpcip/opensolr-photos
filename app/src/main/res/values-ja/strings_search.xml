@@ -34,6 +34,8 @@
     <string name="cd_has_location">場所あり</string>
     <string name="this_one">この写真</string>
     <string name="delete_text">すべての端末、インデックス、バックアップから削除されます。元に戻せません。</string>
+    <string name="delete_type_count">削除するには %1$s と入力してください。</string>
+    <string name="sy_missing_text">すべての端末でインデックスから外れます。バックアップにある写真は含まれません。</string>
     <string name="delete">削除</string>
     <string name="cancel">キャンセル</string>
     <string name="cd_remove">外す</string>

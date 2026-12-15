@@ -1132,15 +1132,9 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             setOf(com.opensolr.photos.media.Kind.PHOTO), emptySet<com.opensolr.photos.media.Kind>() -> R.plurals.delete_title
             else -> R.plurals.delete_title_items
         }
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(pluralStringResource(titleRes, chosen, Actions.formatCount(chosen.toLong()))) },
-            text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.delete_text)) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; deleteSelected() }) { Text(stringResource(R.string.delete), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel), color = p.ink) } },
-            containerColor = p.paper,
-            titleContentColor = p.ink,
-            textContentColor = p.muted,
+        com.opensolr.photos.ui.CountedDelete(
+            title = pluralStringResource(titleRes, chosen, Actions.formatCount(chosen.toLong())), text = stringResource(R.string.delete_text), count = chosen,
+            onDismiss = { confirmDelete = false }, onDelete = { confirmDelete = false; deleteSelected() },
         )
     }
 

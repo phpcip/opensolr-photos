@@ -13,7 +13,7 @@
     <string name="al_del_sections">Se șterge fiecare poză din fiecare album din: %1$s.</string>
     <string name="al_del_album">Se șterge fiecare poză din albumul %1$s.</string>
     <string name="al_del_albums">Se șterge fiecare poză din albumele: %1$s.</string>
-    <string name="al_del_note">Pozele sunt șterse de pe telefon și scoase din index. O poză aflată în mai multe albume dispare din toate.</string>
+    <string name="al_del_note">O poză aflată în mai multe albume dispare din toate.</string>
     <string name="al_open_section">Deschide secțiunea</string>
     <string name="al_fold_section">Pliază secțiunea</string>
     <string name="al_sec_people">Persoane</string>

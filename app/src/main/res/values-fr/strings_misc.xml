@@ -13,7 +13,7 @@
     <string name="al_del_sections">Cela supprime toutes les photos de tous les albums de : %1$s.</string>
     <string name="al_del_album">Cela supprime toutes les photos de l\'album %1$s.</string>
     <string name="al_del_albums">Cela supprime toutes les photos des albums : %1$s.</string>
-    <string name="al_del_note">Les photos sont supprimées de ce téléphone et retirées de votre index. Une photo présente dans plusieurs albums disparaît de tous.</string>
+    <string name="al_del_note">Une photo présente dans plusieurs albums disparaît de tous.</string>
     <string name="al_open_section">Ouvrir cette section</string>
     <string name="al_fold_section">Replier cette section</string>
     <string name="al_sec_people">Personnes</string>

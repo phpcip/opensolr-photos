@@ -34,6 +34,8 @@
     <string name="cd_has_location">Avec un lieu</string>
     <string name="this_one">Celle-ci</string>
     <string name="delete_text">Supprimé de tous les appareils, de votre index et de votre sauvegarde. Action irréversible.</string>
+    <string name="delete_type_count">Saisissez %1$s pour les supprimer.</string>
+    <string name="sy_missing_text">Elles quittent l\'index sur tous les appareils. Les photos de votre sauvegarde n\'en font pas partie.</string>
     <string name="delete">Supprimer</string>
     <string name="cancel">Annuler</string>
     <string name="cd_remove">Retirer</string>

@@ -94,6 +94,7 @@ fun AlbumsScreen(state: UiState, viewModel: AppViewModel) {
     val folded = state.foldedAlbumSections
     var pendingDelete by remember { mutableStateOf(emptySet<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<List<com.opensolr.photos.search.PhotoHit>?>(null) }
     var shareFor by remember { mutableStateOf<List<com.opensolr.photos.search.PhotoHit>?>(null) }
     val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) viewModel.albumPhotosDeleted(pendingDelete)
@@ -241,32 +242,34 @@ fun AlbumsScreen(state: UiState, viewModel: AppViewModel) {
 
     shareFor?.let { photos -> com.opensolr.photos.ui.ShareChooser(photos, viewModel = viewModel) { shareFor = null } }
 
+    // the photos behind what is ticked are counted before anything is asked: the question says how many go
     if (confirmDelete && selecting) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            containerColor = p.paper,
-            title = { Text(stringResource(R.string.al_delete_q), color = p.ink) },
-            text = { com.opensolr.photos.ui.KeyboardBack(); Text(deleteWarning(LocalContext.current, state), color = p.ink, style = MaterialTheme.typography.bodyMedium) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.withSelectedAlbumPhotos { photos ->
-                        pendingDelete = photos.map { it.id }.toSet()
-                        albumScope.launch {
-                            val sender = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                Actions.deleteRequest(context, Actions.contentUris(context, photos))
-                            }
-                            if (sender != null) {
-                                deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
-                            } else {
-                                viewModel.albumPhotosDeleted(pendingDelete)
-                                pendingDelete = emptySet()
-                            }
-                        }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            confirmDelete = false
+            viewModel.withSelectedAlbumPhotos { photos -> if (photos.isNotEmpty()) toDelete = photos }
+        }
+    }
+    toDelete?.let { photos ->
+        val n = remember(photos) { Actions.shareItems(photos).size.coerceAtLeast(1) }
+        com.opensolr.photos.ui.CountedDelete(
+            title = androidx.compose.ui.res.pluralStringResource(R.plurals.delete_title_items, n, Actions.formatCount(n.toLong())),
+            text = deleteWarning(LocalContext.current, state) + "\n\n" + stringResource(R.string.delete_text), count = n,
+            onDismiss = { toDelete = null },
+            onDelete = {
+                toDelete = null
+                pendingDelete = photos.map { it.id }.toSet()
+                albumScope.launch {
+                    val sender = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        Actions.deleteRequest(context, Actions.contentUris(context, photos))
                     }
-                }) { Text(stringResource(R.string.al_delete), color = Color(0xFFE53E3E)) }
+                    if (sender != null) {
+                        deleteLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                    } else {
+                        viewModel.albumPhotosDeleted(pendingDelete)
+                        pendingDelete = emptySet()
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.al_cancel), color = p.ink) } },
         )
     }
     }
