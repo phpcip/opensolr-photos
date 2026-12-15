@@ -432,7 +432,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val gone = waiting.filter { it.value !in present }.keys
                 if (gone.isNotEmpty()) photoCache.removeIncoming(gone)
                 val since = System.currentTimeMillis() / 1000 - INCOMING_WINDOW_S
-                val recent = MediaScanner.addedSince(context, prefs.folders, since)
+                // a file known as an item the library already holds is not on its way to it
+                val aliases = photoCache.aliases()
+                val recent = MediaScanner.addedSince(context, prefs.folders, since).filter { it.id !in aliases }
                 val indexed = if (recent.isEmpty()) emptySet() else photoCache.docIdsAmong(recent.map { it.id })
                 val skipped = if (recent.isEmpty()) emptyMap() else photoCache.skippedSizes()
                 val fresh = recent.filter { (it.id !in waiting || it.id in gone) && it.id !in indexed && skipped[it.id] != it.sizeBytes }

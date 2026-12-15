@@ -357,7 +357,7 @@ class SyncEngine(private val context: Context) {
             onProgress(Progress(AppText.s(R.string.sy_looking), 0, 0))
 
             val foldersBefore = MediaScanner.folderStamp(context, prefs.folders)
-            var local = settledFiles(solr) ?: return report("failed", message = AppText.s(R.string.sy_cannot_read))
+            var local = settledFiles(solr, onProgress) ?: return report("failed", message = AppText.s(R.string.sy_cannot_read))
             localCount = local.size
             onPhone = local.keys
 
@@ -697,7 +697,7 @@ class SyncEngine(private val context: Context) {
      * a copy of an item the library holds, a file that only shares its name with another phone's, and the files of
      * items deleted elsewhere. Null when Android does not answer.
      */
-    private suspend fun settledFiles(solr: SolrClient): Map<String, LocalPhoto>? {
+    private suspend fun settledFiles(solr: SolrClient, onProgress: suspend (Progress) -> Unit): Map<String, LocalPhoto>? {
         // Android not answering is not "no photos": nothing is compared, nothing is removed
         var local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
             ?: return null
@@ -726,7 +726,9 @@ class SyncEngine(private val context: Context) {
         // items an earlier install of this app made for this phone's own files, under an id this install does not give them
         dropOldItemsOfOwnFiles(local, solr)
         val seenBefore = cache.seenIds()
-        if (adoptCopies(local, seenBefore)) {
+        // files keep arriving while the first ones are read: each new list is looked at too, until one brings nothing unread
+        val examined = HashSet<String>()
+        while (adoptCopies(local, seenBefore, examined, onProgress)) {
             local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
                 ?: return null
         }
@@ -742,8 +744,11 @@ class SyncEngine(private val context: Context) {
                 if (photo.parentId == null) cache.putAlias(photo.id, ownFile)
                 else for (n in 1..photo.pages) cache.putAlias(MediaScanner.pageId(fileId, n), MediaScanner.pageId(ownFile, n))
             }
-            local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
-                ?: return null
+            val before = local.keys + clashes.map { MediaScanner.photoId(MediaScanner.folderKey(it.folder) + it.fileName + "@" + device) }
+            val known = cache.docSizes()
+            // what arrived after the last look waits for the next sync, where it is looked at like the rest
+            local = (MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context)) ?: return null)
+                .filter { (id, photo) -> id in before || id in known || photo.parentId != null }
         }
         // items deleted on any device: a file of theirs still here (waiting for the owner's yes) is never indexed
         // again; a file of that name written well after the deletion is a new item
@@ -1042,16 +1047,18 @@ class SyncEngine(private val context: Context) {
      * item on this phone: it takes the item's id, so it is never indexed or backed up a second time. A file this
      * phone itself once had under the item's own name is left to the moved-file rule. True when any was taken.
      */
-    private fun adoptCopies(local: Map<String, LocalPhoto>, seen: Set<String>): Boolean {
+    private suspend fun adoptCopies(local: Map<String, LocalPhoto>, seen: Set<String>, examined: MutableSet<String>, onProgress: suspend (Progress) -> Unit): Boolean {
         val known = cache.docSizes()
-        val strangers = local.values.filter { it.page <= 1 && it.id !in known }
+        val strangers = local.values.filter { it.page <= 1 && it.id !in known && it.id !in examined }
         if (strangers.isEmpty()) return false
         val bySize = cache.docsOfSizes(strangers.map { it.sizeBytes })
         if (bySize.isEmpty()) return false
         @Suppress("DEPRECATION")
         val root = android.os.Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
         var taken = false
-        for (photo in strangers) {
+        for ((n, photo) in strangers.withIndex()) {
+            examined += photo.id
+            if (n % 20 == 0) onProgress(Progress(AppText.s(R.string.sy_recognising), n, strangers.size))
             val rows = bySize[photo.sizeBytes] ?: continue
             // its own name, the names it can be a copy of, and the name it had before Android added an extension when a restore wrote it
             val names = HashSet<String>().apply {

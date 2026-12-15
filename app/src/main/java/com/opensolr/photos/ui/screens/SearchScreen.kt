@@ -3354,16 +3354,10 @@ private fun FacetSearch(
     // the name whose X was tapped: removed only once the owner confirms
     var removing by remember { mutableStateOf<FacetValue?>(null) }
     removing?.let { facet ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            containerColor = p.paper,
-            title = { Text(stringResource(R.string.fc_remove_title, label(facet.value)), color = p.ink) },
-            text = { Text(stringResource(R.string.fc_remove_text, Actions.formatCount(facet.count.toLong())), color = p.ink) },
-            confirmButton = {
-                TextButton(onClick = { Haptics.tick(view, strong = true); removing = null; onRemove?.invoke(facet.value) }) { Text(stringResource(R.string.fc_remove_go), color = p.accent, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel), color = p.muted) } },
-        )
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.fc_remove_title, label(facet.value)), text = stringResource(R.string.fc_remove_text, Actions.formatCount(facet.count.toLong())), count = facet.count,
+            onDismiss = { removing = null }, okLabel = stringResource(R.string.fc_remove_go),
+        ) { Haptics.tick(view, strong = true); removing = null; onRemove?.invoke(facet.value) }
     }
     val folded = remember(all) { all.map { com.opensolr.photos.data.Words.fold(label(it.value)) } }
 

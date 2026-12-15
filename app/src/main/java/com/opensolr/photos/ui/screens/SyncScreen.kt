@@ -299,16 +299,10 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
     }
 
     if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text(stringResource(R.string.sync_reset_q)) },
-            text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.sync_reset_text)) },
-            confirmButton = { TextButton(onClick = { confirmReset = false; viewModel.resetIndex() }) { Text(stringResource(R.string.sync_btn_reset), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) } },
-            containerColor = p.paper,
-            titleContentColor = p.ink,
-            textContentColor = p.muted,
-        )
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.sync_reset_q), text = stringResource(R.string.sync_reset_text), count = (state.liveIndexCount ?: 0).toInt(),
+            onDismiss = { confirmReset = false }, okLabel = stringResource(R.string.sync_btn_reset),
+        ) { confirmReset = false; viewModel.resetIndex() }
     }
 }
 

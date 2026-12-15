@@ -26,7 +26,7 @@ import com.opensolr.photos.ui.theme.LocalPalette
  * so no tap in a row, and no finger on the wrong button, ever takes a library away.
  */
 @Composable
-fun CountedDelete(title: String, text: String, count: Int, onDismiss: () -> Unit, onDelete: () -> Unit) {
+fun CountedDelete(title: String, text: String, count: Int, onDismiss: () -> Unit, okLabel: String? = null, noLabel: String? = null, onDelete: () -> Unit) {
     val p = LocalPalette.current
     var typed by remember(count) { mutableStateOf("") }
     val sure = count <= 1 || typed == count.toString()
@@ -39,7 +39,7 @@ fun CountedDelete(title: String, text: String, count: Int, onDismiss: () -> Unit
                 Text(text)
                 if (count > 1) {
                     Spacer(Modifier.height(14.dp))
-                    Text(stringResource(R.string.delete_type_count, count.toString()), color = p.ink)
+                    Text(stringResource(if (okLabel == null) R.string.delete_type_count else R.string.confirm_type_count, count.toString()), color = p.ink)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = typed, onValueChange = { v -> typed = v.filter { it.isDigit() }.take(9) }, singleLine = true,
@@ -50,8 +50,8 @@ fun CountedDelete(title: String, text: String, count: Int, onDismiss: () -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDelete, enabled = sure) { Text(stringResource(R.string.delete), color = if (sure) p.accent else p.muted) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) } },
+        confirmButton = { TextButton(onClick = onDelete, enabled = sure) { Text(okLabel ?: stringResource(R.string.delete), color = if (sure) p.accent else p.muted) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(noLabel ?: stringResource(R.string.cancel), color = p.ink) } },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,

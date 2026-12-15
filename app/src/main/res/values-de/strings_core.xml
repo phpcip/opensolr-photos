@@ -32,6 +32,7 @@
     <string name="sy_newer">Ihr Index wurde von einer neueren Version von Opensolr Photos eingerichtet. Aktualisieren Sie die App, um weiter zu synchronisieren.</string>
     <string name="sy_rebuild">Diese Version von Opensolr Photos bringt eine neue Indexkonfiguration. Ihr Index muss zurückgesetzt und komplett neu synchronisiert werden, bevor es weitergeht.</string>
     <string name="sy_looking">Fotos werden gesucht</string>
+    <string name="sy_recognising">Bereits vorhandene Dateien werden erkannt</string>
     <string name="sy_resetting">Index wird zurückgesetzt</string>
     <string name="sy_rebuilding">Index wird neu aufgebaut</string>
     <string name="sy_indexing">Fotos werden indexiert</string>

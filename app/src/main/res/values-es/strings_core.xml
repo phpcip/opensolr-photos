@@ -32,6 +32,7 @@
     <string name="sy_newer">Tu índice se configuró con una versión más reciente de Opensolr Photos. Actualiza la app para seguir sincronizando.</string>
     <string name="sy_rebuild">Esta versión de Opensolr Photos trae una nueva configuración del índice. Tu índice debe reiniciarse y resincronizarse por completo antes de continuar.</string>
     <string name="sy_looking">Buscando fotos</string>
+    <string name="sy_recognising">Reconociendo los archivos que ya tienes</string>
     <string name="sy_resetting">Reiniciando tu índice</string>
     <string name="sy_rebuilding">Reconstruyendo tu índice</string>
     <string name="sy_indexing">Indexando fotos</string>

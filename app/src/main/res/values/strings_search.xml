@@ -35,6 +35,11 @@
     <string name="this_one">This one</string>
     <string name="delete_text">Removed from every device, from your index and from your backup. This cannot be undone.</string>
     <string name="delete_type_count">Type %1$s to delete them.</string>
+    <string name="confirm_type_count">Type %1$s to go on.</string>
+    <string name="tg_replace_q">Replace the tags of %1$s photos?</string>
+    <string name="tg_replace_q_text">The tags they have now go, on every device. Only the new ones stay.</string>
+    <string name="tg_place_q">Replace the place of %1$s photos?</string>
+    <string name="tg_place_q_text">They already have a place. It goes, on every device, and the one you picked takes over.</string>
     <string name="sy_missing_text">They leave the index on every device. Photos your backup holds are not among them.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>

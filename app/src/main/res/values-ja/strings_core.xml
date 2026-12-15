@@ -32,6 +32,7 @@
     <string name="sy_newer">インデックスは新しいバージョンのOpensolr Photosで設定されています。同期を続けるにはアプリを更新してください。</string>
     <string name="sy_rebuild">このバージョンのOpensolr Photosには新しいインデックス設定が含まれます。続行する前に、インデックスのリセットと完全な再同期が必要です。</string>
     <string name="sy_looking">写真を探しています</string>
+    <string name="sy_recognising">すでにあるファイルを照合しています</string>
     <string name="sy_resetting">インデックスをリセット中</string>
     <string name="sy_rebuilding">インデックスを再構築中</string>
     <string name="sy_indexing">写真をインデックス中</string>

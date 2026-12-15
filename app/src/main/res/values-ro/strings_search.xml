@@ -35,6 +35,11 @@
     <string name="this_one">Aceasta</string>
     <string name="delete_text">Se șterge de pe toate dispozitivele, din index și din backup. Nu se poate anula.</string>
     <string name="delete_type_count">Scrie %1$s ca să le ștergi.</string>
+    <string name="confirm_type_count">Scrie %1$s ca să continui.</string>
+    <string name="tg_replace_q">Înlocuiești etichetele a %1$s poze?</string>
+    <string name="tg_replace_q_text">Etichetele pe care le au acum dispar, pe toate dispozitivele. Rămân doar cele noi.</string>
+    <string name="tg_place_q">Înlocuiești locul a %1$s poze?</string>
+    <string name="tg_place_q_text">Au deja un loc. Dispare, pe toate dispozitivele, și rămâne cel ales de tine.</string>
     <string name="sy_missing_text">Ies din index pe toate dispozitivele. Pozele aflate în backup nu sunt printre ele.</string>
     <string name="delete">Șterge</string>
     <string name="cancel">Anulează</string>

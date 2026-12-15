@@ -32,6 +32,7 @@
     <string name="sy_newer">Indexul a fost configurat de o versiune mai nouă a Opensolr Photos. Actualizează aplicația ca să continui sincronizarea.</string>
     <string name="sy_rebuild">Această versiune Opensolr Photos vine cu o nouă configurație a indexului. Indexul trebuie resetat și sincronizat complet înainte să continue.</string>
     <string name="sy_looking">Se caută pozele</string>
+    <string name="sy_recognising">Recunosc fișierele pe care le ai deja</string>
     <string name="sy_resetting">Se resetează indexul</string>
     <string name="sy_rebuilding">Se reface indexul</string>
     <string name="sy_indexing">Se indexează pozele</string>

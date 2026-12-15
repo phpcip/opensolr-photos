@@ -35,6 +35,11 @@
     <string name="this_one">この写真</string>
     <string name="delete_text">すべての端末、インデックス、バックアップから削除されます。元に戻せません。</string>
     <string name="delete_type_count">削除するには %1$s と入力してください。</string>
+    <string name="confirm_type_count">続けるには %1$s と入力してください。</string>
+    <string name="tg_replace_q">%1$s 枚の写真のタグを置き換えますか？</string>
+    <string name="tg_replace_q_text">現在のタグはすべてのデバイスから消え、新しいタグだけが残ります。</string>
+    <string name="tg_place_q">%1$s 枚の写真の場所を置き換えますか？</string>
+    <string name="tg_place_q_text">これらの写真にはすでに場所があります。すべてのデバイスで消え、選んだ場所に置き換わります。</string>
     <string name="sy_missing_text">すべての端末でインデックスから外れます。バックアップにある写真は含まれません。</string>
     <string name="delete">削除</string>
     <string name="cancel">キャンセル</string>

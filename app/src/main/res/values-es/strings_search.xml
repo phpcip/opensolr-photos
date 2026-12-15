@@ -35,6 +35,11 @@
     <string name="this_one">Esta</string>
     <string name="delete_text">Se elimina de todos los dispositivos, de tu índice y de tu copia de seguridad. No se puede deshacer.</string>
     <string name="delete_type_count">Escribe %1$s para eliminarlos.</string>
+    <string name="confirm_type_count">Escribe %1$s para continuar.</string>
+    <string name="tg_replace_q">¿Reemplazar las etiquetas de %1$s fotos?</string>
+    <string name="tg_replace_q_text">Las etiquetas que tienen ahora desaparecen en todos los dispositivos. Solo quedan las nuevas.</string>
+    <string name="tg_place_q">¿Reemplazar el lugar de %1$s fotos?</string>
+    <string name="tg_place_q_text">Ya tienen un lugar. Desaparece en todos los dispositivos y queda el que has elegido.</string>
     <string name="sy_missing_text">Salen del índice en todos los dispositivos. Las fotos que están en tu copia de seguridad no están entre ellas.</string>
     <string name="delete">Eliminar</string>
     <string name="cancel">Cancelar</string>

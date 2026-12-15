@@ -32,6 +32,7 @@
     <string name="sy_newer">你的索引由更新版本的 Opensolr Photos 设置。请更新应用以继续同步。</string>
     <string name="sy_rebuild">此版本的 Opensolr Photos 带来新的索引配置。继续之前，必须重置索引并完整重新同步。</string>
     <string name="sy_looking">正在查找照片</string>
+    <string name="sy_recognising">正在识别你已有的文件</string>
     <string name="sy_resetting">正在重置索引</string>
     <string name="sy_rebuilding">正在重建索引</string>
     <string name="sy_indexing">正在为照片建立索引</string>

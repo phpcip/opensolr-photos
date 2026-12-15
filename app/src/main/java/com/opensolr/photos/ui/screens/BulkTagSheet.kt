@@ -122,6 +122,19 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
     val scope = rememberCoroutineScope()
     var placeOnlyMissing by remember { mutableStateOf(false) }
     var pickingPlace by remember { mutableStateOf(false) }
+    var askReplace by remember { mutableStateOf(false) }
+    var askPlace by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    if (askReplace) com.opensolr.photos.ui.CountedDelete(
+        title = stringResource(R.string.tg_replace_q, Actions.formatCount(count.toLong())), text = stringResource(R.string.tg_replace_q_text), count = count,
+        onDismiss = { askReplace = false }, okLabel = stringResource(R.string.tg_replace),
+    ) { askReplace = false; viewModel.tagPhotos(typedTags(), true, null, false) }
+    askPlace?.let { (lat, lon) ->
+        val held = targets.count { it.latLon != null }
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.tg_place_q, Actions.formatCount(held.toLong())), text = stringResource(R.string.tg_place_q_text), count = held,
+            onDismiss = { askPlace = null }, okLabel = stringResource(R.string.tg_replace),
+        ) { askPlace = null; viewModel.setPlace(targets, lat, lon); onDismiss() }
+    }
 
     var tagsDismissed by remember { mutableStateOf(false) }
     val outside = com.opensolr.photos.ui.rememberOutsideTap(
@@ -261,8 +274,8 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
                     onPick = { lat, lon ->
                         pickingPlace = false
                         // the files are never touched: the place goes to the index only
-                        viewModel.setPlace(if (placeOnlyMissing) placeless else targets, lat, lon)
-                        onDismiss()
+                        if (!placeOnlyMissing && targets.size > placeless.size) askPlace = lat to lon
+                        else { viewModel.setPlace(if (placeOnlyMissing) placeless else targets, lat, lon); onDismiss() }
                     },
                 )
             }
@@ -292,10 +305,7 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
                 GhostButton(stringResource(R.string.tg_cancel), onClick = onDismiss, modifier = Modifier.weight(1f), enabled = !state.bulkTagging)
                 AccentButton(
                     stringResource(R.string.tg_save),
-                    onClick = {
-
-                        viewModel.tagPhotos(typedTags(), tagsReplace, null, false)
-                    },
+                    onClick = { if (tagsReplace) askReplace = true else viewModel.tagPhotos(typedTags(), false, null, false) },
                     modifier = Modifier.weight(1f),
                     enabled = !state.bulkTagging && typedTags() != null,
                 )

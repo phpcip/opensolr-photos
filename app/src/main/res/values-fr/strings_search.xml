@@ -35,6 +35,11 @@
     <string name="this_one">Celle-ci</string>
     <string name="delete_text">Supprimé de tous les appareils, de votre index et de votre sauvegarde. Action irréversible.</string>
     <string name="delete_type_count">Saisissez %1$s pour les supprimer.</string>
+    <string name="confirm_type_count">Saisissez %1$s pour continuer.</string>
+    <string name="tg_replace_q">Remplacer les tags de %1$s photos ?</string>
+    <string name="tg_replace_q_text">Leurs tags actuels disparaissent sur tous les appareils. Seuls les nouveaux restent.</string>
+    <string name="tg_place_q">Remplacer le lieu de %1$s photos ?</string>
+    <string name="tg_place_q_text">Elles ont déjà un lieu. Il disparaît sur tous les appareils, remplacé par celui choisi.</string>
     <string name="sy_missing_text">Elles quittent l\'index sur tous les appareils. Les photos de votre sauvegarde n\'en font pas partie.</string>
     <string name="delete">Supprimer</string>
     <string name="cancel">Annuler</string>

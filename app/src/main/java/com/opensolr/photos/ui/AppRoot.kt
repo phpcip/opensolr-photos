@@ -97,16 +97,11 @@ fun AppRoot(viewModel: AppViewModel) {
     }
 
     if (state.rebuildRequired) {
-        AlertDialog(
-            onDismissRequest = { viewModel.postponeRebuild() },
-            confirmButton = { TextButton(onClick = { viewModel.approveRebuild() }) { Text(stringResource(R.string.rt_reset_confirm)) } },
-            dismissButton = { TextButton(onClick = { viewModel.postponeRebuild() }) { Text(stringResource(R.string.rt_later)) } },
-            title = { Text(stringResource(R.string.rt_reset_title)) },
-            text = { Text(stringResource(R.string.rt_reset_text)) },
-            containerColor = p.paper,
-            titleContentColor = p.ink,
-            textContentColor = p.muted,
-        )
+        androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshFolderCounts() }
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.rt_reset_title), text = stringResource(R.string.rt_reset_text), count = (state.liveIndexCount ?: 0).toInt(),
+            onDismiss = { viewModel.postponeRebuild() }, okLabel = stringResource(R.string.rt_reset_confirm), noLabel = stringResource(R.string.rt_later),
+        ) { viewModel.approveRebuild() }
     }
 
     if (state.showBusyDialog) {

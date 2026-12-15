@@ -35,6 +35,11 @@
     <string name="this_one">这张</string>
     <string name="delete_text">将从所有设备、索引和备份中删除。此操作无法撤销。</string>
     <string name="delete_type_count">输入 %1$s 以删除它们。</string>
+    <string name="confirm_type_count">输入 %1$s 以继续。</string>
+    <string name="tg_replace_q">替换 %1$s 张照片的标签？</string>
+    <string name="tg_replace_q_text">它们现有的标签将在所有设备上消失，只保留新的标签。</string>
+    <string name="tg_place_q">替换 %1$s 张照片的地点？</string>
+    <string name="tg_place_q_text">它们已有地点。该地点将在所有设备上消失，由你选择的地点取代。</string>
     <string name="sy_missing_text">它们将从所有设备的索引中移除。备份中的照片不在其中。</string>
     <string name="delete">删除</string>
     <string name="cancel">取消</string>
