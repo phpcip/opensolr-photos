@@ -1708,6 +1708,32 @@ private const val MIN_HITS_TO_CUT = 8
 
 private const val VIEWER_SWIPE_UP = 90f
 
+/** How far the finger goes before it is clear which way it means, in dp. */
+private const val PULL_DECIDES_DP = 10f
+
+/**
+ * Up for the details or down to close, settled once for the whole touch. No finger goes perfectly straight: it dips as it
+ * lands and as it leaves, and the photo must not dip with it. Until the way is clear, and all the way up, the photo stays.
+ */
+private class ViewerPull(private val decides: Float) {
+    private var run = 0f
+    private var way = 0
+
+    val up: Boolean get() = way < 0
+
+    /** How far up the finger is. */
+    val far: Float get() = if (way < 0) -run else 0f
+
+    fun start() { run = 0f; way = 0 }
+
+    /** The finger moved [amount]; how far down the photo is to stand now. */
+    fun move(amount: Float): Float {
+        run += amount
+        if (way == 0 && kotlin.math.abs(run) >= decides) way = if (run < 0) -1 else 1
+        return if (way > 0) (run - decides).coerceAtLeast(0f) else 0f
+    }
+}
+
 private const val VIEWER_DISMISS_SHARE = 0.18f
 
 private const val VIEWER_DOUBLE_TAP_MS = 260
@@ -2875,7 +2901,7 @@ internal fun PhotoViewer(
 
     val dismiss = remember { Animatable(0f) }
 
-    val upBy = remember { mutableFloatStateOf(0f) }
+    val pull = LocalDensity.current.density.let { dp -> remember(dp) { ViewerPull(PULL_DECIDES_DP * dp) } }
     val scope = rememberCoroutineScope()
 
     // side bars and cutouts in landscape, read from the activity window (the dialog window may report none)
@@ -2930,20 +2956,19 @@ internal fun PhotoViewer(
                     // the player takes every touch: a layer over it gives the clip the same swipes as a photo
                     VideoPage(uri, still = model, active = page == pager.currentPage, full = clipFull, onFull = { on, portrait -> setVideoFull(on, portrait) }, onTap = { shown -> showActions = shown }, onControls = { shown -> if (page == pager.currentPage) videoControls = shown }, gestures = Modifier.pointerInput(hit.id) {
                         detectVerticalDragGestures(
-                            onVerticalDrag = { change, amount ->
-                                change.consume()
-                                if (amount < 0 && dismiss.value == 0f) {
-                                    if (upBy.value == 0f) Haptics.tick(view, strong = false)
-                                    upBy.value -= amount
-                                }
-                                scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) }
-                            },
+                            onDragStart = { pull.start() },
+                                    onVerticalDrag = { change, amount ->
+                                        change.consume()
+                                        val was = pull.up
+                                        val down = pull.move(amount)
+                                        if (pull.up && !was) Haptics.tick(view, strong = false)
+                                        if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
+                                    },
                             onDragEnd = {
-                                if (dismiss.value == 0f && upBy.value > VIEWER_SWIPE_UP && !hit.pending) {
+                                if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) {
                                     Haptics.tick(view, strong = false)
                                     sheetFor = hit
                                 }
-                                upBy.value = 0f
                                 if (dismiss.value > closeAt) {
                                     Haptics.tick(view, strong = true)
                                     scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
@@ -2951,7 +2976,7 @@ internal fun PhotoViewer(
                                     scope.launch { dismiss.animateTo(0f, spring()) }
                                 }
                             },
-                            onDragCancel = { upBy.value = 0f; scope.launch { dismiss.animateTo(0f, spring()) } },
+                            onDragCancel = { scope.launch { dismiss.animateTo(0f, spring()) } },
                         )
                     }.graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f })
                 } else
@@ -3059,23 +3084,21 @@ internal fun PhotoViewer(
                             if (!zoomed) {
 
                                 detectVerticalDragGestures(
+                                    onDragStart = { pull.start() },
                                     onVerticalDrag = { change, amount ->
                                         change.consume()
-                                        if (amount < 0 && dismiss.value == 0f) {
-
-                                            if (upBy.value == 0f) Haptics.tick(view, strong = false)
-                                            upBy.value -= amount
-                                        }
-                                        scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) }
+                                        val was = pull.up
+                                        val down = pull.move(amount)
+                                        if (pull.up && !was) Haptics.tick(view, strong = false)
+                                        if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
                                     },
                                     onDragEnd = {
 
-                                        if (dismiss.value == 0f && upBy.value > VIEWER_SWIPE_UP && !hit.pending) {
+                                        if (pull.up && pull.far > VIEWER_SWIPE_UP && !hit.pending) {
 
                                             Haptics.tick(view, strong = false)
                                             sheetFor = hit
                                         }
-                                        upBy.value = 0f
                                         if (dismiss.value > closeAt) {
 
                                             Haptics.tick(view, strong = true)
@@ -3088,7 +3111,6 @@ internal fun PhotoViewer(
                                         }
                                     },
                                     onDragCancel = {
-                                        upBy.value = 0f
                                         scope.launch { dismiss.animateTo(0f, spring()) }
                                     },
                                 )
