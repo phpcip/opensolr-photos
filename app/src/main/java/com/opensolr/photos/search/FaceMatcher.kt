@@ -87,7 +87,8 @@ object FaceMatcher {
                 val s = score(vector, refs)
                 if (s >= best) { best = s; bestName = name }
             }
-            bestName?.let { name ->
+            // the people were read when the run began: one the owner took away or renamed since is not put back
+            bestName?.takeIf { cache.knowsPerson(it) }?.let { name ->
                 cache.setFacePerson(listOf(row.fid), name, sure = false, how = PhotoCache.HOW_AUTO)
                 taken += name.lowercase()
                 named += name
@@ -138,7 +139,8 @@ object FaceMatcher {
         val link = prefs.copyOrigins.firstOrNull { it.startsWith("$copyId|") } ?: return emptyList()
         prefs.copyOrigins = prefs.copyOrigins - link
         val originalId = link.substringAfter('|')
-        val source = cache.facesWithVectors(originalId).filter { it.first.person != null }
+        val off = cache.rejectedOn(originalId)
+        val source = cache.facesWithVectors(originalId).filter { it.first.person != null || it.first.fid in off }
         if (source.isEmpty()) return emptyList()
         val flags = cache.faceFlags(originalId)
         val copy = cache.facesWithVectors(copyId).filter { it.first.person == null }
@@ -153,9 +155,11 @@ object FaceMatcher {
             if (i in usedCopy || j in usedSource) continue
             usedCopy += i; usedSource += j
             val from = source[j].first
+            off[from.fid]?.forEach { cache.rejectFaces(listOf(copy[i].first.fid), it) }
+            if (from.person == null) continue
             val (sure, how) = flags[from.fid] ?: (true to PhotoCache.HOW_OWNER)
             cache.setFacePerson(listOf(copy[i].first.fid), from.person, sure = sure, how = how)
-            named += from.person!!
+            named += from.person
         }
         return named.distinctBy { it.lowercase() }
     }
@@ -176,7 +180,7 @@ object FaceMatcher {
         val rows = cache.facesOf(photoId)
         if (rows.size != 1 || rows[0].person != null) return
         val people = cache.doc(photoId)?.persons.orEmpty().distinctBy { it.lowercase() }
-        if (people.size == 1) cache.setFacePerson(listOf(rows[0].fid), people[0], sure = false, how = PhotoCache.HOW_LEARNED)
+        if (people.size == 1 && cache.rejectedOn(photoId)[rows[0].fid]?.contains(people[0].lowercase()) != true) cache.setFacePerson(listOf(rows[0].fid), people[0], sure = false, how = PhotoCache.HOW_LEARNED)
     }
 
     /** A person the photo already names is surely in it: this much likeness is enough to pick their face. */
@@ -192,10 +196,11 @@ object FaceMatcher {
         var bound = 0
         cache.openTaggedFaces(photoId).forEach { (id, names) ->
             val open = cache.facesWithVectors(id).filter { it.first.person == null }.toMutableList()
+            val refused = cache.rejectedOn(id)
             for (name in names) {
                 val (person, vectors) = refs[name.lowercase()] ?: continue
                 if (open.isEmpty()) break
-                val best = open.maxByOrNull { score(it.second, vectors) } ?: break
+                val best = open.filter { refused[it.first.fid]?.contains(name.lowercase()) != true }.maxByOrNull { score(it.second, vectors) } ?: continue
                 if (score(best.second, vectors) < BIND) continue
                 cache.setFacePerson(listOf(best.first.fid), person, sure = false, how = PhotoCache.HOW_LEARNED)
                 open.remove(best)

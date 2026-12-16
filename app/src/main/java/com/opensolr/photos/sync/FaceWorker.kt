@@ -40,7 +40,7 @@ class FaceWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // which files have faces kept under another id: one read, then only those are taken over
         val owners = cache.faceOwners()
         val adopted = local.values.filter { p -> owners[p.mediaId]?.any { it != p.id } == true && cache.adoptFaces(p.id, p.mediaId) }.map { it.id }
-        if (adopted.isNotEmpty()) { cache.queueActions(adopted, PhotoCache.ACTION_WORDS); SyncScheduler.runNow(ctx) }
+        if (adopted.isNotEmpty()) { cache.queueActions(adopted, PhotoCache.ACTION_WORDS, PhotoCache.FACES); SyncScheduler.runNow(ctx) }
         cache.dropFacesExcept(local.keys)
         // once: faces read on another phone (kept in the clone's documents) that earlier versions dropped come back
         val sp = ctx.getSharedPreferences("faces", Context.MODE_PRIVATE)
@@ -93,7 +93,7 @@ class FaceWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 val stored = cache.facesWithVectors(photo.id)
                 // the people found go on the photo; the faces reach the index with the same words path, in batches
                 FaceMatcher.autoName(cache, edits, photo.id, stored.map { it.first }, stored.map { it.second }, people)
-                cache.queueAction(photo.id, PhotoCache.ACTION_WORDS)
+                cache.queueAction(photo.id, PhotoCache.ACTION_WORDS, PhotoCache.FACES)
                 done++
                 _progress.value = Progress(true, done, total)
                 setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
@@ -120,7 +120,8 @@ class FaceWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (sp.getBoolean(FORGOTTEN, false)) return emptyList()
         val undo = cache.autoWords()
         cache.clearAllLearned()
-        cache.clearAutoNames()
+        // a new install guessed nothing: the names it just read from the index stay
+        if (undo.isNotEmpty()) cache.clearAutoNames()
         cache.clearAutoWords()
         undo.forEach { (id, names) ->
             val gone = names.map { it.lowercase() }.toSet()

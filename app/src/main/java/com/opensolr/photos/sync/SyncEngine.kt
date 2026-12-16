@@ -484,7 +484,7 @@ class SyncEngine(private val context: Context) {
             var onWay: kotlinx.coroutines.CoroutineScope? = null
             suspend fun progress(phase: String, file: String = "") = said.withLock { onProgress(Progress(phase, added + failed, maxOf(total, expected), file)) }
             // what Opensolr answered for photos and pages goes into the clone, each with its document
-            suspend fun keep(results: List<Pair<LocalPhoto, com.opensolr.photos.net.IngestResult?>>, placed: Set<String>) = books.withLock {
+            suspend fun keep(results: List<Pair<LocalPhoto, com.opensolr.photos.net.IngestResult?>>, placed: Set<String>, since: Long) = books.withLock {
                 val stored = ArrayList<String>(results.size)
                 cache.inTransaction {
                     results.forEach { (photo, result) ->
@@ -496,10 +496,9 @@ class SyncEngine(private val context: Context) {
                         stored += photo.id
                         cache.clearSkipped(photo.id)
 
-                        result.doc?.let { edits.storeDoc(photo.id, it, ownPlace = true) }
-                        cache.clearActions(listOf(photo.id))
-
                         if (photo.id in placed) cache.markPlacesSynced(listOf(photo.id))
+                        cache.settleAction(photo.id, since)
+                        result.doc?.let { edits.storeDoc(photo.id, it, ownPlace = true, read = true) }
                         cache.removeIncoming(listOf(photo.id))
                         if (result.words) {
                             cache.clearWordRetry(photo.id)
@@ -568,7 +567,7 @@ class SyncEngine(private val context: Context) {
                     // "" = the owner reset their wording: neither theirs nor the file's is sent any more
                     val cleared = edits?.meaning == ""
                     val meaning = if (cleared) null else edits?.meaning ?: xmp?.meaning
-                    var names = edits?.persons ?: xmp?.persons ?: emptyList()
+                    var names = edits?.persons ?: xmp?.persons?.let { named -> val off = cache.takenOff(photo.id); named.filter { it.lowercase() !in off } } ?: emptyList()
                     // the faces, read once here for a new or changed picture, go up with it and stay in the index
                     // a page of a document is not a photo of people: no faces are looked for in it
                     // the printed text, read here from the picture itself when the owner chose so; the server then reads it no more
@@ -615,7 +614,7 @@ class SyncEngine(private val context: Context) {
                             null
                         }
                         val answered = System.currentTimeMillis()
-                        if (results != null) keep(items.mapIndexed { k, item -> item.photo to results.getOrNull(k) }, placed.keys)
+                        if (results != null) keep(items.mapIndexed { k, item -> item.photo to results.getOrNull(k) }, placed.keys, started)
                         android.util.Log.i("OpensolrSync", "batch of ${items.size}: read ${readIn} ms, sent and answered ${answered - asked} ms, kept ${System.currentTimeMillis() - answered} ms")
 
                     }
@@ -638,6 +637,7 @@ class SyncEngine(private val context: Context) {
                 repeat(PDF_ROUNDS) {
                     if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
                     val pages = HashMap<String, LinkedHashMap<String, LocalPhoto>>()
+                    val since = System.currentTimeMillis()
                     val items = left.mapNotNull { all ->
                         // another phone may have had the very same file indexed a moment ago
                         val taken = takeFromIndex(solr, all)
@@ -672,7 +672,7 @@ class SyncEngine(private val context: Context) {
                                 val waiting = pages[item.parentId] ?: HashMap()
                                 val got = results.mapNotNull { r -> r?.doc?.optString("id")?.let { id -> waiting.remove(id)?.let { it to r } } }
                                 answered += got.size
-                                keep(got, emptySet())
+                                keep(got, emptySet(), since)
                                 progress(phase, item.file.fileName)
                                 if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
                             }, onRefused = { item, why ->
@@ -832,9 +832,11 @@ class SyncEngine(private val context: Context) {
             if (movedAway) runCatching { com.opensolr.photos.storage.Deletions.push(context) }
 
             try {
-                edits.sendWords { done, all ->
+                val sentWords = edits.sendWords { done, all ->
                     onProgress(Progress(AppText.s(R.string.sy_saving_words, Actions.formatCount(done.toLong()), Actions.formatCount(all.toLong())), done, all))
                 }
+                // searchable and counted at once, here and on the other devices
+                if (sentWords > 0) { solr.commit(); prefs.facetsJson = null }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1283,7 +1285,7 @@ class SyncEngine(private val context: Context) {
             val ours = hashes.getOrPut(photo.absolutePath) { PhotoReader.fileMd5(context, photo) }
             val same = theirs == ours || (photo.kind == com.opensolr.photos.media.Kind.VIDEO && theirs == PhotoReader.fileMd5(context, photo.uri))
             if (!same) continue
-            edits.storeDoc(photo.id, d, indexedAt = Actions.solrDateMillis(d.optString("indexed_at")) ?: System.currentTimeMillis())
+            edits.storeDoc(photo.id, d, indexedAt = Actions.solrDateMillis(d.optString("indexed_at")) ?: System.currentTimeMillis(), read = true)
             cache.relocateDoc(photo.id, photo.mediaId, photo.absolutePath)
             cache.clearActions(listOf(photo.id))
             cache.removeIncoming(listOf(photo.id))
@@ -1487,11 +1489,15 @@ class SyncEngine(private val context: Context) {
         val file = runCatching { PhotoReader.xmpWordsIn(context, photo) }.getOrNull() ?: return
         val had = cache.getEdits(photo.id)
         val tags = ((had?.tags ?: doc.tags) + file.tags.orEmpty()).distinctBy { it.lowercase() }
-        val persons = ((had?.persons ?: doc.persons) + file.persons).distinctBy { it.lowercase() }
+        val off = cache.takenOff(photo.id)
+        val persons = ((had?.persons ?: doc.persons) + file.persons.filter { it.lowercase() !in off }).distinctBy { it.lowercase() }
         val meaning = had?.meaning ?: file.meaning?.takeIf { doc.meaning.isNullOrBlank() }
-        if (tags.size != (had?.tags ?: doc.tags).size || persons.size != (had?.persons ?: doc.persons).size || (meaning != null && meaning != had?.meaning)) {
+        val what = (if (tags.size != (had?.tags ?: doc.tags).size) PhotoCache.TAGS else 0) or
+            (if (persons.size != (had?.persons ?: doc.persons).size) PhotoCache.PERSONS else 0) or
+            (if (meaning != null && meaning != had?.meaning) PhotoCache.MEANING else 0)
+        if (what != 0) {
             cache.putEdits(photo.id, PhotoCache.Edits(tags, meaning, persons))
-            cache.queueAction(photo.id, PhotoCache.ACTION_WORDS)
+            cache.queueAction(photo.id, PhotoCache.ACTION_WORDS, what)
         }
         if (cache.setPlaces(listOf(photo.id)).isEmpty() && doc.json?.contains("\"location\"") != true) {
             PhotoReader.readMetadata(context, photo).let { m ->

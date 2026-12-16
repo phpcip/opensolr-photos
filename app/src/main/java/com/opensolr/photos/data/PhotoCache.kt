@@ -231,6 +231,18 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
             db.execSQL("UPDATE faces SET how = 1 WHERE person IS NOT NULL AND sure = 1")
             db.execSQL("UPDATE faces SET how = 2 WHERE person IS NOT NULL AND sure = 0")
         }
+        if (oldVersion < 40) {
+            addColumnIfMissing(db, "actions", "what", "INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE actions SET what = $EVERYTHING")
+            addColumnIfMissing(db, "face_rejects", "sent", "INTEGER NOT NULL DEFAULT 0")
+            // the owner's words as this phone last wrote them follow what any phone changed since
+            for (docs in listOf("docs", "parked_docs")) db.execSQL(
+                "UPDATE edits SET tags_json = (SELECT COALESCE(d.tags_json, '[]') FROM $docs d WHERE d.id = edits.id), " +
+                    "persons_json = CASE WHEN persons_json IS NULL THEN NULL ELSE (SELECT COALESCE(d.persons_json, '[]') FROM $docs d WHERE d.id = edits.id) END, " +
+                    "meaning = CASE WHEN COALESCE(meaning, '') = '' THEN meaning ELSE COALESCE((SELECT NULLIF(d.meaning, '') FROM $docs d WHERE d.id = edits.id), meaning) END " +
+                    "WHERE id IN (SELECT id FROM $docs) AND id NOT IN (SELECT id FROM actions)"
+            )
+        }
     }
 
     private fun backfillLabelsAndModel(db: SQLiteDatabase) {
@@ -1394,11 +1406,13 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         writableDatabase.execSQL("UPDATE face_scanned SET size_bytes = -1")
     }
 
-    private fun boxOverlap(a: FaceRow, b: com.opensolr.photos.media.FaceEngine.Face): Float {
-        val x1 = maxOf(a.x, b.x); val y1 = maxOf(a.y, b.y)
-        val x2 = minOf(a.x + a.w, b.x + b.w); val y2 = minOf(a.y + a.h, b.y + b.h)
+    private fun boxOverlap(a: FaceRow, b: com.opensolr.photos.media.FaceEngine.Face): Float = boxOverlap(a, b.x, b.y, b.w, b.h)
+
+    private fun boxOverlap(a: FaceRow, x: Float, y: Float, w: Float, h: Float): Float {
+        val x1 = maxOf(a.x, x); val y1 = maxOf(a.y, y)
+        val x2 = minOf(a.x + a.w, x + w); val y2 = minOf(a.y + a.h, y + h)
         val inter = maxOf(0f, x2 - x1) * maxOf(0f, y2 - y1)
-        val union = a.w * a.h + b.w * b.h - inter
+        val union = a.w * a.h + w * h - inter
         return if (union > 0f) inter / union else 0f
     }
 
@@ -1487,7 +1501,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         val rows = facesWithVectors(photoId)
         val flags = faceFlags(photoId)
         if (rows.isEmpty() && !faceScanned(photoId, sizeBytes)) return null
-        return FaceStore.encode(sizeBytes, com.opensolr.photos.media.FaceEngine.VERSION, rows, flags)
+        return FaceStore.encode(sizeBytes, com.opensolr.photos.media.FaceEngine.VERSION, rows, flags, refusedNames(photoId))
     }
 
     /** Each face of the photo: whether its name is sure, and who gave it. */
@@ -1540,14 +1554,24 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // what the owner said here about these faces and the index does not know yet stays with them
+            val kept = ArrayList<Triple<FaceRow, String, Int>>()
+            db.rawQuery("SELECT f.x, f.y, f.w, f.h, r.person, r.sent FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE f.photo_id = ?", arrayOf(photoId)).use { c ->
+                while (c.moveToNext()) kept += Triple(FaceRow(0, photoId, mediaId, c.getFloat(0), c.getFloat(1), c.getFloat(2), c.getFloat(3), null), c.getString(4), c.getInt(5))
+            }
+            db.execSQL("DELETE FROM face_rejects WHERE fid IN (SELECT fid FROM faces WHERE photo_id = ?)", arrayOf(photoId))
             db.delete("faces", "photo_id = ?", arrayOf(photoId))
             stored.faces.forEach { f ->
-                db.insert("faces", null, ContentValues().apply {
+                val fid = db.insert("faces", null, ContentValues().apply {
                     put("photo_id", photoId); put("media_id", mediaId); put("x", f.x); put("y", f.y); put("w", f.w); put("h", f.h); put("score", f.score)
                     put("vec", toBytes(f.vector))
                     if (f.person == null) putNull("person") else put("person", f.person)
                     put("sure", if (f.sure) 1 else 0); put("how", f.how)
                 })
+                f.not?.forEach { name -> if (!name.equals(f.person, ignoreCase = true)) refuse(db, fid, name, REFUSED_SENT) }
+                kept.forEach { (was, name, sent) ->
+                    if ((f.not == null || sent == REFUSED_UNSENT) && !name.equals(f.person, ignoreCase = true) && boxOverlap(was, f.x, f.y, f.w, f.h) > 0.5f) refuse(db, fid, name, sent)
+                }
             }
             db.insertWithOnConflict("face_scanned", null, ContentValues().apply {
                 put("photo_id", photoId); put("size_bytes", stored.sizeBytes); put("faces", stored.faces.size)
@@ -1585,7 +1609,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
             return
         }
         db.execSQL("UPDATE faces SET person = NULL, sure = 1, how = $HOW_OWNER WHERE person = ? COLLATE NOCASE", arrayOf(person))
-        db.delete("face_rejects", "person = ? COLLATE NOCASE", arrayOf(person))
+        forgetRefusals(person)
         db.delete("auto_words", "person = ? COLLATE NOCASE", arrayOf(person))
     }
 
@@ -1599,10 +1623,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         if (photoIds == null) {
             db.execSQL("UPDATE faces SET person = ? WHERE person = ? COLLATE NOCASE", arrayOf(to, person))
             if (same) return
-            for (table in listOf("face_rejects", "auto_words")) {
-                db.execSQL("UPDATE OR IGNORE $table SET person = ? WHERE person = ?", arrayOf(to, person))
-                db.delete(table, "person = ?", arrayOf(person))
-            }
+            moveRefusals(person, to)
+            db.execSQL("UPDATE OR IGNORE auto_words SET person = ? WHERE person = ?", arrayOf(to, person))
+            db.delete("auto_words", "person = ?", arrayOf(person))
             db.execSQL("DELETE FROM face_rejects WHERE person = ? AND fid IN (SELECT fid FROM faces WHERE person = ? COLLATE NOCASE)", arrayOf(to, to))
             return
         }
@@ -1619,23 +1642,47 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     }
 
     /**
-     * The names another device put on this photo's faces, as its document in the index has them, go on the same faces here:
-     * a person renamed or taken off there is so on this phone too, and is not recognised again under the old name.
+     * The names another device put on this photo's faces, and the people it said they are not, as its document in the index
+     * has them, go on the same faces here: a person renamed or taken off there is so on this phone too, and is not recognised
+     * again. [waiting]: the owner changed faces of this photo here and they are still to go up, so only what was refused is
+     * taken. Returns the names that became another one, old to new.
      */
-    fun takeFaceNames(photoId: String, stored: FaceStore.Stored, persons: List<String>) {
+    fun takeFaceNames(photoId: String, stored: FaceStore.Stored, persons: List<String>, waiting: Boolean = false): List<Pair<String, String>> {
         val rows = facesOf(photoId)
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return emptyList()
         val flags = faceFlags(photoId)
+        val refused = refusedNames(photoId)
         val had by lazy { doc(photoId)?.persons.orEmpty() }
+        val db = writableDatabase
+        val renamed = ArrayList<Pair<String, String>>()
         rows.forEach { row ->
             val f = stored.faces.firstOrNull { s -> near(s.x, row.x) && near(s.y, row.y) && near(s.w, row.w) && near(s.h, row.h) } ?: return@forEach
+            val not = f.not.orEmpty()
+            val offHere = row.person != null && not.any { it.equals(row.person, ignoreCase = true) }
+            if (waiting) {
+                if (offHere && flags[row.fid]?.second != HOW_OWNER) setFacePerson(listOf(row.fid), null)
+                not.filter { !it.equals(row.person, ignoreCase = true) || flags[row.fid]?.second != HOW_OWNER }.forEach { refuse(db, row.fid, it, REFUSED_SENT) }
+                return@forEach
+            }
+            if (f.not != null) {
+                val known = refused[row.fid].orEmpty()
+                known.filter { k -> not.none { it.equals(k, ignoreCase = true) } }
+                    .forEach { db.delete("face_rejects", "fid = ? AND person = ? AND sent != $REFUSED_UNSENT", arrayOf(row.fid.toString(), it)) }
+                not.forEach { refuse(db, row.fid, it, REFUSED_SENT) }
+            }
             if (f.person == row.person) return@forEach
             // a label this phone gave by itself, never told: it stays while the photo still names that person
-            if (f.person == null && flags[row.fid]?.second != HOW_OWNER && persons.any { it.equals(row.person, ignoreCase = true) }) return@forEach
+            if (f.person == null && !offHere && flags[row.fid]?.second != HOW_OWNER && persons.any { it.equals(row.person, ignoreCase = true) }) return@forEach
             setFacePerson(listOf(row.fid), f.person, f.sure, f.how)
+            val was = row.person ?: return@forEach
+            if (f.person != null) {
+                if (!offHere && !f.person.equals(was, ignoreCase = true)) renamed += was to f.person
+                return@forEach
+            }
             // the photo named them until now: taken off by the owner, so not put back by this phone
-            if (f.person == null && row.person != null && had.any { it.equals(row.person, ignoreCase = true) } && persons.none { it.equals(row.person, ignoreCase = true) }) rejectFaces(listOf(row.fid), row.person)
+            if (!offHere && had.any { it.equals(was, ignoreCase = true) } && persons.none { it.equals(was, ignoreCase = true) }) refuse(db, row.fid, was, REFUSED_HERE)
         }
+        return renamed
     }
 
     /** The people the owner said are not on these faces, in lower case, per face of the photo. */
@@ -1647,9 +1694,85 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
+    /** The people the owner said are not on these faces, as written, per face of the photo. */
+    private fun refusedNames(photoId: String): Map<Long, List<String>> {
+        val out = HashMap<Long, MutableList<String>>()
+        readableDatabase.rawQuery("SELECT r.fid, r.person FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE f.photo_id = ?", arrayOf(photoId)).use { c ->
+            while (c.moveToNext()) out.getOrPut(c.getLong(0)) { ArrayList() } += c.getString(1)
+        }
+        return out
+    }
+
+    private fun refuse(db: SQLiteDatabase, fid: Long, person: String, sent: Int) {
+        db.execSQL("INSERT OR IGNORE INTO face_rejects (fid, person, sent) VALUES (?, ?, ?)", arrayOf<Any>(fid, person, sent))
+        // the index has it now, or the owner said it themself where it was only drawn from elsewhere
+        if (sent == REFUSED_SENT) db.execSQL("UPDATE face_rejects SET sent = $REFUSED_SENT WHERE fid = ? AND person = ?", arrayOf<Any>(fid, person))
+        else if (sent == REFUSED_UNSENT) db.execSQL("UPDATE face_rejects SET sent = $REFUSED_UNSENT WHERE fid = ? AND person = ? AND sent = $REFUSED_HERE", arrayOf<Any>(fid, person))
+    }
+
     /** A name that is on no photo and no face starts anew: what was refused for it before is forgotten. */
     fun freshName(person: String) {
-        if (idsWithPerson(person).isEmpty()) writableDatabase.delete("face_rejects", "person = ? COLLATE NOCASE", arrayOf(person))
+        if (idsWithPerson(person).isEmpty()) forgetRefusals(person)
+    }
+
+    /** Nothing is refused for [person] any more, here and, with the next sync, in the index. */
+    private fun forgetRefusals(person: String) {
+        val told = ArrayList<String>()
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT f.photo_id FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE r.person = ? AND r.sent = $REFUSED_SENT AND f.photo_id IN (SELECT id FROM docs)", arrayOf(person),
+        ).use { c -> while (c.moveToNext()) told += c.getString(0) }
+        writableDatabase.delete("face_rejects", "person = ?", arrayOf(person))
+        queueActions(told, ACTION_WORDS, FACES)
+    }
+
+    /** What was refused for [person] is refused for [to], their name from now on. */
+    fun moveRefusals(person: String, to: String) {
+        val db = writableDatabase
+        db.execSQL("UPDATE OR IGNORE face_rejects SET person = ?, sent = CASE sent WHEN $REFUSED_HERE THEN sent ELSE $REFUSED_UNSENT END WHERE person = ?", arrayOf(to, person))
+        db.delete("face_rejects", "person = ?", arrayOf(person))
+        db.execSQL("DELETE FROM face_rejects WHERE person = ? AND fid IN (SELECT fid FROM faces WHERE person = ? COLLATE NOCASE)", arrayOf(to, to))
+    }
+
+    /** The owner put [person] on this photo: a face of it may be theirs again, unless one already is. */
+    fun mayBeAgain(photoId: String, person: String) {
+        writableDatabase.execSQL(
+            "DELETE FROM face_rejects WHERE person = ? AND fid IN (SELECT fid FROM faces WHERE photo_id = ?) " +
+                "AND NOT EXISTS (SELECT 1 FROM faces WHERE photo_id = ? AND person = ? COLLATE NOCASE)",
+            arrayOf(person, photoId, photoId, person),
+        )
+    }
+
+    /** People taken off this photo's faces who are not on the photo: the names its file still carries do not bring them back. */
+    fun takenOff(photoId: String): Set<String> {
+        val off = refusedNames(photoId).values.flatten().mapTo(HashSet()) { it.lowercase() }
+        if (off.isEmpty()) return off
+        facesOf(photoId).forEach { f -> f.person?.let { off -= it.lowercase() } }
+        doc(photoId)?.persons?.forEach { off -= it.lowercase() }
+        return off
+    }
+
+    /** Whether [person] is still a name the owner gave to some face. */
+    fun knowsPerson(person: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM faces WHERE person = ? AND sure = 1 LIMIT 1", arrayOf(person)).use { it.moveToFirst() }
+
+    /** Photos with something refused that the index does not know yet wait to be sent. */
+    fun queueRefusals() {
+        val ids = ArrayList<String>()
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT f.photo_id FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE r.sent = $REFUSED_UNSENT AND f.photo_id IN (SELECT id FROM docs)", null,
+        ).use { c -> while (c.moveToNext()) ids += c.getString(0) }
+        queueActions(ids, ACTION_WORDS, FACES)
+    }
+
+    /** The refusals of [photoId] still to go up, by row. */
+    fun unsentRefusals(photoId: String): List<Long> {
+        val out = ArrayList<Long>()
+        readableDatabase.rawQuery("SELECT r.rowid FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE r.sent = $REFUSED_UNSENT AND f.photo_id = ?", arrayOf(photoId)).use { c -> while (c.moveToNext()) out += c.getLong(0) }
+        return out
+    }
+
+    fun refusalsSent(rows: Collection<Long>) = rows.chunked(DELETE_BATCH).forEach { batch ->
+        writableDatabase.execSQL("UPDATE face_rejects SET sent = $REFUSED_SENT WHERE rowid IN (${batch.joinToString(",")})")
     }
 
     private fun near(a: Float, b: Float) = kotlin.math.abs(a - b) < 0.001f
@@ -1772,7 +1895,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         db.beginTransaction()
         try {
             fids.forEach { fid ->
-                db.insertWithOnConflict("face_rejects", null, ContentValues().apply { put("fid", fid); put("person", person) }, SQLiteDatabase.CONFLICT_IGNORE)
+                refuse(db, fid, person, REFUSED_UNSENT)
             }
             db.setTransactionSuccessful()
         } finally {
@@ -2276,12 +2399,14 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return tags to persons
     }
 
-    fun queueAction(id: String, kind: String) {
+    /** [what]: the owner's words or faces changed here, added to what already waits on this photo. */
+    fun queueAction(id: String, kind: String, what: Int = 0) {
         val winner = winningAction(actionOf(id), kind)
         val values = ContentValues().apply {
             put("id", id)
             put("kind", winner)
             put("at", System.currentTimeMillis())
+            put("what", what or changesOf(id))
         }
         writableDatabase.insertWithOnConflict("actions", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -2297,23 +2422,24 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         }
     }
 
-    fun queueActions(ids: Collection<String>, kind: String) {
+    fun queueActions(ids: Collection<String>, kind: String, what: Int = 0) {
         if (ids.isEmpty()) return
-        val current = HashMap<String, String>()
-        readableDatabase.query("actions", arrayOf("id", "kind"), null, null, null, null, null).use { c ->
-            while (c.moveToNext()) current[c.getString(0)] = c.getString(1)
+        val current = HashMap<String, Pair<String, Int>>()
+        readableDatabase.query("actions", arrayOf("id", "kind", "what"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) current[c.getString(0)] = c.getString(1) to c.getInt(2)
         }
         val now = System.currentTimeMillis()
         val db = writableDatabase
         db.beginTransaction()
         try {
 
-            db.compileStatement("INSERT OR REPLACE INTO actions (id, kind, at) VALUES (?, ?, ?)").use { statement ->
+            db.compileStatement("INSERT OR REPLACE INTO actions (id, kind, at, what) VALUES (?, ?, ?, ?)").use { statement ->
                 ids.forEach { id ->
                     statement.clearBindings()
                     statement.bindString(1, id)
-                    statement.bindString(2, winningAction(current[id], kind))
+                    statement.bindString(2, winningAction(current[id]?.first, kind))
                     statement.bindLong(3, now)
+                    statement.bindLong(4, (what or (current[id]?.second ?: 0)).toLong())
                     statement.executeInsert()
                 }
             }
@@ -2336,11 +2462,31 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         }
     }
 
+    /** What the owner changed on [id] that is still to go up. */
+    fun changesOf(id: String): Int =
+        readableDatabase.query("actions", arrayOf("what"), "id = ?", arrayOf(id), null, null, null, "1").use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    /** [id] was written as it stood at [since]: nothing waits on it any more, except what the owner changed after that. */
+    fun settleAction(id: String, since: Long) {
+        val db = writableDatabase
+        db.execSQL("DELETE FROM actions WHERE id = ? AND at < ?", arrayOf<Any>(id, since))
+        val left = "kind = '$ACTION_INDEX' AND id = ?"
+        db.execSQL("UPDATE actions SET kind = '$ACTION_WORDS' WHERE $left AND (what != 0 OR id IN (SELECT id FROM set_places WHERE synced = 0))", arrayOf(id))
+        db.execSQL("DELETE FROM actions WHERE $left", arrayOf(id))
+    }
+
     fun actions(kind: String, limit: Int = 100000): List<String> {
         val out = ArrayList<String>()
         readableDatabase.query("actions", arrayOf("id"), "kind = ?", arrayOf(kind), null, null, "at ASC", limit.toString()).use { c ->
             while (c.moveToNext()) out += c.getString(0)
         }
+        return out
+    }
+
+    /** Photos whose words, place or faces wait to be sent, each with when that was asked for last, the oldest first. */
+    fun waitingWords(): Map<String, Long> {
+        val out = LinkedHashMap<String, Long>()
+        readableDatabase.query("actions", arrayOf("id", "at"), "kind = ?", arrayOf(ACTION_WORDS), null, null, "at ASC").use { c -> while (c.moveToNext()) out[c.getString(0)] = c.getLong(1) }
         return out
     }
 
@@ -2358,9 +2504,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     fun dropRereads() = inTransaction {
         val known = "kind = '$ACTION_INDEX' AND id IN (SELECT id FROM docs WHERE json IS NOT NULL)"
         writableDatabase.execSQL(
-            "UPDATE actions SET kind = '$ACTION_WORDS' WHERE $known AND (" +
-                "id IN (SELECT e.id FROM edits e JOIN docs d ON d.id = e.id WHERE e.updated > d.indexed_at) OR " +
-                "id IN (SELECT id FROM set_places WHERE synced = 0))"
+            "UPDATE actions SET kind = '$ACTION_WORDS' WHERE $known AND (what != 0 OR id IN (SELECT id FROM set_places WHERE synced = 0))"
         )
         writableDatabase.execSQL("DELETE FROM actions WHERE $known")
     }
@@ -2427,6 +2571,17 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
             put("updated", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("edits", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** The owner's words of [id] as the index has them now, except what still waits here ([waiting]). */
+    fun settleEdits(id: String, tags: List<String>, persons: List<String>, meaning: String?, waiting: Int) {
+        val had = getEdits(id) ?: return
+        val now = Edits(
+            if (waiting and TAGS != 0) had.tags else tags,
+            if (waiting and MEANING != 0 || had.meaning.isNullOrEmpty() || meaning.isNullOrBlank()) had.meaning else meaning,
+            if (waiting and PERSONS != 0 || had.persons == null) had.persons else persons,
+        )
+        if (now != had) putEdits(id, now)
     }
 
     private fun readEdits(cursor: android.database.Cursor, offset: Int = 0): Edits {
@@ -2544,7 +2699,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     companion object {
         private const val NAME = "photo_cache.db"
-        private const val VERSION = 39
+        private const val VERSION = 40
 
         @Volatile private var shared: PhotoCache? = null
 
@@ -2603,7 +2758,14 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
         private const val DOCS_PLACE_INDEX = "CREATE INDEX IF NOT EXISTS docs_place ON docs (country, city)"
 
-        private const val ACTIONS_TABLE = "CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)"
+        private const val ACTIONS_TABLE = "CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, what INTEGER NOT NULL DEFAULT 0)"
+
+        /** What the owner changed on a waiting photo: only that travels, the rest is as the index has it. */
+        const val TAGS = 1
+        const val PERSONS = 2
+        const val MEANING = 4
+        const val FACES = 8
+        const val EVERYTHING = TAGS or PERSONS or MEANING or FACES
 
         const val ACTION_INDEX = "index"
 
@@ -2627,7 +2789,11 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         private const val PARKED_WORDS_TABLE = "CREATE TABLE IF NOT EXISTS parked_words (id TEXT NOT NULL, kind TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (id, kind, word))"
         private const val PARKED_COLUMNS = "id, size_bytes, indexed_at, taken_at, tags_json, persons_json, meaning, ocr, city, country, json, modified, taken_ms, embed_model, file_hash, region, folder, camera, camera_model"
         private const val FACES_TABLE = "CREATE TABLE IF NOT EXISTS faces (fid INTEGER PRIMARY KEY AUTOINCREMENT, photo_id TEXT NOT NULL, media_id INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, score REAL NOT NULL, vec BLOB NOT NULL, person TEXT, sure INTEGER NOT NULL DEFAULT 1, how INTEGER NOT NULL DEFAULT 0)"
-        private const val FACE_REJECTS_TABLE = "CREATE TABLE IF NOT EXISTS face_rejects (fid INTEGER NOT NULL, person TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (fid, person))"
+        private const val FACE_REJECTS_TABLE = "CREATE TABLE IF NOT EXISTS face_rejects (fid INTEGER NOT NULL, person TEXT NOT NULL COLLATE NOCASE, sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (fid, person))"
+        /** Where a refusal is: only on this phone and still to go up, in the index, or drawn here from a name gone elsewhere. */
+        private const val REFUSED_UNSENT = 0
+        private const val REFUSED_SENT = 1
+        private const val REFUSED_HERE = 2
         private const val FACE_SCANNED_TABLE = "CREATE TABLE IF NOT EXISTS face_scanned (photo_id TEXT PRIMARY KEY NOT NULL, size_bytes INTEGER NOT NULL, faces INTEGER NOT NULL)"
         /** People the matcher put on photos by itself: taken off again when the people are learned anew. */
         private const val AUTO_WORDS_TABLE = "CREATE TABLE IF NOT EXISTS auto_words (photo_id TEXT NOT NULL, person TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY (photo_id, person))"

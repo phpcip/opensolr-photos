@@ -192,6 +192,8 @@ data class UiState(
     val editError: String? = null,
 
     val bulkTagging: Boolean = false,
+    /** How many bulk changes (tags, a name replaced or removed) were saved since the app started. */
+    val bulkTagSaved: Int = 0,
 
     val bulkTagDone: Int = 0,
     val bulkTagTotal: Int = 0,
@@ -318,7 +320,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showResynced()
         // what another device changed or deleted reached this phone: the list on screen is read again
         viewModelScope.launch {
-            com.opensolr.photos.data.CloneChanges.tick.drop(1).collect { refreshLocalQuietly() }
+            com.opensolr.photos.data.CloneChanges.tick.drop(1).collect { refreshLocalQuietly(); refreshFacetsIfNeeded() }
         }
         // settings changed on another phone of the account reached this one: the screens take them
         viewModelScope.launch {
@@ -561,7 +563,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // only this phone's own file is read: another phone's media id must never be opened
         val media = com.opensolr.photos.storage.LocalFiles.mediaId(hit.id)
             ?: hit.mediaId.takeIf { !com.opensolr.photos.storage.LocalFiles.ready.value && !com.opensolr.photos.storage.CloudFiles.has(hit.id) } ?: 0L
-        if (photoCache.adoptFaces(hit.id, media)) { photoCache.queueAction(hit.id, com.opensolr.photos.data.PhotoCache.ACTION_WORDS); SyncScheduler.runNow(context) }
+        if (photoCache.adoptFaces(hit.id, media)) { photoCache.queueAction(hit.id, com.opensolr.photos.data.PhotoCache.ACTION_WORDS, PhotoCache.FACES); SyncScheduler.runNow(context) }
         // faces another phone read come with the clone's document
         photoCache.importFacesFromClone(hit.id, media)
         if (!photoCache.faceScanned(hit.id, hit.sizeBytes) && media > 0) {
@@ -592,15 +594,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() }
         viewModelScope.launch {
             val people = withContext(Dispatchers.IO) {
-                if (clean != null) photoCache.freshName(clean)
-                photoCache.setFacePerson(listOf(face.fid), clean)
-                val had = photoCache.doc(hit.id)?.persons ?: hit.persons.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-                val old = face.person
-                val stillThere = old != null && photoCache.facesOf(hit.id).any { it.fid != face.fid && it.person.equals(old, ignoreCase = true) }
-                val next = (had.filterNot { old != null && !stillThere && it.equals(old, ignoreCase = true) } + listOfNotNull(clean))
-                    .distinctBy { it.lowercase() }
-                edits.queueForAll(listOf(hit.id), null, false, next, true)
-                next
+                photoCache.inTransaction {
+                    if (clean != null) photoCache.freshName(clean)
+                    val old = photoCache.facesOf(hit.id).firstOrNull { it.fid == face.fid }?.person ?: face.person
+                    photoCache.setFacePerson(listOf(face.fid), clean)
+                    // the owner says it is not them: recognition does not say otherwise again, on any phone
+                    if (old != null && !old.equals(clean, ignoreCase = true)) photoCache.rejectFaces(listOf(face.fid), old)
+                    val had = photoCache.doc(hit.id)?.persons ?: hit.persons.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    val stillThere = old != null && photoCache.facesOf(hit.id).any { it.fid != face.fid && it.person.equals(old, ignoreCase = true) }
+                    val next = (had.filterNot { old != null && !stillThere && it.equals(old, ignoreCase = true) } + listOfNotNull(clean))
+                        .distinctBy { it.lowercase() }
+                    edits.queueForAll(listOf(hit.id), null, false, next, true)
+                    photoCache.queueAction(hit.id, PhotoCache.ACTION_WORDS, PhotoCache.FACES)
+                    next
+                }
             }
             onSaved()
             searches.clearCache()
@@ -648,9 +655,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 photoCache.setFacePerson(yes.map { it.fid }, review.person)
                 photoCache.rejectFaces(no.map { it.fid }, review.person)
                 if (yes.isNotEmpty()) edits.queueForAll(yes.map { it.photoId }.distinct(), null, false, listOf(review.person), false)
+                photoCache.queueActions(yes.map { it.photoId }.distinct(), PhotoCache.ACTION_WORDS, PhotoCache.FACES)
             }
             onSaved()
-            if (yes.isEmpty()) return@launch
+            if (yes.isEmpty()) { if (no.isNotEmpty()) SyncScheduler.runNow(context); return@launch }
             searches.clearCache()
             val ids = yes.map { it.photoId }.toSet()
             _state.update { s ->
@@ -1182,6 +1190,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val filters = if (!selected && name in s.filters.values("persons_ss")) s.filters.toggled("persons_ss", name) else s.filters
                     s.copy(
                         bulkTagging = false,
+                        bulkTagSaved = s.bulkTagSaved + 1,
                         facets = facets,
                         filters = filters,
                         hits = s.hits.map { hit ->
@@ -1234,6 +1243,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     s.copy(
                         bulkTagging = false,
+                        bulkTagSaved = s.bulkTagSaved + 1,
                         facets = facets,
                         filters = filters,
                         hits = s.hits.map { hit ->
@@ -1282,6 +1292,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { s ->
                     s.copy(
                         bulkTagging = false,
+                        bulkTagSaved = s.bulkTagSaved + 1,
                         selecting = false,
                         selectedIds = emptySet(),
                         selectedOffscreen = emptyMap(),
@@ -3286,6 +3297,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // a sync that wrote anything means what is on screen is now behind: read it again
         if (wrote && _state.value.screen == Screen.Search) refresh()
         else if (report != null && report.added > 0 && _state.value.screen == Screen.Search) refresh()
+        refreshFacetsIfNeeded()
     }
 
     private fun signedOut(message: String? = null) {

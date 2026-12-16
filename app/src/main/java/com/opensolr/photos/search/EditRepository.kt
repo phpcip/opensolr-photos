@@ -22,25 +22,43 @@ class EditRepository(private val context: Context) {
         val clean = tags.distinctWords()
         val names = persons?.distinctWords()
         val wording = meaning?.trim()?.take(com.opensolr.photos.media.PhotoReader.MEANING_MAX_CHARS)?.takeIf { it.isNotEmpty() }
-        // no new wording: the owner's earlier one stays. A reset stores "" - the mark that the photo
-        // takes no wording from the file either, until the owner writes one again
-        val kept = wording ?: if (resetWording) "" else cache.getEdits(id)?.meaning
-        cache.putEdits(id, PhotoCache.Edits(clean, kept, names))
-        cache.doc(id)?.let { doc ->
-            val finalNames = names ?: doc.persons
-            val finalMeaning = wording ?: doc.meaning
-            cache.putDoc(
-                doc.copy(
-                    tags = clean,
-                    persons = finalNames,
-                    meaning = finalMeaning,
-                    json = withWords(doc.json, clean, finalNames, finalMeaning),
+        cache.inTransaction {
+            val doc = cache.doc(id)
+            val edits = cache.getEdits(id)
+            var what = cache.changesOf(id)
+            if (doc == null || clean != doc.tags) what = what or PhotoCache.TAGS
+            if (names != null && names != (doc?.persons ?: edits?.persons)) what = what or PhotoCache.PERSONS
+            if (wording != null && wording != doc?.meaning) what = what or PhotoCache.MEANING
+            // no new wording: the owner's earlier one stays. A reset stores "" - the mark that the photo
+            // takes no wording from the file either, until the owner writes one again
+            val kept = wording ?: if (resetWording) "" else edits?.meaning
+            if (names != null) facesFollow(id, doc?.persons ?: edits?.persons ?: emptyList(), names)
+            cache.putEdits(id, PhotoCache.Edits(clean, kept, names))
+            doc?.let {
+                val finalNames = names ?: doc.persons
+                val finalMeaning = wording ?: doc.meaning
+                cache.putDoc(
+                    doc.copy(
+                        tags = clean,
+                        persons = finalNames,
+                        meaning = finalMeaning,
+                        json = withWords(doc.json, clean, finalNames, finalMeaning),
+                    )
                 )
-            )
+            }
+            // after a reset the photo is read again: its old wording must not be written back over what the read produced
+            if (resetWording) {
+                what = what and PhotoCache.MEANING.inv()
+                cache.clearActions(listOf(id))
+            }
+            if (what != 0) cache.queueAction(id, PhotoCache.ACTION_WORDS, what)
         }
-        // after a reset the photo is read again, which carries the tags and the names too: a words call
-        // on top of it would only write the old wording back over what the read produced
-        if (resetWording) cache.clearActions(listOf(id)) else cache.queueAction(id, PhotoCache.ACTION_WORDS)
+    }
+
+    /** Whoever the owner took off the photo leaves its faces too, for good; whoever they put on may be found on them again. */
+    private fun facesFollow(id: String, had: List<String>, now: List<String>) {
+        had.filter { h -> now.none { it.equals(h, ignoreCase = true) } }.forEach { cache.unnameFaces(it, listOf(id)) }
+        now.filter { n -> had.none { it.equals(n, ignoreCase = true) } }.forEach { cache.mayBeAgain(id, it) }
     }
 
     private fun withWords(json: String?, tags: List<String>, persons: List<String>, meaning: String?): String? {
@@ -80,6 +98,7 @@ class EditRepository(private val context: Context) {
                     personsReplace -> addNames
                     else -> (hadNames + addNames).distinctWords()
                 }
+                if (!auto && addNames != null) facesFollow(id, hadNames, finalNames)
                 cache.putEdits(id, PhotoCache.Edits(finalTags, edits?.meaning, finalNames))
                 doc?.let {
                     cache.putDoc(it.copy(tags = finalTags, persons = finalNames, json = withWords(it.json, finalTags, finalNames, it.meaning)))
@@ -89,7 +108,7 @@ class EditRepository(private val context: Context) {
             }
             onProgress(ids.size)
 
-            cache.queueActions(ids, PhotoCache.ACTION_WORDS)
+            cache.queueActions(ids, PhotoCache.ACTION_WORDS, (if (addTags != null) PhotoCache.TAGS else 0) or (if (addNames != null) PhotoCache.PERSONS else 0) or (if (auto) PhotoCache.FACES else 0))
         }
     }
 
@@ -109,7 +128,7 @@ class EditRepository(private val context: Context) {
                 if ((i + 1) % PROGRESS_EVERY == 0) onProgress(i + 1)
             }
             cache.unnameFaces(person, if (among == null) null else ids)
-            cache.queueActions(ids, PhotoCache.ACTION_WORDS)
+            cache.queueActions(ids, PhotoCache.ACTION_WORDS, PhotoCache.PERSONS or PhotoCache.FACES)
         }
         onProgress(ids.size)
         return ids
@@ -140,7 +159,7 @@ class EditRepository(private val context: Context) {
                 doc?.let { cache.putDoc(it.copy(persons = names, json = withWords(it.json, tags, names, it.meaning))) }
                 if ((i + 1) % PROGRESS_EVERY == 0) onProgress(i + 1)
             }
-            cache.queueActions(ids, PhotoCache.ACTION_WORDS)
+            cache.queueActions(ids, PhotoCache.ACTION_WORDS, PhotoCache.PERSONS or PhotoCache.FACES)
         }
         onProgress(ids.size)
         return Renamed(ids, already)
@@ -150,34 +169,45 @@ class EditRepository(private val context: Context) {
 
 
     suspend fun sendWords(onProgress: suspend (Int, Int) -> Unit = { _, _ -> }): Int {
-        val waiting = cache.actions(PhotoCache.ACTION_WORDS)
-        if (waiting.isEmpty()) return 0
-        val session = prefs.session ?: return 0
-        val connection = prefs.connection ?: return 0
+        // what the owner changes while this is sending goes up too, without waiting for another sync; nothing is tried twice
+        val tried = HashMap<String, Long>()
+        var written = 0
+        while (true) {
+            val looked = System.currentTimeMillis()
+            cache.queueRefusals()
+            val waiting = cache.waitingWords().filter { (id, at) -> tried[id] != at }
+            if (waiting.isEmpty()) { lookedAt = looked; return written }
+            tried += waiting
+            written += sendWaiting(waiting.keys.toList(), tried, onProgress) ?: return written
+        }
+    }
+
+    private suspend fun sendWaiting(waiting: List<String>, tried: HashMap<String, Long>, onProgress: suspend (Int, Int) -> Unit): Int? {
+        val session = prefs.session ?: return null
+        val connection = prefs.connection ?: return null
         var written = 0
         waiting.chunked(WORDS_BATCH).forEach { batch ->
 
+            val since = System.currentTimeMillis()
             val places = cache.setPlaces(batch).filterValues { !it.synced }
+            val refusals = HashMap<String, List<Long>>()
             val items = batch.map { id ->
-                val edits = cache.getEdits(id)
-
                 val doc = cache.doc(id)
-                // only what the owner changed travels; a photo queued for its place or its faces alone sends no
-                // words, so the server keeps its vector instead of making it again
+                // only what the owner changed here travels: everything else is as another phone may have left it
+                val what = cache.changesOf(id)
+                val edits = if (what and (PhotoCache.TAGS or PhotoCache.PERSONS or PhotoCache.MEANING) == 0) null else cache.getEdits(id)
+                if (what and PhotoCache.FACES != 0) refusals[id] = cache.unsentRefusals(id)
                 WordsItem(
                     id = id,
-                    tags = edits?.tags,
-                    persons = edits?.persons,
-                    meaning = edits?.meaning,
+                    tags = edits?.tags?.takeIf { what and PhotoCache.TAGS != 0 },
+                    persons = edits?.persons?.takeIf { what and PhotoCache.PERSONS != 0 },
+                    meaning = edits?.meaning?.takeIf { what and PhotoCache.MEANING != 0 && it.isNotEmpty() },
                     fileHash = doc?.fileHash,
                     location = places[id]?.let { it.lat to it.lon },
-                    // the faces travel with the words: a name put on one changes both
-                    faces = cache.facesForIndex(id, doc?.sizeBytes ?: 0L),
+                    faces = if (what and PhotoCache.FACES != 0) cache.facesForIndex(id, doc?.sizeBytes ?: 0L) else null,
                 )
             }
             val results = api.photosWords(session, connection.indexName, items)
-            val done = ArrayList<String>(batch.size)
-
             val placed = ArrayList<String>()
             // a document the index no longer holds is written back from the clone, never read from the file again;
             // only a photo the clone has nothing for goes up as a new one
@@ -193,20 +223,28 @@ class EditRepository(private val context: Context) {
                         val got = com.opensolr.photos.search.parseLatLon(answer.optString("location"))
                         if (got != null && kotlin.math.abs(got.first - place.lat) < 1e-5 && kotlin.math.abs(got.second - place.lon) < 1e-5) placed += id
                     }
-                    if (id !in places || id in placed) storeDoc(id, answer)
-                    done += id
+                    cache.inTransaction {
+                        cache.settleAction(id, since)
+                        refusals[id]?.let { cache.refusalsSent(it) }
+                        val place = places[id]
+                        if (place != null && id in placed) {
+                            // moved again while this was on its way: that place is still to go up
+                            val now = cache.setPlaces(listOf(id))[id]
+                            if (now == null || (now.lat == place.lat && now.lon == place.lon)) cache.markPlacesSynced(listOf(id))
+                        } else if (place != null) {
+                            cache.queueAction(id, PhotoCache.ACTION_WORDS)
+                            cache.waitingWords()[id]?.let { tried[id] = it }
+                        }
+                        if (place == null || id in placed) storeDoc(id, answer, read = true)
+                    }
                     written++
                 }
             }
-            cache.clearActions(done)
-            cache.markPlacesSynced(placed)
             if (rewrite.isNotEmpty()) {
                 val docs = rewrite.map { json -> runCatching { JSONObject(json).apply { PhotoCache.ANSWER_KEYS.forEach { remove(it) } }.toString() }.getOrDefault(json) }
                 api.photosRestore(session, connection.indexName, docs)
                 // the words stay queued: the place and the faces go on the rewritten document at the next pass
             }
-
-            done.filter { it in places && it !in placed }.let { if (it.isNotEmpty()) cache.queueActions(it, PhotoCache.ACTION_WORDS) }
             onProgress(written, waiting.size)
         }
         return written
@@ -220,11 +258,13 @@ class EditRepository(private val context: Context) {
         val solr = com.opensolr.photos.net.SolrClient(connection)
         val all = solr.count().toInt()
         var read = 0
-        solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE) { d ->
+        IndexChanges.around(context, connection.indexName, solr) {
+            solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE) { d ->
                 if (read++ % 50 == 0) onCount(read - 1, all)
                 val id = d.optString("id")
                 if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L, read = true)
             }
+        }
         // photos kept in the index from folders no longer indexed stay parked, never read as deleted
         cache.parkOutside(com.opensolr.photos.media.EditedHere.keptRoots(context, prefs.folders))
 
@@ -247,20 +287,42 @@ class EditRepository(private val context: Context) {
         }
     }
 
-    /** [read]: read from the index as another device may have left it, not the answer to what this phone just sent. */
-    fun storeDoc(id: String, answered: JSONObject, indexedAt: Long = System.currentTimeMillis(), ownPlace: Boolean = false, read: Boolean = false) {
+    /** Names other devices replaced by another one, as met while reading, old to new. */
+    private val renamed = LinkedHashMap<String, String>()
+
+    /** A name replaced everywhere on another device: what was refused for the old one here is refused for the new one. */
+    fun followRenames() {
+        renamed.forEach { (from, to) -> if (cache.idsWithPerson(from).isEmpty()) cache.moveRefusals(from, to) }
+        renamed.clear()
+    }
+
+    /**
+     * [read]: as the index has it now, whoever wrote it, so this phone's own record of the owner's words and the faces follow
+     * it; what the owner changed here and is still to go up stays as it is here.
+     */
+    fun storeDoc(id: String, answered: JSONObject, indexedAt: Long = System.currentTimeMillis(), ownPlace: Boolean = false, read: Boolean = false) =
+        cache.inTransaction { keepDoc(id, answered, indexedAt, ownPlace, read) }
+
+    private fun keepDoc(id: String, answered: JSONObject, indexedAt: Long, ownPlace: Boolean, read: Boolean) {
         // the document alone is kept: what the server said about the call travels no further
         val answer = JSONObject(answered.toString()).apply { PhotoCache.ANSWER_KEYS.forEach { remove(it) } }
-        // the faces the index keeps for this photo: taken as they are when this phone has none for this file
         fun words(field: String): List<String> =
             answer.optJSONArray(field)?.let { a -> (0 until a.length()).map { a.optString(it) } }?.filter { it.isNotBlank() } ?: emptyList()
-        val persons = words("persons_ss").ifEmpty {
+        val waiting = if (read) cache.changesOf(id) else 0
+        val own = if (waiting and (PhotoCache.TAGS or PhotoCache.PERSONS or PhotoCache.MEANING) != 0) cache.getEdits(id) else null
+        val named = words("persons_ss").ifEmpty {
             answer.optString("persons_t").split(',').map { it.trim() }.filter { it.isNotEmpty() }
         }
+        val tags = own?.tags?.takeIf { waiting and PhotoCache.TAGS != 0 } ?: words("custom_tags")
+        val persons = own?.persons?.takeIf { waiting and PhotoCache.PERSONS != 0 } ?: named
+        val meaning = own?.meaning?.takeIf { waiting and PhotoCache.MEANING != 0 && it.isNotEmpty() } ?: answer.optString("meaning").ifBlank { null }
+        // the faces the index keeps for this photo: taken as they are when this phone has none for this file
         com.opensolr.photos.data.FaceStore.decode(answer.optString("faces_json").ifBlank { null })?.let { stored ->
-            if (!cache.faceScanned(id, stored.sizeBytes)) cache.importFaces(id, com.opensolr.photos.storage.LocalFiles.mediaId(id) ?: 0L, stored)
-            else if (read) cache.takeFaceNames(id, stored, persons)
+            val held = waiting and PhotoCache.FACES != 0 && cache.facesOf(id).isNotEmpty()
+            if (!held && !cache.faceScanned(id, stored.sizeBytes)) cache.importFaces(id, com.opensolr.photos.storage.LocalFiles.mediaId(id) ?: 0L, stored)
+            else if (read) cache.takeFaceNames(id, stored, named, held).forEach { (from, to) -> renamed[from] = to }
         }
+        if (read) cache.settleEdits(id, tags, persons, meaning, waiting)
 
         val size = if (answer.has("size_bytes")) answer.optLong("size_bytes") else null
         val modified = com.opensolr.photos.ui.Actions.solrDateMillis(answer.optString("modified_at"))?.div(1000)
@@ -271,9 +333,9 @@ class EditRepository(private val context: Context) {
                 sizeBytes = size ?: had?.sizeBytes ?: 0L,
                 indexedAt = indexedAt,
                 takenAt = answer.optString("taken_at").ifBlank { null },
-                tags = words("custom_tags"),
+                tags = tags,
                 persons = persons,
-                meaning = answer.optString("meaning").ifBlank { null },
+                meaning = meaning,
                 ocr = answer.optString("ocr_t").ifBlank { null },
                 city = answer.optString("city").ifBlank { null },
                 country = answer.optString("country").ifBlank { null },
@@ -283,16 +345,23 @@ class EditRepository(private val context: Context) {
                 camera = SearchFilters.cameraName(answer.optString("camera_make"), answer.optString("camera_model")),
                 cameraModel = answer.optString("camera_model").trim().ifBlank { null },
                 labels = words("labels").map { it.trim() }.distinct(),
-                json = answer.toString(),
+                json = if (own == null) answer.toString() else withWords(answer.toString(), tags, persons, meaning),
                 modified = modified ?: had?.modified ?: 0L,
                 embedModel = answer.optString("embed_model").ifBlank { null },
                 fileHash = answer.optString("file_hash").ifBlank { null },
             ),
             ownPlace,
         )
+        // a place set here and not sent yet stays where the owner put it
+        if (read) cache.setPlaces(listOf(id))[id]?.let { if (!it.synced) cache.moveDocPlace(id, it.lat, it.lon) }
     }
 
     companion object {
+
+        @Volatile private var lookedAt = 0L
+
+        /** Whether something was changed after the last sending looked for it: the sync that just ended did not take it. */
+        fun leftBehind(context: Context): Boolean = PhotoCache.of(context).waitingWords().values.any { it >= lookedAt }
 
         private const val WORDS_BATCH = 50
         private const val CLONE_PAGE = 10000

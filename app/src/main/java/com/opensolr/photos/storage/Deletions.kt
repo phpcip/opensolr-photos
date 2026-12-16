@@ -174,7 +174,7 @@ object Deletions {
             } ?: continue
             val id = now.optString("id")
             given += id
-            edits.storeDoc(id, now, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(now.optString("indexed_at")) ?: System.currentTimeMillis())
+            edits.storeDoc(id, now, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(now.optString("indexed_at")) ?: System.currentTimeMillis(), read = true)
             cache.relocateDoc(id, old.mediaId, old.path)
             // the file's own name on this phone answers to the item's id from now on
             val name = old.path.substringAfterLast('/')

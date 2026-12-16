@@ -99,6 +99,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
             if (synced) {
+                if (ended && runCatching { com.opensolr.photos.search.EditRepository.leftBehind(applicationContext) }.getOrDefault(false)) SyncScheduler.runLater(applicationContext, 1000L)
                 runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)

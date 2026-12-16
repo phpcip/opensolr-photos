@@ -144,16 +144,16 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
         onOutside = { tagsDismissed = true },
     )
 
-    var started by remember { mutableStateOf(false) }
+    // counted, not watched: one photo is saved faster than the screen is drawn
+    var saved by remember { mutableStateOf(state.bulkTagSaved) }
     // a name replaced or removed leaves the sheet open, with the names as they are now: there may be another one
     var renaming by remember { mutableStateOf<FacetValue?>(null) }
     var removing by remember { mutableStateOf<FacetValue?>(null) }
     var renamed by remember { mutableStateOf(false) }
-    LaunchedEffect(state.bulkTagging) {
-        if (state.bulkTagging) started = true
-        else if (started && state.bulkTagError == null) {
-            if (renamed) { renamed = false; started = false; viewModel.loadSelectionWords() } else onDismiss()
-        }
+    LaunchedEffect(state.bulkTagSaved) {
+        if (state.bulkTagSaved == saved) return@LaunchedEffect
+        saved = state.bulkTagSaved
+        if (renamed) { renamed = false; viewModel.loadSelectionWords() } else onDismiss()
     }
     renaming?.let { person ->
         com.opensolr.photos.ui.RenamePerson(
