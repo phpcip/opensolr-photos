@@ -81,7 +81,9 @@
     <string name="run_next_try">下次尝试时间：%1$s。</string>
     <string name="stg_run_now">立即备份</string>
     <string name="stg_stop">停止</string>
-    <string name="stg_read_manifests">重新读取后端</string>
+    <string name="stg_dock_reread">重新读取\n后端</string>
+    <string name="stg_dock_export">导出\n设置</string>
+    <string name="stg_dock_download">下载\n全部原件</string>
     <string name="stg_download_all">下载全部原件</string>
     <string name="stg_download_all_text">%1$s 个项目（%2$s）将写入本机的照片文件夹。可用空间：%3$s。</string>
     <string name="stg_download_all_no_space">空间不足：需要 %1$s，可用 %2$s。</string>

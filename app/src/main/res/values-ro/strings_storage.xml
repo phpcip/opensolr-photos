@@ -81,7 +81,9 @@
     <string name="run_next_try">Următoarea încercare la %1$s.</string>
     <string name="stg_run_now">Fă backup acum</string>
     <string name="stg_stop">Stop</string>
-    <string name="stg_read_manifests">Recitește backend-ul</string>
+    <string name="stg_dock_reread">Recitește\nbackend-ul</string>
+    <string name="stg_dock_export">Exportă\nsetările</string>
+    <string name="stg_dock_download">Descarcă\ntoate originalele</string>
     <string name="stg_download_all">Descarcă toate originalele</string>
     <string name="stg_download_all_text">%1$s elemente (%2$s) vor fi scrise în folderele de poze ale acestui telefon. Spațiu liber: %3$s.</string>
     <string name="stg_download_all_no_space">Spațiu insuficient: trebuie %1$s, liber %2$s.</string>

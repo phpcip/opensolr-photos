@@ -676,6 +676,6 @@ private fun WhereRead(title: String, what: String, onPhone: Boolean, serverText:
 }
 
 @Composable
-private fun DockIcon(icon: Int) {
+internal fun DockIcon(icon: Int) {
     androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = LocalPalette.current.ink, modifier = Modifier.size(20.dp))
 }

@@ -181,17 +181,15 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
         }
     }
     Spacer(Modifier.height(16.dp))
-    GhostButton(stringResource(R.string.stg_read_manifests), onClick = { viewModel.rereadBackend() }, enabled = !status.busy, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(10.dp))
-    exportMessage?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
-    GhostButton(stringResource(R.string.stg_export), onClick = { exportMessage = null; askExport = true }, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(10.dp))
     val cloudOnly = stats?.cloudOnly ?: 0L
-    // every photo held here only as its 720p copy brought down at its backup quality, after a look at the free space
-    if (cloudOnly > 0) {
-        GhostButton(stringResource(R.string.stg_download_all), onClick = { confirmDownloadAll = true }, enabled = !status.busy, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
+    com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
+        HeaderItem(stringResource(R.string.stg_dock_reread), lines = 2, enabled = !status.busy, onClick = { viewModel.rereadBackend() }) { DockIcon(R.drawable.ic_reload) }
+        HeaderItem(stringResource(R.string.stg_dock_export), lines = 2, onClick = { exportMessage = null; askExport = true }) { DockIcon(R.drawable.ic_export) }
+        // every photo held here only as its 720p copy brought down at its backup quality, after a look at the free space
+        if (cloudOnly > 0) HeaderItem(stringResource(R.string.stg_dock_download), lines = 2, enabled = !status.busy, onClick = { confirmDownloadAll = true }) { DockIcon(R.drawable.ic_download) }
     }
+    exportMessage?.let { Spacer(Modifier.height(10.dp)); Notice(it) }
+    Spacer(Modifier.height(10.dp))
     Spacer(Modifier.height(14.dp))
 
     // Room back on the phone: a photo the backup already holds does not have to sit here at full size too

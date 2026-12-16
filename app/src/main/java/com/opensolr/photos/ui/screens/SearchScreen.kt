@@ -1833,11 +1833,11 @@ private const val ALSO_SIMILAR_SHARE = 0.6
 
 /** One action of a dock: its icon over its name. [lines]: how many the names of this dock take, the same for all of them. */
 @Composable
-internal fun HeaderItem(label: String, active: Boolean = false, lines: Int = 1, onClick: () -> Unit, icon: @Composable () -> Unit) {
+internal fun HeaderItem(label: String, active: Boolean = false, lines: Int = 1, enabled: Boolean = true, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val p = LocalPalette.current
-    com.opensolr.photos.ui.DockCell(wash = if (active) p.accent.copy(alpha = 0.12f) else Color.Transparent, onClick = onClick) {
+    com.opensolr.photos.ui.DockCell(enabled = enabled, wash = if (active) p.accent.copy(alpha = 0.12f) else Color.Transparent, onClick = onClick) {
     Column(
-        Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+        Modifier.padding(vertical = 8.dp, horizontal = 2.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { icon() }
