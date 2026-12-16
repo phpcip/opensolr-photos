@@ -2,7 +2,7 @@ Opensolr Photos turns the photo folders on your phone into a search engine. Type
 
 <b>How it works</b>
 
-Pick the folders you want. Every photo is read into words describing what it shows, the camera data is kept (date, camera make and model, GPS turned into a city, region and country), and everything is written into a search index in your own Opensolr account, one index per phone. Clips and PDFs in the same folders are indexed too. New photos are picked up on their own a minute after they land on the phone.
+Pick the folders you want. Every photo is read into words describing what it shows, the camera data is kept (date, camera make and model, GPS turned into a city, region and country), and everything is written into a search index in your own Opensolr account, one index for all your phones. Clips and PDFs in the same folders are indexed too. New photos are picked up on their own a minute after they land on the phone.
 
 <b>What you get</b>
 
