@@ -46,14 +46,17 @@ The Opensolr login opens in a Chrome Custom Tab, never in a WebView embedded in 
 9. **The app checks the state** against the one it stored, in constant time, and throws the stored pair
    away whatever the result. A sign-in older than 15 minutes is refused.
 10. **The exchange.** The app posts JSON to `https://opensolr.com/app/token`: `grant_type`, `code`,
-    `code_verifier`, `client_id`, `redirect_uri`. The server:
+    `code_verifier`, `client_id`, `redirect_uri`, and the phone's identifier for this app, its name and the app's
+    version, for the list of devices in the account. opensolr.com:
     - limits the call to 20 attempts per minute per IP address;
     - marks the code used with one atomic `UPDATE … WHERE used_at IS NULL AND expires_at >= now`, so a code
       can only ever be redeemed once, even by two requests at the same instant;
     - checks `base64url(SHA-256(code_verifier))` against the stored challenge, and the client and redirect
       URI against the stored ones;
     - checks the account is still active;
-    - answers the account email, the account API key and the plan limits, with `Cache-Control: no-store`.
+    - answers the account email, an API key and the plan limits, with `Cache-Control: no-store`. The key is this
+      phone's own, listed in the Opensolr account under *Devices & sessions*, where it can be taken back without touching the
+      others; where the platform gives none, it is the account's key.
       Every refusal is the same opaque `{"status":false,"error":"invalid_grant"}`.
 
 ## Who is signed in
@@ -67,19 +70,20 @@ one.
 | Value | Where | Protection |
 |---|---|---|
 | Account email | App preferences | Private app storage |
-| Account API key | App preferences | AES-256-GCM with a key held in the Android Keystore |
+| API key | App preferences | AES-256-GCM with a key held in the Android Keystore |
 | Index password | App preferences | AES-256-GCM with the same Keystore key |
+| Credentials of your own storage, if you set a backup | App preferences, and sealed in your account | AES-256-GCM with the same Keystore key |
 | Pending verifier and state | App preferences, 15 minutes at most | Verifier encrypted, both erased on use |
 
 App data is excluded from cloud backup and device-to-device transfer, so a new phone always signs in again.
 
 ## When the key stops working
 
-If Opensolr refuses the saved API key (for example after the account's API key was changed), the running
+If Opensolr refuses the saved API key (for example after it was taken back, or the account's was changed), the running
 sync stops, a notification says to sign in again, and the app returns to the sign-in screen. Signing in
 again is the whole fix: the index and everything in it are still in the account.
 
 ## Signing out
 
-Account → Sign out cancels every scheduled sync and forgets the account, the index connection and the photo
-cache on the phone. The index stays in your Opensolr account.
+*Me > Advanced > Sign out* cancels every scheduled sync and backup and forgets the account, the index connection and
+the storage credentials on the phone. The index stays in your Opensolr account.

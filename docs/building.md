@@ -20,7 +20,7 @@ Point Gradle at the SDK with `ANDROID_HOME`, or a `local.properties` file contai
 ./gradlew assembleDebug
 ```
 
-The APK is in `app/build/outputs/apk/debug/`. A debug build is signed with your local debug key, which
+There is one APK per flavor, in `app/build/outputs/apk/github/debug/` and `app/build/outputs/apk/play/debug/`. A debug build is signed with your local debug key, which
 opensolr.com's `assetlinks.json` does not list, so after approving the sign-in Android shows the
 **Return to Opensolr Photos** page; tap its button and the sign-in finishes through `opensolr-photos://auth`.
 
@@ -47,7 +47,9 @@ The APK is in `app/build/outputs/apk/github/release/app-github-release.apk`, the
 There are two flavors, `github` and `play`, with the same code, the same version and the same package name,
 `com.opensolr.photos.main`. The `github` build updates itself from the latest GitHub release, unless Google
 Play or AppGallery installed it, in which case that store updates it; the `play` build leaves updating to
-the store and does not declare `REQUEST_INSTALL_PACKAGES` (`app/src/play/AndroidManifest.xml`).
+the store and does not declare `REQUEST_INSTALL_PACKAGES` (`app/src/play/AndroidManifest.xml`). It does not
+declare `MANAGE_EXTERNAL_STORAGE` either: only the `github` build can ask for Android's *All files access*, so only
+there are PDFs saved by other apps visible to the app.
 
 ## The Solr configuration
 
@@ -60,5 +62,6 @@ consent
 
 ## Dependencies
 
-AndroidX (Core, Activity, Lifecycle, WorkManager, Browser, ExifInterface), Jetpack Compose with Material 3,
-OkHttp, Coil. Nothing else, and nothing that reports to a third party.
+AndroidX (Core, Activity, Lifecycle, WorkManager, Browser, ExifInterface, CameraX, Media3), Jetpack Compose with
+Material 3, OkHttp, Coil, osmdroid for the map, LiteRT for what the phone reads itself (faces, printed text, the
+eraser), Haze for the glass of the buttons. Nothing else, and nothing that reports to a third party.

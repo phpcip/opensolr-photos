@@ -6,8 +6,9 @@ them, the countries, the cities and the cameras. Every section is a chart with t
 
 ## Where the numbers come from
 
-From the phone's own copy of your index, never from Opensolr. Opening Stats makes **no request at all**:
-the numbers are six grouped queries on the phone's database, each answered from an index of that
+From the phone's own copy of your index, never from Opensolr. An item is one photo, one clip or one PDF, however
+many pages it has, the same count as on every other screen. Opening Stats makes **no request at all**:
+the numbers are a few grouped queries on the phone's database, each answered from an index of that
 database, so they come back at once on a library of any size. They are worked out again every time the
 screen opens, so a sync that just ran is already counted.
 
@@ -16,14 +17,14 @@ top says the numbers are still growing.
 
 | Section | What is counted |
 |---|---|
-| **Overview** | Photos, their size on the phone, and how many are tagged, have people, have a place, have text read out of them, are not read yet, or have no date |
+| **Overview** | Items, and how many of them are photos, clips and PDF documents (with their pages), their size on the phone, and how many are tagged, have people, have a place, have text read out of them, are not read yet, or have no date |
 | **Photos per year** | One column per year. The year is counted the way the index counts it, so a year opens exactly the photos it counted |
 | **By month** | January to December, across every year: when you take the most photos |
 | **By day of the week** | Starting on the first day of the week of your language |
 | **By hour of the day** | 0 to 23, in the phone's time zone, like the date headings of the grid |
 | **People** | Every person named on your photos |
 | **My tags** | Every tag you gave a photo |
-| **Things** | The words the photos were read into (`labels`). On a plan without vector search no photo is read, so this section does not appear |
+| **Things** | The things named in the photos (`labels`). On a plan without vector search no photo is described, so this section does not appear |
 | **Countries** and **Cities** | Where the photos were taken |
 | **Cameras** | Make and model, as one name |
 

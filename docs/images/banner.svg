@@ -38,6 +38,6 @@
     <path d="M1140 200 q-18 -24 -28 -6 q10 10 28 6 q18 -24 28 -6 q-10 10 -28 6" fill="none" stroke="#c05520" stroke-width="2"/>
 
     <text x="720" y="346" font-size="18" fill="#4a4540">3 photos, matched by meaning and words</text>
-    <text x="720" y="378" font-size="18" fill="#4a4540">Tap one: it opens in your gallery</text>
+    <text x="720" y="378" font-size="18" fill="#4a4540">Tap one: it opens full screen</text>
   </g>
 </svg>

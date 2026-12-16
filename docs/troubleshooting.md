@@ -25,39 +25,53 @@ index from it first.
 
 ## Updates
 
-**"Version X is available" on the Photos screen.**
-Once a day the app compares itself with the latest release on GitHub. **Download** opens the release
-page in the browser; install the APK over the current one. Same signing key, so the index, the sign-in
-and your edits stay. **Not now** hides the notice until a newer version comes out. Phones that got the
-app from IzzyOnDroid or Obtainium update through those instead.
+**"Version X is available" in Me, App updates.**
+In a copy installed from GitHub, the app compares itself with the latest release there once a day, and when you tap
+**Check for updates**. **Update to X** downloads the APK, checks that it is signed with the same key and hands it to
+Android's installer, over the current one, so the index, the sign-in and your edits stay. A copy from Google Play or
+AppGallery is updated by that store.
 
 ## Sync
 
 **Photos are missing from search.**
 First check the grid: group headings fold and stay folded between visits, so a year or a month can look
 empty when it is only closed. Then open the Sync screen. If a sync is running, they are on their way.
-Otherwise check that the photo's folder is ticked under **Folders being indexed**, then **Force Re-Sync**.
+Otherwise check that the photo's folder is ticked under **Folders being indexed**, then **Re-Sync**.
 Syncing compares your folders with the phone's own copy of the index, so a photo can also be missing when
 that copy and the index have drifted apart. See [sync](sync.md).
+
+**PDFs saved by other apps (Download, WhatsApp) are missing.**
+Android shows an app only its own PDFs. In the GitHub build, allow *All files access*: the app asks once, and while it
+is missing the Sync screen says so at the top, with a button. The PDFs are read as soon as you come back. The Google
+Play build cannot ask for that access: there the app sees only its own PDFs and those Android shares with it. Also check
+that *PDF files* is on, under **Videos and PDFs** on the Sync screen, and that the folder is one you sync.
+
+**Where are my PDFs read, and how do I keep them on the phone?**
+By default each PDF is sent once, whole, to Opensolr, which reads its pages and deletes the file right after. To have
+them read on the phone, open **Me**, **Settings**, **Data processing**, and under *PDF files* choose **On this phone**:
+from then on only a small picture and the text of each page are sent. On a plan without AI, and for a PDF larger than
+your plan's file size limit, the phone reads them whatever is chosen. *Printed text*, in the same place, is the same
+choice for the words printed in photos.
+
+**A PDF shows fewer pages than it has.**
+At most 100 pages per file are indexed. Change it on the Sync screen, under **Videos and PDFs**. A PDF locked with a
+password cannot be opened and is left out.
 
 **The first sync after installing or reinstalling is slow, and the grid is empty at first.**
 Once, at install or reinstall, the phone reads a copy of every document in its index. Until that finishes
 there is nothing on the phone to browse. It happens only that once; every later write keeps the copy in
 step.
 
-**The sync finished at once and made no requests.**
-That is normal. A sync with nothing to do makes zero requests, because the comparison happens on the phone
-against its copy of the index. Earlier versions spent about 21 requests and 1.8 MB on every sync of a
+**The sync finished at once.**
+That is normal. A sync with nothing to do sends no photo and reads no document, because the comparison happens on the
+phone against its copy of the index. One you started yourself says so when it is done. Earlier versions spent about 21 requests and 1.8 MB on every sync of a
 10,000 photo library, with nothing to show for it.
 
 **Tags or photos changed in the index itself do not show on the phone.**
-The app is the only thing meant to write to this index. The phone's copy is read from the index once, at
-install or reinstall, and after that it is kept in step only by what the app itself writes, so a change made
-somewhere else — in the Opensolr control panel, or by another tool — never reaches it. **Force Re-Sync** does
-not help: it compares your folders with the copy the phone already holds. *Reset and re-sync* is worse here,
-because it empties the index and writes it again from the phone, so the outside change would be lost. The one
-way to pick it up is to uninstall the app and install it again: you sign in, the app finds the same index and
-reads it once more, whole. Nothing in the index is lost by that.
+The app is the only thing meant to write to this index. What was changed in it since the last sync, by another phone
+of the account or by another tool, is read into the phone's copy at the start of the next sync: tap **Re-Sync**. Do not
+use *Reset* for it: it empties the index and writes it again from the phone, so a change the phone has not read yet
+would be lost.
 
 **The sync stops when I leave the app (Xiaomi, Redmi, POCO, Huawei, OnePlus, Oppo, Vivo).**
 These phones kill background apps to save battery. The sync resumes where it stopped the next time it
@@ -77,8 +91,8 @@ nothing. If you did delete them, tap **Remove the N missing photos from the inde
 
 **Sync paused: AI requests used up.**
 New photos wait for next month's allowance or an upgrade. Everything already indexed stays searchable, and
-new photos are still indexed by date, camera, place, file name and your own words; only the reading of the
-picture waits. Printed text and words already read out of a photo are kept when a later pass cannot read
+new photos are still indexed by date, camera, place, file name and your own words, and by their printed text when
+the phone reads it; only the reading done by Opensolr waits. Printed text and words already read out of a photo are kept when a later pass cannot read
 it, as long as it is the same file, checked by its md5.
 
 **Sync paused: disk space or bandwidth.**
@@ -98,16 +112,27 @@ no AI requests are used, and your tags, people and words are kept. **Later** lea
 syncing waits until you agree.
 
 **Some photos are counted as skipped.**
-They could not be opened or decoded on the phone (damaged files, unusual formats). The red icon next to the
+They could not be opened on the phone (damaged files, unusual formats). The red icon next to the
 duplicates icon on the Photos screen lists them, with the file name and the reason. They are not tried again
 until the file changes or you pick them for Re-sync.
 
 ## Search
 
 **Search matches words only.**
-Your plan does not include vector search, or this month's AI requests are used up. The note above the
-results says which. Without vector search on the plan, no photo is sent to be read at all; photos are
-still indexed by date, camera, place, file name and your own tags and names, and search matches those.
+Your plan does not include vector search, or this month's AI requests are used up; **Me** says which, under *Account
+stats*. The *AI* switch above the grid may also be off. Without vector search on the plan Opensolr reads nothing in your
+pictures; photos are still indexed by date, camera, place, file name, your own tags and names and the printed text,
+which the phone reads, and search matches those.
+
+**A search shows a PDF only once, although several pages match.**
+That is how it works: one PDF is one result, at the place of its best page. The mark on it says the pages found, such as
+*p. 2, 5, 7 / 8*, or *p. 51 +24* when there are more than three. Open it: **Found on** lists the pages, and a tap goes to
+each.
+
+**Photos indexed long ago have shorter descriptions than new ones.**
+New photos are described in one or two detailed sentences; those indexed earlier keep the words they have until they are
+read again. Tick them and tap **Re-sync**, or use **Re-read** on the Sync screen for all of them. Your tags, names and
+wording are kept. Reading them again counts as new photos on your plan.
 
 **A filter group looks missing.**
 Every filter group is folded when you open the Filters screen, and each one remembers whether you left it
@@ -138,10 +163,10 @@ is answered from the phone. Pull down on the grid to reload it and to start a sy
 It depends on what you are looking at. Plain browsing, with nothing typed and no filter on, is answered
 from the phone's copy of the index: it is never stale and it changes the moment a sync writes something.
 Text and filtered searches are asked of the index, and their answers are kept on the phone and reused for
-as long as you set on the account screen (at least a minute); pull down on the grid, or tap the reload
+as long as you set in **Me**, **Settings**, **Search cache** (at least a minute); pull down on the grid, or tap the reload
 icon, to ask again. The lists of values on the Filters screen are asked for once and kept until a sync
 actually writes. Your own edits, the photos you delete and every finished sync clear what is held straight
-away, and **Clear cache** on the account screen throws away everything. See
+away, and **Clear cache**, in the same place, throws away everything. See
 [the search cache](search.md#search-cache).
 
 **"No duplicates of this kind in your index."**
@@ -181,9 +206,14 @@ People go on a photo only by naming a face: open the photo, tap *Faces*, tap a f
 app then finds that person in your other photos and offers the ones it is not sure about under *Is this
 Anna?*. In the editor a name can only be taken off a photo, and from the People filter off the whole library.
 
-**My tags are not in the photo file.**
-Expected. The app never writes to your photo files: tags, people and wording live on the phone and in your
-own Opensolr Index, where a new phone or a reinstall reads them back.
+**My tags and the names of people are not in the photo file.**
+Expected. The app no longer writes them there: tags, people and wording live on the phone and in your
+own Opensolr Index, where a new phone or a reinstall reads them back. Names an older version or another app left in a
+file are still read.
+
+**Deleting asks me to type a number.**
+When more than one item is about to go, the app asks you to type how many, so a large selection is never deleted by a
+tap. Deleted items leave every phone of the account, the index and your backup.
 
 **Replace wiped tags I wanted to keep.**
 In the sheet for several photos at once, **My tags (Albums)** has an **Add** or **Replace** switch. Add puts what you type on top of whatever each photo already carries. Replace makes what you type
@@ -191,7 +221,7 @@ the whole of that field on every ticked photo. Under the form the sheet lists wh
 already, with counts, so check that list before using Replace.
 
 **A photo without a date of its own jumped to today after I tagged it.**
-Fixed in 2.5. The index keeps the date the photo had. (The app no longer writes to photo files at all.)
+Fixed in 2.5. The index keeps the date the photo had. (The app no longer writes tags into photo files at all.)
 
 **A tag I had just saved disappeared from the grid until the sync finished.**
 Fixed in 2.5.2. A save now updates the whole document the grid draws from, not only the tag columns.

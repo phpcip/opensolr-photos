@@ -42,9 +42,9 @@
     <text x="966" y="142" font-size="16" fill="#4a4540">add new, delete gone.</text>
 
     <rect x="946" y="260" width="244" height="120" rx="2" fill="#ffffff" stroke="#111111" stroke-width="1.5"/>
-    <text x="966" y="298" font-size="19" font-weight="700" fill="#111111">Full sync</text>
+    <text x="966" y="298" font-size="19" font-weight="700" fill="#111111">Filled again</text>
     <text x="966" y="326" font-size="16" fill="#4a4540">Known photos come back</text>
-    <text x="966" y="352" font-size="16" fill="#4a4540">from the phone's cache.</text>
+    <text x="966" y="352" font-size="16" fill="#4a4540">from the phone's own copy.</text>
 
     <text x="30" y="424" font-size="17" fill="#111111">Created again after it vanished? The user is told the index was emptied and is being refilled.</text>
     <text x="30" y="452" font-size="17" fill="#c05520">A network error, a server error or a refused key never creates anything: the next sync tries again.</text>

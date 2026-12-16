@@ -4,8 +4,8 @@
   <img src="images/search-flow.svg" alt="How a search is built" width="100%">
 </p>
 
-There are two paths now. A typed search or a filter goes straight from the app to the phone's index, in
-one `POST /select`. Everything else — plain browsing, the suggestions, the lists on the tagging sheet — is
+There are two paths now. A typed search or a filter is one request: to `photos_select` when it is by meaning, to
+the phone's index itself (`POST /select`) when it is by words or filters alone. Everything else — plain browsing, the suggestions, the lists on the tagging sheet — is
 answered on the phone, from its own copy of the index, and reaches nothing.
 
 ## The phone's copy of the index
@@ -30,16 +30,16 @@ The top of the photos screen is one row of small bordered buttons, each an icon 
 
 | Button | What it does |
 |---|---|
-| **Opensolr** | The app logo; opens [opensolr.com/admin/solr_manager](https://opensolr.com/admin/solr_manager) in the default browser |
-| **Me** | The account screen |
+| **Me** | Updates, the account and its usage, the album links, and every setting: data processing, backup, language, places, search tuning, the search cache |
+| **Scan** | Photographs a page and saves it straight, in a folder you sync |
 | **Sync** | The Sync screen ([sync](sync.md)) |
 | **Stats** | Your library in numbers ([stats](stats.md)) |
 | **Map** | The [map](map.md) of the current search |
 | **Search** | Opens the search line |
 
-Each thumbnail can carry up to three small marks in its top-right corner, left to right: a pin when the photo
-has a location, a person when someone is named on it, and a tag when you tagged it. They step aside while you are
-picking photos.
+Each thumbnail can carry small marks in its top-right corner: a pin when the photo has a location, a person when
+someone is named on it, a tag when you tagged it, a cloud when the file is only in your backup, the length of a
+clip, and for a PDF its number of pages or, in a search, the pages found.
 
 The search box is not on screen until it is asked for: the magnifier opens one compact line with the
 filters button on it, and tapping the magnifier again puts it away and clears the query. A query that is in
@@ -62,7 +62,7 @@ which needs no VIBRATE permission and obeys the phone's own haptics setting. Day
 library would buzz without stopping. Its visuals fade when the grid stops, but the strip stays touchable:
 gated on the same animation there would be nothing to grab from a standing start.
 
-The bar is a map of the grid's **height**, not of its row count (Cip, 2026-09-20). The map is packed the
+The bar is a map of the grid's **height**, not of its row count. The map is packed the
 way the grid packs — photos fill a line of as many columns as the screen holds, a heading takes a line of
 its own and closes the one before it, and a group whose last line is half empty still costs a whole line.
 The row heights are learned once, the first time each kind of row is drawn, and held still while a finger
@@ -93,16 +93,16 @@ What you type is trimmed to 300 characters and sent **only as the bound paramete
 
 ```
 uq          = dog on the beach
-lexicalRaw  = {!edismax qf="custom_tags_text^5 meaning^2 labels_t^2 ocr_t^3 persons_t^4 text file_name_text folder_text camera_text place_text^1" mm="2<65% 4<50% 8<40%" v=$uq}
+lexicalRaw  = {!edismax qf="custom_tags_text^2 meaning^1 labels_t^1 ocr_t^4 persons_t^3 camera_text place_text^1 file_name_text^0.1" mm="2<90% 5<75% 8<60% 12<50%" v=$uq}
 ```
 
-That is the words-only `qf`. In a hybrid search the lexical leg uses lighter weights, so the meaning leads
-and the words refine it: `custom_tags_text^0.5 meaning^0.2 labels_t^0.2 ocr_t^0.4 persons_t^0.3 file_name_text
-folder_text camera_text place_text^0.1`.
+The same `qf` serves every search, with or without meaning, so results and filter counts agree. How many of the
+words have to match (`mm`) is *Lexical matching* in *Me > Settings > Search tuning*: flexible, balanced (the
+default, shown here) or strict.
 
 On a plan with vector search, the app sends the query and the typed words to `photos_select`: there the words
 become the query's vector, the vector goes in as `vectorQuery`, and both legs run in Opensolr's `{!hybrid}`
-parser, the one search.opensolr.com runs. Only Solr's answer comes back to the phone, never the vector:
+parser. Only Solr's answer comes back to the phone, never the vector:
 
 ```
 vectorQuery = {!knn f=embeddings topK=500}[0.0132, -0.0481, …]
@@ -111,35 +111,58 @@ q           = {!hybrid lexical=$lexicalRaw vector=$vectorQuery mode=union alpha=
 
 Each leg is scored on its own, normalised per query (BM25 to its maximum, kNN min-max over the candidates)
 and blended: `score = alpha * vector + (1 - alpha) * lexical`. `alpha` is `1 - AppPrefs.lexicalWeight`, the
-**Semantic ↔ Lexical Balance** slider in Me (0 = meaning only, 1 = words only, default 0.2, so alpha 0.8).
-The vector of a typed search is made once and kept on Opensolr's side: the pages under the first one and
-the groups of days you open search with the same words, are answered from that cache and cost nothing more.
+**Semantic ↔ Lexical Balance** slider in *Me > Settings > Search tuning* (0 = meaning only, 1 = words only, default 0.2, so alpha 0.8).
+The vector of a typed search is made once and remembered by Opensolr: the pages under the first one and
+the groups of days you open search with the same words and cost nothing more.
 The search runs words only, straight on your index, on a plan without vector search, once the month's AI
 requests are used up, for a single character, or whenever `photos_select` cannot make a vector. Nothing about that is
 shown on the photos screen; the reasons are in Me.
 
-The photo's own vector is made of one text, built on the server (`Api_lib::_photos_embedding_text`, at
-indexing and after an edit), each part only when the photo has it:
+The photo's own vector is made of one text, built by Opensolr at indexing and after an edit, each part only when
+the photo has it:
 
 ```
-A together with B, C and D, <sentence without its closing period>, label1, label2, at <town>, <commune>, <province>, <county>, <country>, labeled this as: tag1, tag2
+A together with B, C and D, <description without its closing period>, at <street>, <town>, <commune>, <province>, <county>, <country>, <month and year>, labeled this as: tag1, tag2
 ```
 
-One person is just the name; two are `A together with B`; three `A together with B and C`. The sentence is
-the image model's reading of the photo, or your own wording when you wrote one. Labels the sentence already
-names are not repeated after it, so a model that only names things does not say everything twice.
+One person is just the name; two are `A together with B`; three `A together with B and C`. The description is the
+one or two detailed sentences Opensolr's AI wrote about the photo (who or what is in it, colours, clothes, what
+happens, the place, the light), or your own wording when you wrote one; a photo without either has its labels
+there. The month and the year are in it only when the photo itself carries its date, so *a dog in 2022* finds it.
+
+A page of a PDF that carries text, its own or read from a scan, is searched by that text: the vector is made of
+the page's text, with your tags and wording ahead of it. A page with no text is searched by the description of
+what it shows, like a photo.
 
 Without vector search, or when the month's AI requests are used up, or when the vector service does not
-answer, the same request runs with `q={!bool should=$lexicalRaw}` and the app says so above the results.
+answer, the same request runs with `q={!bool should=$lexicalRaw}`.
 An index still on an older configuration (reset postponed) answers 400 to the newest fields; the app
 then retries once without them.
 
-Without vector search on the plan, nothing is sent to be read at all: no photo goes up to be looked at, so
-there is nothing the image model read and no printed text. The photo is indexed by its date, its camera, its place, its
-file name and the owner's own words, and search is lexical over those.
+Without vector search on the plan, Opensolr reads nothing in the pictures, so there is no description. The photo is
+indexed by its date, its camera, its place, its file name, the owner's own words and the printed text, which the
+phone reads, and search is lexical over those.
 
-`meaning` holds what the image model read in the photo: its sentence, or its labels joined when it only names things. `text` also collects the file name, the folder, the camera,
-the place and your tags, so *pixel* or *screenshots* find what you would expect.
+`meaning` holds the description of the photo, its labels joined when there is no description, or, for a page of text,
+the words it opens with. The file name, the camera, the place and your tags are searched beside it, so *pixel* or a
+town find what you would expect.
+
+## PDFs in the results
+
+Every page of a PDF is a document of its own in the index, so a line on page 7 is found as easily as one on page 1.
+On screen a PDF is **one result**, at the place of its best page, whatever the number of pages found:
+
+- its thumbnail is the best page, marked with the pages the search found: *p. 2, 5, 7 / 8* (pages 2, 5 and 7 of 8), or
+  *p. 51 +24* when there are more than three, the page shown being the best one. With nothing searched, the mark is
+  the number of pages;
+- every page found of a PDF that has one among the best stays under *Best matches*;
+- opened, **Found on** lists the pages found; a tap goes to each. On a page found by its words, the piece of text
+  where they stand is shown, with the words highlighted (`search/Excerpt.kt`); a page found by its meaning alone
+  shows none. *Open PDF* hands the file to a PDF reader;
+- counts, ticks and deletes take a PDF as one item. Deleting one removes the file and every page of it.
+
+https://photos.opensolr.com shows PDFs the same way. Where the pages are read, on Opensolr or on the phone, is set in
+*Me > Settings > Data processing* ([sync](sync.md#pdf-files)).
 
 ## The people in a photo
 
@@ -151,9 +174,9 @@ offered under *Is this Anna?* (`FaceMatcher.candidates`, from `SAME` 0.40, ticke
 0.50), with long press and drag to tick many at once. A face left unticked goes to `face_rejects` and is never
 offered for that person again.
 
-The faces are found and measured on the phone by two models bundled with the app, YuNet (detection) and
-SFace (a 128-float fingerprint per face), converted to TFLite and run with LiteRT (`media/FaceEngine.kt`).
-No picture and no face goes to Opensolr's AI servers for this. The fingerprints, frames and names live in
+The faces are found and measured on the phone, with a fingerprint of 128 numbers per face, by two small models
+bundled with the app (`media/FaceEngine.kt`; their licences are in [`third_party`](../third_party)).
+No picture and no face goes to Opensolr's AI for this. The fingerprints, frames and names live in
 the phone's `faces` table (`PhotoCache`) and travel to the owner's own index as `faces_json`
 ([index schema](index-schema.md)), so a reinstall or another phone gets them back without reading the
 photos again. Nothing but the phone ever compares them: a person is the set of faces the owner named for
@@ -167,7 +190,8 @@ known so far.
 
 If something else has already recognised the faces — Google Photos, Lightroom, digiKam, Apple Photos — it
 wrote the names on the files, in the XMP property `PersonInImage`; those names are read too and put on the
-matching faces (`FaceMatcher.fromFile`). The names land in `persons_t`, copied into `text`, and `persons_ss`,
+matching faces (`FaceMatcher.fromFile`). The app only reads them there: names given in the app are written in your
+index, never into a file. The names land in `persons_t`, copied into `text`, and `persons_ss`,
 so typing a name finds that person's photos. Accent folding applies as everywhere else.
 
 People go on a photo **only by naming faces**: the tag dialogs take no typed names, and the app never
@@ -176,7 +200,7 @@ and one name binds them (`FaceMatcher.nameOnlyFace`, `bindTagged`). A person the
 is put on the face that looks most like them, and the matcher only names a photo the owner put nobody on.
 A name comes off the whole library from the People filter: an X beside each name, confirmed first, off every
 photo and face (`unnameFaces`), sent with the usual sync. Two spellings of one name (case, diacritics,
-spaces: `Words.fold` on the phone, `Api_lib::photos_word_key` on the server) are kept once. The names go
+spaces: `Words.fold` on the phone, the same rule at Opensolr) are kept once. The names go
 into `persons_t` and `persons_ss` in the index and into the phone's copy; nothing is written into the file.
 
 Names another app wrote into a file are read on the phone rather than carried on the 1024 px copy:
@@ -205,9 +229,9 @@ phone's copy of the index and costs no request.
 
 The owner's own wording of what a photo shows is kept the same way, in `meaning`, capped at
 `PhotoReader.MEANING_MAX_CHARS` (2,000, the same ceiling `photos_ingest` applies). Only a wording the owner
-changed is kept as theirs; *Reset* in the editor drops it and the image model's sentence comes back. Tag on
+changed is kept as theirs; *Reset* in the editor drops it and the description made by Opensolr comes back. Tag on
 a selection has no wording field. At indexing the phone's own copy wins, then the wording an older version of
-the app wrote into the file (`opensolr:Meaning`, read only), then the image model.
+the app wrote into the file (`opensolr:Meaning`, read only), then Opensolr's description.
 
 ## The AI switch
 
@@ -215,27 +239,29 @@ Next to the count above the grid, once something is typed. Greyed out and off wh
 cannot run (no vector search on the plan, or no AI requests left this month). On, the search blends meaning
 with words (the hybrid query above). Off, the vector leg is left out entirely and the search is purely lexical —
 which is what you want for an exact code, a receipt number or a product reference, where the vector
-only drags the answer away from the thing you asked for. The same switch search.opensolr.com carries.
+only drags the answer away from the thing you asked for.
 
 ## The text printed in a photo
 
-`text` also collects `ocr_t`: the words printed **in** the photo, read on Opensolr's side when a photo
-carries any. This is what makes a phone full of paperwork searchable — a gas receipt by the station's
+The search also looks in `ocr_t`: the words printed **in** the photo, when it carries any. This is what makes a phone full of paperwork searchable — a gas receipt by the station's
 name, the total or its number, an invoice by the company on it, a shelf label by its product code, a
 screenshot by what it says, a business card by the person's name. Nothing new to type and nothing to turn
-on: the words go into the same field the search already reads, so *chevron*, *invoice 4417* or *oak door*
-answer straight away.
+on: *chevron*, *invoice 4417* or *oak door* answer straight away.
 
-On a plan with vector search, every photo is read for printed text, and
-unless one of its top 50 labels belongs to the text family (label, document, receipt, invoice, card, ticket,
-menu, poster, screenshot, number…) the photo is never sent for reading. A holiday photo costs nothing and
-the wedding photos are not shipped anywhere. On a plan without vector search nothing is sent to be read in
-the first place: the photo is never read, and `ocr_t` stays empty.
+Where the text is read is *Printed text*, in *Me > Settings > Data processing*:
 
-The reading itself happens on Opensolr's OCR servers — Solr machines that do nothing else, never on your
-phone — and it does not cost extra: a photo is a tenth of an AI request whether the work was the words, the
-vector, the printed text or all three ([plan limits](plan-limits.md)). A photo already read is never read
-again, and what was read out of it is never lost: if a later pass cannot read the photo — a plan without
+- **On Opensolr**, the default: from the 1024 px copy the phone sends anyway, which is deleted right after. It is
+  lighter for the phone, and small print reads less well. Every photo is looked at, and only a reading with enough
+  real words in it is kept.
+- **On this phone**: from the photo itself, before its small copy is sent, by a reader bundled with the app. Small
+  print reads best; syncing takes a little longer on slower phones. Opensolr then reads no text in that photo.
+
+On a plan without vector search the text is always read on the phone, so receipts and documents are found by their
+words on every plan.
+
+It does not cost extra: a photo is a tenth of an AI request whether the work was the words, the
+vector, the printed text or all three ([plan limits](plan-limits.md)). A photo already read is not read
+again by itself, and what was read out of it is never lost: if a later pass cannot read the photo — a plan without
 vector search, or the month's AI allowance used up — the printed text and the words already held are kept,
 as long as the md5 says it is still the same file.
 
@@ -293,7 +319,10 @@ filters show as removable pills on one horizontally scrolling row.
 | Filter | Parameters |
 |---|---|
 | Year | `fq={!term f=year v=$f_year}` and `f_year=2024` |
-| OCR (switch) | `fq=ocr_t:*` when on; off shows every photo |
+| Type (photos, videos, PDFs) | `fq` on `kind_s`; a PDF is shown once, whatever the pages that match |
+| Clip length | Bands of `duration_l`: under 10 s to over 15 min |
+| Folder | The folders you sync, each with what is below it |
+| OCR (switch) |
 | Tagged (switch) | `fq=custom_tags:[* TO *]` when on |
 | Has people (switch) | `fq=persons_t:*` when on |
 | People | `fq={!terms f=persons_ss tag=persons_ss separator=\| v=$f_persons_ss}`: the names, each whole, from the `persons_ss` string field (`persons_t` is analysed text and stays for search) |
@@ -311,8 +340,8 @@ there, instead of on the current month; and once days are chosen, the years are 
 already say which years are meant.
 
 The filter sheet is built from facets of the current results (`facet.field` on `year`, `camera_model`,
-`city`, `country`, `labels`, `custom_tags`, `orientation` and `persons_ss`; folder, region and camera make
-are still indexed and searched by words, but are no longer filters), so
+`city`, `country`, `labels`, `custom_tags`, `orientation` and `persons_ss`, the folders you sync and the clip
+lengths; region and camera make are still indexed, but are no filters), so
 every choice offered has photos behind it. The facets travel only with the first page of a search
 (`facet.sort=index`); the pages after it do not ask for them again. The lists are asked for once and then held until a sync actually
 writes something, so opening and closing the sheet costs nothing. The radius filter is set from the
@@ -323,7 +352,7 @@ writes something, so opening and closing the sheet costs nothing. The radius fil
 
 From the second character, after a 200 ms pause in typing, the app POSTs `suggest.q` to the index's
 `/suggest` handler and shows up to eight distinct entries under the search box. The suggester
-(`AnalyzingInfixLookupFactory`, dictionary = the stored `suggest` field: your tags, the model's labels, camera
+(`AnalyzingInfixLookupFactory`, dictionary = the stored `suggest` field: your tags, the labels of the photos, camera
 make and model, city, region, province, country) matches anywhere in a term and is rebuilt at every commit.
 Tapping a suggestion searches for it.
 
@@ -375,7 +404,7 @@ downloaded to draw the grid.
   before the press is recognised, so an ordinary tap and an ordinary scroll are untouched. The action is
   still declared in the photo's semantics, for the accessibility services. The bar at the bottom
   works on the ticked photos: **Tag**, **Share**, **Delete**, and **Re-sync N** to have them read again by
-  the image model (each counts as new AI requests).
+  Opensolr. That is also how photos indexed earlier get the longer descriptions of today.
 - **A tap you can feel** answers picking photos, crossing a year or a month on the scroll bar, a filter going
   on (firmer) or off (lighter), *Done*, and the next page arriving. `Haptics.tick` plays it through the view
   (`performHapticFeedback`), so it needs no VIBRATE permission and obeys the phone's own setting; one switch
@@ -387,14 +416,15 @@ downloaded to draw the grid.
 - **Duplicates**: the duplicates icon on the count line switches the grid to groups of alike photos
   ([duplicates](duplicates.md)). Every step of its slider answers with a light tap.
 - **Could not be read**: a red icon next to it, only when there are such photos, lists the photos the phone
-  itself cannot open or decode (they never reach Opensolr). Each has a red frame, a red *!* and its file name
+  itself cannot open (they never reach Opensolr). Each has a red frame, a red *!* and its file name
   with the reason; it opens and selects like any other photo. They are kept in `PhotoCache.skipped` with
   their file size and tried again only when the file changes, or when picked for *Re-sync*.
 
 ## Deleting photos
 
-*Delete* always shows the app's own warning first: *Delete N photos? They are removed from this phone and
-from your index. This cannot be undone.* On Android 11 and newer the system's own confirmation follows, and
+*Delete* always shows the app's own warning first: *Delete N items? Removed from every device, from your index and
+from your backup. This cannot be undone.* For more than one item it asks you to type their number before *Delete*
+answers. On Android 11 and newer the system's own confirmation follows, and
 Android does the deleting; on older versions the app deletes what it is allowed to. The deleted photos leave
 the results at once and are deleted from the index with an immediate commit, so a refresh does not bring
 them back. If that delete fails, the next sync removes them anyway.
@@ -407,22 +437,22 @@ them back. If that delete fails, the next sync removes them anyway.
 - **My tags**: one per entry (commas split), removed with a tap. Stored in `custom_tags`; `custom_tags_text`
   is its tokenised copy, first in `qf` with boost 5.
 - **Tag suggestions**: focusing the tag field lists suggestions under it. With nothing typed, the 5 most
-  used of your tags and the 5 most used of the model's labels; while typing (after a 250 ms pause), up to 8 tags and 5
+  used of your tags and the 5 most used labels of your photos; while typing (after a 250 ms pause), up to 8 tags and 5
   words that contain the text anywhere, in any case. They are counted on the phone, from its copy of the
   index, so no request leaves and the list is there as fast as you type. Tags already on the
   photo are not offered, and a word already offered as a tag is not repeated. Tapping a suggestion adds it;
   tapping outside the field and its list closes the list, and tapping the field again reopens it.
 - **What the photo shows**: `meaning` as free text; *Reset* empties it, and on *Save* the photo is read again
-  (`meaning_reset` on `photos_ingest`): your wording is dropped and the image model's sentence comes back.
+  (`meaning_reset` on `photos_ingest`): your wording is dropped and Opensolr's description comes back.
 - **Save**: the save is local first and finishes on the phone. The edit goes into the cache's `edits` table
   (id → tags, wording) and into the phone's copy of the index, the grid shows it at once, and the sync that
   starts straight afterwards carries it up — 50 photos per call, with no pictures attached, since only the
-  words changed, to the `photos_words` endpoint. The server builds the vector again on
-  vector plans, from the same text as at indexing (`Api_lib::_photos_embedding_text`). Nothing on screen waits for the network.
+  words changed, to the `photos_words` endpoint. Opensolr builds the vector again on
+  vector plans, from the same text as at indexing. Nothing on screen waits for the network.
 
 Nothing is written into the photo files.
 
-`SyncEngine.applyEdits` puts the edits over what the model read every time a photo is written again, so the owner's
+The edits are put over what was read every time a photo is written again, so the owner's
 words always win. After a reinstall the whole copy is pulled down once from the index, so the tags and names
 the photos carried are back before anything is edited.
 
@@ -431,8 +461,8 @@ the photos carried are back before anything is edited.
 What still reaches the index — typed searches, filters and the facets behind them — is kept on the phone
 (`data/SearchCache.kt`, its own SQLite file) and reused, so the same question does not spend the plan's
 search bandwidth twice. Browsing is not in it at all: browsing never leaves the phone, so there is nothing
-to cache. The owner sets the seconds on the
-account screen: at least 60, at most a day, 60 by default (`AppPrefs.cacheSeconds`), with a **Clear cache**
+to cache. The owner sets the seconds in
+*Me > Settings > Search cache*: at least 60, at most a day, 60 by default (`AppPrefs.cacheSeconds`), with a **Clear cache**
 button that says how many answers are held. The cache is this phone's own; there is nothing to clear
 anywhere else.
 
@@ -446,7 +476,6 @@ answer is stored as the text the index sent, never written out again from the pa
 | `/select` through `SearchRepository.select`: typed searches and their pages, the facets behind the filters, the documents of duplicate groups, map photos | Writing and deleting (`/update`), the words a sync carries up (`photos_words`), the one-time pull of the phone's copy after an install, and `IndexManager.configVersion`/`hasPhotoSchema` |
 | `/suggest`: autocomplete, keyed on the lowercased prefix | |
 | The duplicate-group facet, per slider stop (`cachedDuplicateGroups`); the last 4 stops are also held already parsed in memory, so moving the slider back and forth does not read them again | |
-| The vector of a typed search, in memory, 30 minutes, the last 8 searches (`SearchRepository.embedOnce`) | |
 
 The uncached paths are uncached on purpose: a write must reach the index as it is, and the one-time pull of
 the phone's copy has to be the index's own truth, not an answer held from before.

@@ -10,24 +10,24 @@
 
     <text x="40" y="202" font-size="30" font-weight="700" fill="#c05520">02</text>
     <text x="110" y="190" font-size="19" font-weight="700" fill="#111111">Scan the chosen folders</text>
-    <text x="110" y="216" font-size="16" fill="#4a4540">Through MediaStore. Every photo gets its id: md5 of its path in storage.</text>
+    <text x="110" y="216" font-size="16" fill="#4a4540">Photos, clips and PDFs, through MediaStore. Every one gets its id: md5 of its path in storage.</text>
     <line x1="40" y1="238" x2="1160" y2="238" stroke="#d9d4cc" stroke-width="1.5"/>
 
     <text x="40" y="292" font-size="30" font-weight="700" fill="#c05520">03</text>
-    <text x="110" y="280" font-size="19" font-weight="700" fill="#111111">Download the index's ids</text>
-    <text x="110" y="306" font-size="16" fill="#4a4540">q=*:*, fl=id, sort=id asc, 1000 rows per page, start advancing until a short page.</text>
+    <text x="110" y="280" font-size="19" font-weight="700" fill="#111111">Compare, on the phone</text>
+    <text x="110" y="306" font-size="16" fill="#4a4540">Your folders against the phone's own copy of the index: size, date, then md5. The index is not walked.</text>
     <line x1="40" y1="328" x2="1160" y2="328" stroke="#d9d4cc" stroke-width="1.5"/>
 
     <text x="40" y="382" font-size="30" font-weight="700" fill="#c05520">04</text>
     <text x="110" y="370" font-size="19" font-weight="700" fill="#111111">Delete what left the phone</text>
-    <text x="110" y="396" font-size="16" fill="#4a4540">Ids in the index but not on the phone, deleted 500 at a time.</text>
+    <text x="110" y="396" font-size="16" fill="#4a4540">Deleted from the index 500 at a time; more than half missing at once: nothing is removed, you are asked.</text>
     <line x1="40" y1="418" x2="1160" y2="418" stroke="#d9d4cc" stroke-width="1.5"/>
 
     <text x="40" y="472" font-size="30" font-weight="700" fill="#c05520">05</text>
-    <text x="110" y="460" font-size="19" font-weight="700" fill="#111111">Add what is new</text>
-    <text x="110" y="486" font-size="16" fill="#4a4540">20 photos per round: cache or image_clip, one batch_embed, one /update. Then a commit and fresh plan usage.</text>
+    <text x="110" y="460" font-size="19" font-weight="700" fill="#111111">Send what is new to be read</text>
+    <text x="110" y="486" font-size="16" fill="#4a4540">Small copies of photos, ten per call; PDFs whole, up to ten files, or read on the phone. Deleted right after.</text>
     <line x1="40" y1="508" x2="1160" y2="508" stroke="#d9d4cc" stroke-width="1.5"/>
 
-    <text x="40" y="540" font-size="16" fill="#4a4540">Only one sync ever runs at a time. Force Re-Sync while one is running tells you to be patient instead of starting another.</text>
+    <text x="40" y="540" font-size="16" fill="#4a4540">Only one sync runs at a time. A button pressed while one runs stops it first, then does what was asked.</text>
   </g>
 </svg>

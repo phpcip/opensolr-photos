@@ -2,33 +2,39 @@ Opensolr Photos turns the photo folders on your phone into a search engine. Type
 
 <b>How it works</b>
 
-Pick the folders you want. Every photo is read into words describing what it shows, the camera data is kept (date, camera make and model, GPS turned into a city, region and country), and everything is written into a search index in your own Opensolr account, one index per phone. New photos are picked up on their own a minute after they land on the phone.
+Pick the folders you want. Every photo is read into words describing what it shows, the camera data is kept (date, camera make and model, GPS turned into a city, region and country), and everything is written into a search index in your own Opensolr account, one index per phone. Clips and PDFs in the same folders are indexed too. New photos are picked up on their own a minute after they land on the phone.
 
 <b>What you get</b>
 
 - Search by meaning: "puppy" also finds the photos read as "dog"
 - The text printed in your photos is searchable: find a receipt by the shop, the total or its number
+- PDFs, page by page: a search shows the PDF once, with the pages it was found on
 - People by their faces: name a face once and the app finds that person in your other photos, on the phone
 - Autocomplete and "Did you mean", built from your own photos
-- Filters: year, days taken, people, your tags, meaning, camera model, city, country, orientation, photos with printed text, tagged, with people or with a location, a radius around a point
+- Filters: year, days taken, type, people, your tags, meaning, camera model, city, country, orientation, photos with printed text, tagged, with people or with a location, a radius around a point
 - Similar photos and exact copies, from the same faces to the same file byte for byte
 - Stats: your library in numbers, counted on the phone
 - A map of every photo with a GPS position, grouped into thumbnail markers, with "Search this area"
-- Your own tags and words on any photo or a whole selection. Your words always win over what the model saw, and they live in your own index, never inside anyone else's database
-- Automatic sync when your photos change, plus a daily, weekly or monthly safety net
-- Photo details: when, which camera, where, and the words the photo was read into
+- Your own tags and words on any photo or a whole selection. Your words always win over what Opensolr saw, and they live in your own index, never inside anyone else's database
+- Optional backup to your own S3 bucket or WebDAV folder
+- Automatic sync when your photos change
+- Photo details: when, which camera, where, and what it shows
 
 <b>Your data</b>
 
-The originals never leave the phone, and the app never writes to your photo files. A 1024 px copy of each new photo is sent once, with its EXIF, to be read; it is processed in memory and not stored. Faces are found and compared on the phone only. No photo backup, no Google account, no ads, no analytics. The index lives in your Opensolr account: plain Apache Solr you can see, query, back up or empty from the Opensolr control panel, and a new phone reads your tags and people back from it. The map uses OpenStreetMap tiles, requested only while the map is open.
+Your original photos and videos are never sent to Opensolr. To be read, a 1024 px copy of each new photo, or of one frame of a clip, is sent once, with its EXIF, and deleted right after. By default each PDF is sent once, whole; Opensolr reads its pages and deletes the file right after. Under Me, Settings, Data processing you can have PDFs and printed text read on the phone instead: then only a small picture and the text of each PDF page are sent. On a plan without AI the phone always reads them itself. Faces are found and compared on the phone only, and the names you give are never written into your photo files. No Google account, no ads, no analytics. The index lives in your Opensolr account: plain Apache Solr you can see, query, back up or empty from the Opensolr control panel, and a new phone reads your tags and people back from it. The map uses OpenStreetMap tiles, requested only while the map is open.
+
+<b>Permissions</b>
+
+Photos, to read the folders you pick. Everything else is optional: videos, photo locations, notifications, your location (only if you turn on Locate new photos), the camera (only for Scan). Android hides PDFs saved by other apps: the build from GitHub can ask for All files access to see them, and reads only those in the folders you sync.
 
 <b>Requirements</b>
 
-Android 8.0 or newer and an Opensolr account (https://opensolr.com/register, a free plan exists). Ten new photos use one AI request of the plan; photos already indexed never cost anything again. Search by meaning needs a plan with vector search; on the other plans photos are still found by their date, camera, place, file name and your tags.
+Android 8.0 or newer and an Opensolr account (https://opensolr.com/register, a free plan exists). Ten new photos or PDF pages use one AI request of the plan; what is already indexed never costs anything again. Search by meaning needs a plan with vector search; on the other plans photos are still found by their date, camera, place, file name, printed text and your tags.
 
 <b>Battery settings</b>
 
-On Xiaomi, Redmi, POCO, Huawei, OnePlus, Oppo and Vivo phones, set the app's battery to "No restrictions" so the sync can run in the background. Without it the sync only advances while the app is open. It resumes where it stopped, nothing is lost.
+On Xiaomi, Redmi, POCO, Huawei, OnePlus, Oppo and Vivo phones, set the app's battery to "No restrictions" so the sync can run in the background. Without it the sync only advances while the app is open.
 
 Open source under the MIT license: https://github.com/phpcip/opensolr-photos
 Documentation: https://opensolr.com/opensolr-photos-docs

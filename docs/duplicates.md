@@ -13,14 +13,14 @@ offered only in *Similar to this photo*, which opens there; the library-wide vie
 | Stop | Name | Photos are grouped when… | Field |
 |---|---|---|---|
 | 0 | *Same faces* | the photo shows the same people as the one being compared (only in *Similar to this photo*; worked out on the phone) | `faces`, [below](#similar-to-one-photo) |
-| 1 | *Same first 2 words, same camera* | the image model's first 2 labels match, in any order, and `camera_model` is the same | `dup_w2_hash` + `camera_model` |
+| 1 | *Same first 2 words, same camera* | the first 2 labels of the photo match, in any order, and `camera_model` is the same | `dup_w2_hash` + `camera_model` |
 | 2 | *Same first 3 words, same camera* | the first 3 labels match, and the camera is the same; a group of more than 10 photos is dropped (`MAX_WORD_GROUP`): at that size three labels describe a theme, not a repeat | `dup_w3_hash` + `camera_model` |
 | 3 | *Same description, same camera* | the whole reading of the photo and the camera that took it: lowercased, split on commas, repeats dropped, sorted; never your own wording | `dup_desc_hash` |
 | 4 | *Same photo (EXIF)* | EXIF: time taken, camera make, camera model, lens, ISO, exposure, f-number, focal length, GPS position, altitude | `dup_exif_hash` |
-| 5 | *Same file (exact copy)* | the md5 of the original file, worked out on the phone — the server only ever sees the 1024 px copy | `file_hash` |
+| 5 | *Same file (exact copy)* | the md5 of the original file, worked out on the phone | `file_hash` |
 
-There are no stops past three words: an image model that names two or three things has nothing to say at
-"first 4", and the server writes no key for them. The stops on file name and file size are gone.
+There are no stops past three words: a photo in which two or three things are named has nothing to say at
+"first 4", and no key is written for them. The stops on file name and file size are gone.
 
 The EXIF key leaves out file size, pixel size, orientation and modification time, so a photo that went
 through a simple edit keeps it.
@@ -31,14 +31,14 @@ one (`DUPLICATE_*_LIGHT` / `DUPLICATE_*_DARK`).
 
 ## How the groups are found
 
-The keys are written by the server when a photo is indexed (`photos_ingest`) or its words change
+The keys are written by Opensolr when a photo is indexed (`photos_ingest`) or its words change
 (`photos_words`), never from your own tags or wording alone. The schema stores them as `*_hash` string
 fields with docValues, not stored ([index schema](index-schema.md)).
 
-The server writes only these keys (`Api_lib::_photos_duplicate_hashes`): `dup_w2_hash` and `dup_w3_hash`, the
-labels lowercased, repeats dropped, sorted, md5; `dup_desc_hash`, the whole reading with the camera model;
+Only these keys are written: `dup_w2_hash` and `dup_w3_hash`, the
+labels lowercased, repeats dropped, sorted, md5; `dup_desc_hash`, the whole description with the camera model, or the text of a page of a PDF;
 and `dup_exif_hash`. The same-faces stop has no key: it is answered on the phone. The
-labels are only the object names the image model finds, as many as it finds, never a sentence, and a key
+labels are only the names of the things seen in the photo, as many as there are, never a sentence, and a key
 exists only when the photo really has that many labels: a photo with two labels has no *first 3*.
 
 The library-wide view answers **inside what is on screen**: the typed words (as words, without the vector)

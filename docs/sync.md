@@ -1,6 +1,5 @@
 # Sync and Re-Sync
 
-<!-- TODO 2.5: images/sync-flow.svg still draws the pre-2.5 algorithm, where the index was walked. Redraw. -->
 <p align="center">
   <img src="images/sync-flow.svg" alt="The steps of every sync" width="100%">
 </p>
@@ -15,23 +14,26 @@ that copy, on the phone, and a first sync compares against an empty copy, so eve
    index once into the phone's copy of it, ten thousand documents at a time. That is the only time the index
    is walked. An index found empty while the copy holds photos is filled back from the copy, 50 documents
    per request, carrying on where it stopped and trying a batch again before giving up; no photo is sent
-   again.
-2. **Scan the chosen folders** through MediaStore. MediaStore already leaves out files still being
-   written and files in the trash.
+   again. What another phone of the account changed or deleted in a shared index is taken over first.
+2. **Scan the chosen folders** through MediaStore: photos, clips and PDFs, unless *Videos* or *PDF files* is
+   switched off under *Videos and PDFs* on the Sync screen. MediaStore already leaves out files still being
+   written and files in the trash. PDFs saved by other apps are visible only with Android's *All files access*
+   ([below](#pdf-files)).
 3. **Compare, on the phone.** The ids and file sizes found in the folders are held against the phone's copy
    of the index (`PhotoCache.docSizes()`). No request is made, nothing is paged, nothing is downloaded:
-   both sides of the comparison are already on the phone. A sync with nothing to do therefore makes **zero
-   requests**; before 2.5, a library of 10,000 photos cost about 21 requests and about 1.8 MB on every
-   single sync, only to find that nothing had changed.
+   both sides of the comparison are already on the phone. A sync with nothing to do therefore sends no photo
+   and reads no document; it only asks a few short questions (what changed on another phone, how many documents
+   the index holds, the plan). Before 2.5, a library of 10,000 photos cost about 21 requests and about 1.8 MB on
+   every single sync, only to find that nothing had changed.
 4. **Delete** every id that is in the phone's copy but not on the phone's storage, 500 per request; the
    copy loses them with the index. When more than half of the indexed photos are missing at once, that is a
    phone that cannot see them, not an owner who deleted them: nothing is removed, the Sync screen says
    *N indexed photos are not on this phone any more. Nothing was removed from the index.* and offers
-   *Remove the N missing photos from the index*. Photos of a folder taken out of the choice are kept in the
-   index, hidden, or deleted, as the owner chose when taking the folder out.
+   *Remove the N missing photos from the index*. Photos of a folder taken out of the choice stay in the index,
+   hidden on this phone alone, and come back as they were when the folder is chosen again.
 5. **Hand to Opensolr** every photo that the copy does not hold, every photo whose file size or
    modification time differs from the copy's, every photo chosen for *Re-sync selected*, and every photo
-   indexed without words while the plan had no AI or while the AI server could not answer. A photo that
+   indexed without words while the plan had no AI or while Opensolr's AI could not answer. A photo that
    looks touched is weighed exactly before it is read again (once: the md5 worked out here travels with the
    photo if it is sent): the md5 of the file is compared with the md5
    the copy holds, and an equal md5 means the file did not really change, so nothing is read and the copy
@@ -40,27 +42,32 @@ that copy, on the phone, and a first sync compares against an empty copy, so eve
    words again is left out for a pause that grows each time (1 hour, 4 hours, 16 hours, then once a day;
    kept in the `word_retries` table of `PhotoCache`, cleared by *Re-sync selected*), so it can never keep
    the sync busy. A missing place never sends a photo again: the place is looked up once, when the photo is
-   handed over, and a photo whose position has no known place is simply indexed without one. Five per call:
-   - make the 1024 px copy carrying the original's EXIF, and add the md5 of the original file, the faces
-     found on the phone, and your tags, your wording and the people you named on that photo from the
-     phone's edits when there are any;
-   - one `photos_ingest` call: the server reads the EXIF, asks the image model and the embedder, finds the place,
-     keeps the tags and words already in the index for photos the phone did not speak for, builds the
-     complete document and writes it into your index. A photo the allowance cannot cover is indexed
+   handed over, and a photo whose position has no known place is simply indexed without one. Photos and clips
+   go ten per call, up to three calls on the way at once:
+   - make the 1024 px copy carrying the original's EXIF (for a clip, of one frame), and add the md5 of the
+     original file, the faces found on the phone, the printed text when it is set to be read on the phone, and
+     your tags, your wording and the people you named on that photo from the phone's edits when there are any;
+   - one `photos_ingest` call: Opensolr reads the EXIF, describes what the photo shows, reads the printed text
+     unless the phone did, finds the place, makes the vector, keeps the tags and words already in the index for
+     photos the phone did not speak for, builds the complete document and writes it into your index. The copy is
+     deleted right after it is read. A photo the allowance cannot cover is indexed
      without words and read again at a later sync; the printed text and the words it was read into earlier
      are kept, not blanked, as long as it is the same file — the md5 says so.
 
-   On a plan without vector search nothing is sent to be read at all: no 1024 px copy is made and no picture
-   leaves the phone. Those photos are indexed by date, camera, place, file name and your own words, and
+   PDFs go whole, up to ten files per request, as described [below](#pdf-files).
+
+   On a plan without vector search Opensolr reads nothing in the pictures. The small copy is still sent, for the
+   date, the camera and the position it carries, and deleted like any other; the printed text is read on the
+   phone. Those photos are indexed by date, camera, place, file name, the printed text and your own words, and
    search is lexical.
 6. **Carry up the words** you changed since the last sync — tags, people, wording — through `photos_words`,
    50 photos per call, with no pictures attached, because only the words changed. A sync may consist of
-   nothing else. The server reads each document, puts the words in, makes the vector again and writes it
+   nothing else. Opensolr reads each document, puts the words in, makes the vector again and writes it
    back; a photo the index does not hold yet goes back in the queue to be indexed whole, picture and all.
    A known photo found under another phone's id or path takes this phone's MediaStore id and path, as data,
    in the same batch.
 
-The server also writes each photo's duplicate keys ([duplicates](duplicates.md)). Both kinds of write are
+Opensolr also writes each photo's duplicate keys ([duplicates](duplicates.md)). Both kinds of write are
 posted with `commitWithin=10000`, so photos become searchable within about 10 seconds while the sync goes
 on, and the phone brings its own copy of the index in step with every write it makes.
 
@@ -69,10 +76,33 @@ at the end. A sync that actually wrote something — photos added or
 photos deleted — is also what throws away the held search answers and the cached filter lists
 ([search](search.md)); a sync that wrote nothing leaves them alone.
 
-<!-- TODO 2.5: images/resync-diff.svg still draws the index side of the diff. Redraw with both sides on the phone. -->
 <p align="center">
   <img src="images/resync-diff.svg" alt="Re-Sync compares the photos in your folders with the phone's copy of the index" width="100%">
 </p>
+
+## PDF files
+
+Every page of a PDF is a document of its own in the index, and a search shows the file once
+([search](search.md#pdfs-in-the-results)). Where the pages are read is set in *Me > Settings > Data processing >
+PDF files*, one choice for all the phones of the account:
+
+- **On Opensolr**, the default: each PDF is sent once, whole, up to ten files in a request (`photos_pdfs`), small
+  ones together and a heavy one by itself. Opensolr reads the pages and deletes the file right after. A page that
+  carries text is read from the file itself, a scanned page is read from its picture, and a page with no text
+  gets a description of what it shows. The pages come back as they are done; what a cut connection left out is
+  asked for again, a few times, and then read on the phone.
+- **On this phone**: the phone draws each page, reads its text, and sends a 1024 px picture and the text of each
+  page through `photos_ingest`, ten pages per call. The file itself is not sent.
+
+The reading is done on the phone whatever the setting on a plan without AI, for a file larger than the plan's file
+size limit, and for a file Opensolr could not read. The choice applies to what is read from then on: pages already
+indexed stay as they are until they are read again. At most 100 pages per file are indexed by default, changed on
+the Sync screen, under *Videos and PDFs*.
+
+Android shows an app only its own PDFs. The ones other apps saved, in Download or WhatsApp, need *All files access*.
+In the GitHub build the app asks for it once, the Sync screen says it at the top while it is missing, and a sync
+starts as soon as it is given. The Google Play build cannot ask for it: there the app sees only its own PDFs and
+those Android shares with it.
 
 ## Photo ids
 
@@ -134,7 +164,7 @@ It is read from the index **once** — at install or at reinstall, when `EditRep
 there is no copy, ten thousand documents at a time — and only a read that reached the end counts, so an
 interrupted one is done again. It is the source of truth: *Reset* and a new configuration empty only the
 index and fill it back from the copy, and a document the index lost is rewritten from it. From then on the copy is kept in step by every write the app makes: each
-`photos_ingest` and each `photos_words` answer goes straight into it. A reinstall therefore costs one full
+`photos_ingest`, `photos_pdfs` and `photos_words` answer goes straight into it. A reinstall therefore costs one full
 read of the index; after that the index is never walked again.
 
 What it is for, on this page: the diff is local, deletions and re-reads are decided locally, and the md5 it
@@ -155,34 +185,38 @@ carries it up through `photos_words`. Nothing is ever written into the photo fil
 |---|---|
 | First setup | Right after the index is created or found |
 | Changing folders | Saving a new folder choice starts a sync |
-| **Force Re-Sync** | The *Re-Sync* button on the Sync screen |
+| *All files access* given | In the GitHub build, the PDFs that can now be seen are read at once |
+| **Re-Sync** | The *Re-Sync* button on the Sync screen |
 | **Stop** | Halts every sync and face job and holds them until the owner presses a button again (*Sync stopped. Nothing runs until you press Sync, Reset or another action.*). `SyncWorker.stopRequested` is checked between batches, because WorkManager cancellation cannot interrupt a batch already uploading. Sync, Reset, Re-read, Documents, Re-sync and the rebuild all stop everything first, do their work, then start the machinery again: none of them is ever refused as busy |
-| **Re-read** | Button on the Sync screen, with a confirmation that says what it does. Sets `AppPrefs.rereadAllSince` (now minus 10 minutes); every photo whose `indexed_at` is older goes through `photos_ingest` again as if picked for Re-sync. Nothing is emptied and no file is touched; words, place, people and vector are made again, and the owner's tags, names and wording are kept (from the phone or the index). Which photos those are, and how many, the phone works out from its own copy of the index (`PhotoCache.docsIndexedBefore`); a run that stops carries on where it was, since photos already rewritten are newer than the mark. Cleared when a run finishes |
-| **Rebuild OCR documents** | The *Documents* button on the Sync screen, with a confirmation. The phone picks out of its own copy of the index every photo that has printed text in it (`PhotoCache.docsWithText`: tesseract's verdict, not a word in the description), queues them and starts a sync, which hands them to `photos_ingest` again so the text is read afresh. Nothing is removed from the index meanwhile |
+| **Re-read** | Button on the Sync screen, with a confirmation that says what it does. Sets `AppPrefs.rereadAllSince` (now minus 10 minutes); every photo, clip and PDF whose `indexed_at` is older goes to Opensolr again as if picked for Re-sync. Nothing is emptied and no file is touched; words, place, people and vector are made again, and the owner's tags, names and wording are kept (from the phone or the index). It is also how photos indexed earlier get the longer descriptions of today. Which photos those are, and how many, the phone works out from its own copy of the index (`PhotoCache.docsIndexedBefore`); a run that stops carries on where it was, since photos already rewritten are newer than the mark. Cleared when a run finishes |
+| **Documents** | The *Documents* button on the Sync screen, with a confirmation. The phone picks out of its own copy of the index every photo and PDF page that has printed text in it (`PhotoCache.docsWithText`: what was really read, not a word in the description), queues them and starts a sync, which reads the text afresh. Nothing is removed from the index meanwhile |
 | **Photos changed** | While the app is alive, a `ContentObserver` on MediaStore images (`AppViewModel.mediaObserver`): 1.5 s after the changes settle, a sync starts if one of them is in your folders. When the app is not running, `SyncScheduler.watchMedia`: a WorkManager content-URI trigger, 60 s after the first change and at most 5 min later; one-shot by design, re-armed after every run and at every app start. A change that cannot be placed in a folder (a deleted photo) is checked against `MediaScanner.folderStamp`: the count of photos in your folders and the latest MediaStore write among them, one query, compared with the stamp of the last finished sync |
 | **Back to the app** | `MainActivity.onResume` compares the same folder stamp; a sync starts only if it differs, so an edit made while Android had closed the app is still picked up |
 | **Re-sync selected** | Chosen photo ids go to `AppPrefs.resyncIds` and a sync starts; those photos are read and written again whatever the phone's copy of the index says about them, and their word pauses and *could not be read* marks are cleared |
 | **Pull the photo grid down** | Reloads the grid and starts a sync as well; a sync that is running is stopped first and started again |
-| **Kind to the battery** | The watch only starts a sync when a changed picture is in one of your folders; a screenshot or a chat picture elsewhere is ignored without a single request. Two watch-started syncs stay at least 15 minutes apart (the change waits, it is not lost). The app paces its calls under your account's API rate limits, and if Opensolr still asks it to slow down, the run stops and is started again a little later instead of waiting with the phone awake. |
-| **Scheduled** | Every day, week or month, your choice on the Sync screen; the safety net for what the watcher cannot see (words after the allowance resets or a pause ends, an index changed on the server); only with a network connection and a battery that is not low |
+| **Kind to the battery** | The watch only starts a sync when a changed file is in one of your folders; a screenshot or a chat picture elsewhere is ignored without a single request. Two watch-started syncs stay at least 15 minutes apart (the change waits, it is not lost). The app paces its calls under your account's API rate limits, and if Opensolr still asks it to slow down, the run stops and is started again a little later instead of waiting with the phone awake. |
+| **Scheduled** | Every day, week or month, your choice on the Sync screen (every week by default); the safety net for what the watcher cannot see (words after the allowance resets or a pause ends, an index changed on the server). On Wi-Fi only, unless *Use mobile data* is on, in *Me > Settings > Backup*; any sync pauses under 10% battery and goes on by itself |
 
 **Only one sync runs at a time.** Both kinds are unique WorkManager jobs, and the worker also refuses to
 start while another sync runs in the same process. Pressing a button while a sync runs stops that sync
 first and then does what was asked.
 
-While a sync runs it is a foreground data-sync job with a progress notification. The top bar of the photo
-grid shows a turning sync icon; tapping it opens the Sync screen with the phase and the count.
+While a sync runs it is a foreground data-sync job with a progress notification. Everything the app does by itself,
+a sync, the faces, the backup, shares that one notification: the step at work, the file in hand, how far it is, why
+it waits or stopped. A sync you started yourself says what it did when it is done, also when there was nothing to
+do. The top bar of the photo grid shows a turning sync icon; tapping it opens the Sync screen with the phase and the
+count.
 
 ## When a run stops early
 
 | Situation | What the app does |
 |---|---|
-| The phone cannot open or decode a photo | Skips it, remembers it with its file size (`PhotoCache.skipped`) and does not try it again until the file changes or it is picked for *Re-sync*; the Photos screen lists it under the red *could not be read* icon |
+| The phone cannot open a photo | Skips it, remembers it with its file size (`PhotoCache.skipped`) and does not try it again until the file changes or it is picked for *Re-sync*; the Photos screen lists it under the red *could not be read* icon. A picture that opens but cannot be decoded is indexed by its facts only |
 | The server refuses a photo | Skips that photo, counts it as skipped, continues; tried again at the next sync |
 | Rate limit (per minute or per hour) | Waits as long as the server says, retries up to six times |
-| Monthly AI requests used up | Carries on: from the first refused request, photos are written without the model's words and without vectors (`quotaHit`) and so without `clip_model`; the phone finds them again in its own copy of the index (`PhotoCache.docsWithoutWords`) and puts them into the first sync after the allowance is back. A photo that had already been read keeps its printed text and its words, matched to the file by md5. The report says how many, with a notification |
+| Monthly AI requests used up | Carries on: from the first refused request, photos are written without a description and without vectors (`quotaHit`) and so without `clip_model`; the phone finds them again in its own copy of the index (`PhotoCache.docsWithoutWords`) and puts them into the first sync after the allowance is back. A photo that had already been read keeps its printed text and its words, matched to the file by md5. The report says how many, with a notification |
 | Index over its disk space or bandwidth (HTTP 403) | Stops, with a notification that opens your Opensolr account |
-| No vector search on the plan | Nothing is sent to be read: no 1024 px copy is made and no picture leaves the phone. Photos are indexed by date, camera, place, file name and your own words, and search is lexical. A photo read on an earlier plan keeps its printed text and its words, matched to the file by md5 |
+| No vector search on the plan | Opensolr reads nothing in the pictures: the small copy only carries the date, the camera and the position, and is deleted. The printed text and the pages of PDFs are read on the phone. Photos are indexed by date, camera, place, file name, that text and your own words, and search is lexical. A photo read on an earlier plan keeps its printed text and its words, matched to the file by md5 |
 | Index password changed | Reads the new one from the account, retries once |
 | API key refused | Stops, asks you to sign in again |
 | The phone cannot read its folders (permission, storage not mounted) | Changes nothing: no photo is removed from the index on the strength of a failed read |
@@ -194,16 +228,27 @@ next sync.
 
 ## The Sync screen
 
-- **Status**: running with phase and progress, waiting for network, or the outcome of the last run.
-- **Last sync**: what the run did (*3 synced · 1 removed*) for a few seconds after it finishes, then the
-  finish time (mm/dd/yyyy hh:mm:ss), the result, the photos in your folders, the photos in your index as
-  they are now (`indexAfter`), and a note if the index had to be recreated.
-- **Re-Sync**, **Stop**, **Re-read**, **Documents** (reads the receipts, labels and screenshots again) and
-  **Reset** (empties the index and fills it back from the phone's copy), in one row, with a line under it
-  saying what each of them does.
-- **Find faces in all photos**: reads, once, the faces of photos indexed before faces existed; pausing under 10% battery, stoppable. Faces already read are kept in the index and never read again.
+On top, always in sight:
+
+- **Status**: running with phase and progress, waiting for Wi-Fi, or the outcome of the last run. What the run did
+  (*3 synced · 1 removed*) stands there for a few seconds after it finishes.
 - When more than half of the indexed photos are missing: the note and the *Remove the N missing photos from
-  the index* button.
+  the index* button, which asks you to type the number.
+- **Allow access to PDFs**, in the GitHub build, while PDFs are on and *All files access* is not given.
+- **Re-Sync**, **Stop**, **Re-read**, **Documents** (reads printed text again) and **Reset** (empties the index and
+  fills it back from the phone's copy), in one row.
+
+Under them, sections that fold and stay the way you left them:
+
+- **Last sync**: the finish time (mm/dd/yyyy hh:mm:ss), the result, the items in your folders and the items in your
+  index as they are now. An item is one photo, one clip or one PDF, however many pages it has, and is counted the
+  same way on every screen.
+- **Folders being indexed**, with their full paths (a tap opens the folder in the files app), and *Change
+  folders*. What is in a folder taken out stays in the index and in your backup, and is hidden on this phone alone
+  (*Kept from removed folders* counts it); put the folder back and it is there again, with nothing read twice.
+- **Videos and PDFs**: a switch for each, and how many pages of a PDF are indexed at most. Where PDFs are read is in
+  *Me > Settings > Data processing*.
 - **Automatic Re-Sync**: every day, every week or every month.
-- **Folders being indexed**, with their full paths (a tap opens the folder in the files app), and Change
-  folders. Taking a folder out asks whether its photos stay in the index, hidden, or are deleted from it.
+- **Faces**: *Find faces in all photos* reads, once, the faces of photos indexed before faces existed, pausing under
+  10% battery, stoppable. Faces already read are kept in the index and never read again.
+- **What each button does**: the five buttons in words.

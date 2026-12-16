@@ -36,5 +36,9 @@ of change goes.
 - Secrets are stored only through `SecureStore`, never logged, never put in a URL.
 - HTTPS only; no redirects followed on credentialed calls.
 - No analytics, advertising, tracking or crash-reporting code.
-- The app only reads photos; it never writes to or moves them, and deletes one only when the owner asks, after its own warning.
+- Nothing the owner adds (names, tags, places, wording) is written into a photo file; a file changes only in the app's
+  editor, when the owner chooses to overwrite it. A photo is deleted only when the owner asks, after the app's own
+  warning.
+- What is sent to Opensolr, when and what for, is written in [privacy and security](docs/privacy-and-security.md) and in
+  the app's own texts, in all its languages. A change of what is sent changes them in the same pull request.
 - Vulnerabilities are reported privately as described in [SECURITY.md](SECURITY.md).

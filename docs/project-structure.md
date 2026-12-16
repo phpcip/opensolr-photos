@@ -8,7 +8,7 @@ Opensolr Photos is a single Android app written in **Kotlin**, with its screens 
 
 - **Sign-in**: Open the browser, come back with a code, swap it for the account key. Lives in `auth/`, finishes in `ui/AppViewModel.kt`.
 
-- **Sync**: Find photos, compare them with the phone's own copy of the index, send the new ones to be read and written. Lives in `sync/`, using `media/`, `net/`, `index/`, `search/` and `data/`.
+- **Sync**: Find photos, clips and PDFs, compare them with the phone's own copy of the index, send the new ones to be read and written. Lives in `sync/`, using `media/`, `net/`, `index/`, `search/` and `data/`.
 
 - **Browse**: Draw the grid from the phone's own copy of the index, without a request. Lives in `ui/AppViewModel.kt` and `data/PhotoCache.kt`.
 
@@ -16,7 +16,7 @@ Opensolr Photos is a single Android app written in **Kotlin**, with its screens 
 
 - **Tagging**: Save tags, names and wording on the phone, and let the next sync carry them up. Lives in `search/EditRepository.kt`, `ui/screens/EditSheet.kt` and `ui/screens/BulkTagSheet.kt`.
 
-From 2.5 the app is offline-first. The phone keeps a copy of every document its index holds, so a sync with nothing to do and a plain browse both make **zero requests**. The network is only touched for a typed search or a filter, for a photo that has to be read, for a write, and for the one-off read of the index after an install or a reset.
+From 2.5 the app is offline-first. The phone keeps a copy of every document its index holds, so a plain browse makes **zero requests** and a sync with nothing to do only asks a few short questions. The network is only touched for a typed search or a filter, for a photo or a PDF that has to be read, for a write, for the map's tiles, for the backup to the owner's own storage, and for the one-off read of the index after an install or a reinstall.
 
 ## The repository, top to bottom
 
@@ -31,7 +31,7 @@ From 2.5 the app is offline-first. The phone keeps a copy of every document its 
 | `docs/` | The Markdown documentation shown on GitHub, and `docs/images/` with every diagram as an SVG file. |
 | `gradle/libs.versions.toml` | The one place every library and plugin version is written. |
 | `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew` | The Gradle project around the app module, and the wrapper that downloads the right Gradle version. |
-| `third_party/` | Licences of bundled third-party material (the font). |
+| `third_party/` | Licences of bundled third-party material: the font, and the small models the phone runs itself for faces, printed text and the eraser. |
 | `README.md`, `SECURITY.md`, `LICENSE` | The front page, how to report a vulnerability, and the MIT licence. |
 | `signing.properties`, `local.properties` | Not in the repository, on purpose: your signing key settings and your Android SDK path. Both are git-ignored. |
 
@@ -42,7 +42,7 @@ Since 2.5 the phone holds its own copy of every document its index holds: everyt
 - It is read from the index **once**: at install and at reinstall, ten thousand documents at a time. From then on it is kept in step by every write, and the index is never walked again.
 - It is the source of truth. *Reset* and a new configuration empty only the index and fill it back from the copy (`SyncEngine.restoreFromClone`, 50 documents per request, carrying on where it stopped); a document the index lost is rewritten from it. The app never writes to a photo file: the copy and the index are the only places the owner's words live.
 - Two files own it. `data/PhotoCache.kt` is the store (the SQLite `docs` table and the queue of writes still to go up). `search/EditRepository.kt` fills it and pushes from it: `cloneMissing()`, `readIndexIntoCache()`, `storeDoc()` and the `CLONE_FIELDS` list of what a copy holds.
-- What makes it safe is one invariant: **this app is the only writer of that index**. Nothing else can change a document behind the phone's back, so a copy brought in step by every write cannot drift.
+- What makes it safe is one invariant: **this app is the only writer of that index**, on this phone or on another of the same account. What another phone wrote is read into the copy at the start of every sync (`search/IndexChanges.kt`), so the copies do not drift.
 - `AppPrefs.cloneComplete` says the copy is whole, and `KEY_CLONE_FORMAT` says which shape it has. Changing the shape forces the copy to be read again.
 
 Because of that copy, the sync diff, the browse grid, the tag and name suggestions and the counts under the tagging sheet are all answered on the phone.
@@ -64,16 +64,19 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 ### `net/` — talking to Opensolr
 
 - `Http.kt` — the one shared HTTP client, with its timeouts and no redirects.
-- `OpensolrApi.kt` — one function per Opensolr call: token exchange, index list, create, config upload, connection details, account summary, `photos_ingest` (`photosIngest()`, the call a sync sends photos with), `photos_words` (`photosWords()`, words only, fifty photos per call and no pictures), `image_index`, `photos_select` (`photosSelect()`, a search by meaning run on Opensolr's side). It also turns the platform's refusals into typed errors.
+- `OpensolrApi.kt` — one function per Opensolr call: token exchange, index list, create, config upload, connection details, account summary, `photos_ingest` (`photosIngest()`, the call a sync sends photos with), `photos_pdfs` (`photosPdfs()`, up to ten whole PDFs in one request, read from the disk straight into it), `photos_words` (`photosWords()`, words only, fifty photos per call and no pictures), `photos_restore`, the settings, storage, deletions and album links of the account, `photos_select` (`photosSelect()`, a search by meaning run on Opensolr's side). It also turns the platform's refusals into typed errors.
 - `SolrClient.kt` — talks straight to the phone's index: search, add, delete, empty, commit, check the schema and its configuration version, autocomplete, duplicate groups. The method that matters since 2.5 is `forEachDoc(fields, ...)`, the one-off read of the whole index into the phone's copy of it. `allIds()` is no longer part of a sync.
 - `UpdateCheck.kt` and `SelfUpdate.kt` — in a copy installed from GitHub, compare the app with the latest release there (once a day in the background, and on demand from the account screen), download the APK and hand it to the system installer; a copy installed by Google Play or AppGallery (`installingPackageName`) is left to that store. `check()` returns a `Result`, so a failed check is never reported as "up to date".
 - `Errors.kt` — the exceptions, named after what the app has to do about them (sign in again, quota used up, plan limit, rate limited, photo rejected...).
 
-### `media/` — photos on the phone
+### `media/` — photos, clips and PDFs on the phone
 
-- `MediaScanner.kt` — lists folders, scans the chosen ones, and holds `photoId()`, the one place a photo's id is computed: the md5 of the path inside the storage volume.
+- `MediaScanner.kt` — lists folders, scans the chosen ones for photos, clips and PDFs (one entry per page), and holds `photoId()`, the one place a photo's id is computed: the md5 of the path inside the storage volume.
 - `PhotoReader.kt` — reads EXIF metadata, makes the upright 1024 px copy sent to be read, the pixel hash, and reads what other apps wrote into the file (names, keywords, face regions). It never writes to the file.
-- `FaceEngine.kt` — finds the faces in a photo and fingerprints them, on the phone (YuNet and SFace on LiteRT).
+- `MediaKinds.kt` — a clip's frame, length, date and place; a PDF's pages: how many, one drawn as a picture, the text a page carries.
+- `TextReader.kt` — the text printed in a photo, read on the phone when *Printed text* is set so, or on a plan without AI.
+- `FaceEngine.kt` — finds the faces in a photo and fingerprints them, on the phone.
+- `PhotoEditor.kt`, `MagicEraser.kt`, `DocumentScan.kt` — the photo editor, its eraser, and the page scanner.
 
 ### `index/` — the phone's index
 
@@ -86,18 +89,27 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 
 ### `sync/` — keeping the index in step
 
-- `SyncEngine.kt` — the sync algorithm itself, from “is the index there” to the final commit, including every stop condition. This is the heart of the app. In 2.5 the comparison is entirely local: `MediaScanner.scan()` against `PhotoCache.docSizes()`, with `EditRepository.readIndexIntoCache()` run once when `cloneMissing()` is true. A file that looks touched is weighed by its md5 before anything is sent, so a file this app rewrote itself is not read again. Every document the server answers with goes straight into the phone's copy through `EditRepository.storeDoc()`, and after the commit the engine calls `EditRepository.sendWords()` to carry queued word changes up. A plan without vector search sends no picture at all: photos are indexed from what the phone knows.
+- `SyncEngine.kt` — the sync algorithm itself, from “is the index there” to the final commit, including every stop condition. This is the heart of the app. In 2.5 the comparison is entirely local: `MediaScanner.scan()` against `PhotoCache.docSizes()`, with `EditRepository.readIndexIntoCache()` run once when `cloneMissing()` is true. A file that looks touched is weighed by its md5 before anything is sent, so a file that did not really change is not read again. PDFs that go whole (`goesWhole()`) are gathered and sent by `sendWholePdfs()`; a page Opensolr could not read comes back to the phone's own reading. Every document the server answers with goes straight into the phone's copy through `EditRepository.storeDoc()`, and after the commit the engine calls `EditRepository.sendWords()` to carry queued word changes up. On a plan without vector search Opensolr reads nothing in the copies it gets but their EXIF, and the phone reads the printed text and the PDFs.
 - `SyncWorker.kt` — runs the engine as a background job with a progress notification, and makes sure only one runs at a time.
 - `FaceWorker.kt` — names the newest faces from the people known so far after each sync, and, on request, reads the faces of every photo once (`SCAN_ALL`), in short runs, pausing under 10% battery.
 - `SyncScheduler.kt` — starts a sync now, sets the weekly or monthly schedule, and exposes the live status the screens show.
-- `Notifier.kt` — every notification the app posts.
+- `Notifier.kt`, `RunBoard.kt`, `RunNotice.kt` — every notification the app posts. All the work the app does by itself is on one: the step, the file in hand, and why it waits or stopped.
 - `PlanWatch.kt` — the warnings at 90% and at a plan limit, each posted once.
 
 ### `search/` — finding photos
 
 - `SearchRepository.kt` — builds the Solr request from the text and the filters (words, meaning, facets) and parses the answer into results; also the albums facet and the duplicate groups. It is only reached by a typed query or a filter. Tag, name and wording suggestions no longer come from here: they are counted on the phone, in `AppViewModel.localWords()` / `cachedWordCounts()` over `PhotoCache.wordCounts()` and `wordCountsOf(ids)`. `browseFacets()` is asked once and kept in `AppPrefs.facetsJson` until a sync writes something. Every read it makes passes through `SearchCache` first, and anything the app writes empties that cache.
 - `EditRepository.kt` — two jobs, despite the name. It saves the owner's words without touching the index: `saveLocal()` for one photo and `queueForAll()` for many write the edits, bring the phone's copy of the document in step and queue `ACTION_WORDS`; `sendWords()`, called by the sync, drains that queue through `photos_words`, fifty photos per call and no pictures. It is also the owner of the phone's copy of the index: `cloneMissing()`, `readIndexIntoCache()`, `storeDoc()` and `CLONE_FIELDS`. Nothing here reads a document back from the index and nothing here computes a vector.
+- `IndexChanges.kt` — what any other phone changed in a shared index, read into this phone's copy.
+- `SearchOperators.kt` — `+word`, `-word` and `"a phrase"`.
+- `Excerpt.kt` — the piece of a page's text where the searched words stand, and where in it they are.
 - `FaceMatcher.kt` — the people learned from the faces the owner named: a person's references, the sure matches named on their own, the candidates offered under *Is this X?*, and the *Same faces* stop of similar photos. Everything is compared on the phone.
+
+### `storage/` — the backup to the owner's own storage
+
+- `StorageEngine.kt` — one run against the S3 bucket or WebDAV folder: what other phones sent, the originals or the 720 px copies brought down, the files this phone has and the backup lacks sent up. `S3Backend.kt` and `WebDavBackend.kt` speak the two protocols.
+- `Deletions.kt` — what was deleted on one phone goes from the others.
+- `SpaceSaver.kt` — photos the backup holds at full size leave only a 720 px copy on the phone, when the owner asks.
 
 ### `ui/` — the screens
 
@@ -132,10 +144,10 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - On a fresh install or a reinstall, `EditRepository.cloneMissing()` is true, so `readIndexIntoCache()` walks the index once through `SolrClient.forEachDoc(CLONE_FIELDS)`.
 - `MediaScanner.scan()` lists the photos; `PhotoCache.docSizes()` is the phone's copy of what the index holds. The two are compared on the phone — no request. A photo that looks changed is checked against `PhotoCache.docFileHash()` and `PhotoReader.fileMd5()` first.
 - Ids gone from the phone go to `SolrClient.delete()`; ids to be indexed are queued as `PhotoCache.ACTION_INDEX`.
-- For each queued photo: `PhotoReader.copyForIngest()` → `OpensolrApi.photosIngest()`, where the server reads the picture, embeds it, builds the document and writes it → `EditRepository.storeDoc()` puts that document into the phone's copy. Without vector search on the plan nothing is sent to be read; the photo is indexed from its date, camera, place, file name and the owner's words.
+- Queued photos and clips go ten at a time: `PhotoReader.readForIngest()` → `OpensolrApi.photosIngest()`, where Opensolr reads the small copy, builds the document and writes it → `EditRepository.storeDoc()` puts that document into the phone's copy. PDFs go whole, up to ten files in a request: `OpensolrApi.photosPdfs()`, answered as the pages are done. With *PDF files* set to *On this phone*, on a plan without AI, or over the plan's file size limit, each page is drawn and read here and goes like a photo, with its text.
 - `SolrClient.commit()`, then `EditRepository.sendWords()` drains the `ACTION_WORDS` queue through `photos_words`.
 - The `SyncReport` is saved; `SyncScheduler.status()` lets the screens redraw.
-- A sync with nothing to do makes no request at all.
+- A sync with nothing to do sends no photo and reads no document.
 
 ### Browse
 
@@ -162,14 +174,15 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 
 | You want to | Touch |
 |---|---|
-| Store a new piece of photo information | `solr/conf/schema.xml` (the field) and the server side of `photos_ingest`, which builds the document; usually `PhotoReader` (read it off the phone). The phone's copy needs it too: add it to `EditRepository.CLONE_FIELDS` and to `PhotoCache.Doc` with its column, and raise the clone format so every phone reads its copy again. Document it in `docs/`. Existing indexes pick up the new schema only if `IndexManager` detects it is missing, so change its schema check too. |
+| Store a new piece of photo information | `solr/conf/schema.xml` (the field) and the Opensolr side of `photos_ingest`, which builds the document; usually `PhotoReader` (read it off the phone). The phone's copy needs it too: add it to `EditRepository.CLONE_FIELDS` and to `PhotoCache.Doc` with its column, and raise the clone format so every phone reads its copy again. Document it in `docs/`. Existing indexes pick up the new schema only if `IndexManager` detects it is missing, so change its schema check too. |
 | Change what the phone's copy of the index holds | `EditRepository.CLONE_FIELDS`, `PhotoCache.Doc` and the `docs` table, and the clone format version in `AppPrefs` — raising it forces the copy to be read from the index again. A new column is a new `PhotoCache.VERSION` step in `onUpgrade` that fills it from the stored documents with `forEachPage` (never all at once, never inside a transaction of its own). |
 | Add a kind of queued write | A new `PhotoCache.ACTION_*` value, the merge rule in `queueAction()`, and the place it is drained: `EditRepository.sendWords()` or the `ACTION_INDEX` branch of `SyncEngine.run()`. |
 | Change what browsing draws without the network | `AppViewModel.buildSkeleton()` for the headings, `PhotoCache.takenTimes()` and `docsBetween()` for what feeds them. |
 | Change a suggestion list | `AppViewModel.localWords()` / `cachedWordCounts()` and `PhotoCache.wordCounts()` — not `SearchRepository`. |
 | Add a filter | `SearchFilters` and `SearchRepository` (the `fq` and the facet), then the filter sheet in `SearchScreen.kt`. |
 | Add an album section | `SearchRepository.albums()` (one more facet in the JSON facet request), then `AlbumsScreen.kt`. |
-| Add a duplicates stop | The key on the server, a `*_hash` field name in `SearchRepository`'s duplicate fields, and the slider in `SearchScreen.kt`. |
+| Change where something is read | `AppPrefs.ocrOnPhone` and `AppPrefs.pdfOnPhone`, their choices in `AccountScreen.kt`, and `SyncEngine.kt` where they are obeyed. The privacy texts say exactly what is sent: change them with it, in every language. |
+| Add a duplicates stop | The key on Opensolr's side, a `*_hash` field name in `SearchRepository`'s duplicate fields, and the slider in `SearchScreen.kt`. |
 | Change how search ranks | The `lex` and `vec` parameters in `SearchRepository`. |
 | Add a screen | A new value in `Screen`, a composable in `ui/screens/`, a branch in `AppRoot.kt`, and the actions in `AppViewModel`. |
 | Remember a new setting | A property in `AppPrefs`, its default in `UiState`, and the control on the screen. |
