@@ -27,6 +27,7 @@
     <string name="tg_reading">Lecture de votre index…</string>
     <string name="tg_none_yet">Pas encore de noms ni d\'étiquettes.</string>
     <string name="tg_people_caps">PERSONNES</string>
+    <string name="tg_tap_name">Touchez un nom pour le remplacer sur ces photos.</string>
     <string name="tg_tags_caps">ÉTIQUETTES</string>
     <string name="tg_replace">Remplacer</string>
     <string name="tg_mode_add">Ajouter</string>

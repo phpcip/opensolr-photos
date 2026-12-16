@@ -28,5 +28,11 @@
     <string name="fc_remove_title">%1$s überall entfernen?</string>
     <string name="fc_remove_text">Der Name wird von %1$s Fotos und von allen Gesichtern entfernt, die ihn tragen. Die Fotos selbst bleiben.</string>
     <string name="fc_remove_go">Entfernen</string>
+    <string name="fc_rename_title">%1$s ersetzen</string>
+    <string name="fc_rename_new">Neuer Name</string>
+    <string name="fc_rename_q">%1$s durch %2$s ersetzen?</string>
+    <string name="fc_rename_all">Der Name ändert sich auf allen %1$s Fotos und auf den Gesichtern, die ihn tragen. Alle anderen Personen bleiben.</string>
+    <string name="fc_rename_some">Der Name ändert sich auf %1$s der ausgewählten Fotos und auf ihren Gesichtern. Alle anderen Personen bleiben.</string>
     <string name="cd_remove_name">Diesen Namen von allen Fotos entfernen</string>
+    <string name="cd_rename_name">Diesen Namen auf allen Fotos ersetzen</string>
 </resources>

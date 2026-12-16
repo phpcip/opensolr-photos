@@ -1164,6 +1164,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             onToggleSection = { viewModel.toggleFilterSection(it) },
             onChange = { viewModel.setFilters(it) },
             onRemovePerson = { viewModel.removePerson(it) },
+            onRenamePerson = { person, to -> viewModel.renamePerson(person, to, selected = false) },
             onDismiss = { showFilters = false },
         )
     }
@@ -2240,6 +2241,7 @@ private fun FilterSheet(
     onToggleSection: (String) -> Unit,
     onChange: (SearchFilters) -> Unit,
     onRemovePerson: (String) -> Unit,
+    onRenamePerson: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -2279,7 +2281,7 @@ private fun FilterSheet(
                     val chosen = draft.values(field)
                     if (!values.isNullOrEmpty() || chosen.isNotEmpty()) {
                         FilterGroup(facetTitle(field), chosen.size, title in open, { onToggleSection(title) }) {
-                            FacetValues(values, chosen, label = { facetLabel(context, field, it) }, cap = if (field == "labels") MEANING_ROWS else Int.MAX_VALUE, onRemove = if (field == "persons_ss") onRemovePerson else null) { onChange(draft.toggled(field, it)) }
+                            FacetValues(values, chosen, label = { facetLabel(context, field, it) }, cap = if (field == "labels") MEANING_ROWS else Int.MAX_VALUE, onRemove = if (field == "persons_ss") onRemovePerson else null, onRename = if (field == "persons_ss") onRenamePerson else null) { onChange(draft.toggled(field, it)) }
                         }
                     }
                 }
@@ -3425,13 +3427,14 @@ private fun FacetValues(
     label: (String) -> String = { it },
     cap: Int = Int.MAX_VALUE,
     onRemove: ((String) -> Unit)? = null,
+    onRename: ((String, String) -> Unit)? = null,
     onToggle: (String) -> Unit,
 ) {
     if (values.isNullOrEmpty() && selected.isEmpty()) return
     val view = LocalView.current
     val all = values.orEmpty().ifEmpty { selected.map { FacetValue(it, 0) } }
     if (all.size > FACET_SEARCH_OVER || onRemove != null) {
-        FacetSearch(all, selected, label, cap, onRemove, onToggle)
+        FacetSearch(all, selected, label, cap, onRemove, onRename, onToggle)
         return
     }
 
@@ -3476,6 +3479,7 @@ private fun FacetSearch(
     label: (String) -> String,
     cap: Int,
     onRemove: ((String) -> Unit)?,
+    onRename: ((String, String) -> Unit)?,
     onToggle: (String) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -3489,6 +3493,15 @@ private fun FacetSearch(
             title = stringResource(R.string.fc_remove_title, label(facet.value)), text = stringResource(R.string.fc_remove_text, Actions.formatCount(facet.count.toLong())), count = facet.count,
             onDismiss = { removing = null }, okLabel = stringResource(R.string.fc_remove_go),
         ) { Haptics.tick(view, strong = true); removing = null; onRemove?.invoke(facet.value) }
+    }
+    // the name whose pencil was tapped, and what it becomes on every photo
+    var renaming by remember { mutableStateOf<FacetValue?>(null) }
+    renaming?.let { facet ->
+        com.opensolr.photos.ui.RenamePerson(
+            facet.value, facet.count, everywhere = true,
+            suggest = { typed -> com.opensolr.photos.data.Words.fold(typed).let { t -> all.filter { t.isEmpty() || com.opensolr.photos.data.Words.fold(it.value).contains(t) } }.sortedByDescending { it.count }.take(RENAME_SUGGESTED).map { it.value } },
+            onDismiss = { renaming = null },
+        ) { to -> renaming = null; onRename?.invoke(facet.value, to) }
     }
     val folded = remember(all) { all.map { com.opensolr.photos.data.Words.fold(label(it.value)) } }
 
@@ -3552,9 +3565,13 @@ private fun FacetSearch(
                         modifier = Modifier.weight(1f),
                     )
                     if (on) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.cd_selected), tint = p.accent, modifier = Modifier.size(16.dp))
-                    if (onRemove != null) {
+                    if (onRename != null) {
                         Spacer(Modifier.width(10.dp))
-                        RemoveX { removing = facet }
+                        NameButton(painterResource(R.drawable.ic_edit), stringResource(R.string.cd_rename_name)) { renaming = facet }
+                    }
+                    if (onRemove != null) {
+                        Spacer(Modifier.width(8.dp))
+                        NameButton(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Close), stringResource(R.string.cd_remove_name)) { removing = facet }
                     }
                 }
             }
@@ -3614,9 +3631,11 @@ private fun FacetBox(text: String, count: Int, onText: (String) -> Unit) {
     }
 }
 
-/** The X beside a name: a bordered square that fills with the accent colour while the finger is on it. */
+private const val RENAME_SUGGESTED = 30
+
+/** A button beside a name: a bordered square that fills with the accent colour while the finger is on it. */
 @Composable
-private fun RemoveX(onClick: () -> Unit) {
+private fun NameButton(icon: androidx.compose.ui.graphics.painter.Painter, description: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
@@ -3628,7 +3647,7 @@ private fun RemoveX(onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = null) { Haptics.tick(view, strong = true); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_remove_name), tint = if (pressed) p.onAccentFill else p.ink, modifier = Modifier.size(16.dp))
+        Icon(icon, contentDescription = description, tint = if (pressed) p.onAccentFill else p.ink, modifier = Modifier.size(16.dp))
     }
 }
 

@@ -115,6 +115,36 @@ class EditRepository(private val context: Context) {
         return ids
     }
 
+    /** [ids]: the photos that carried the name; [already]: how many of them had the new one too. */
+    class Renamed(val ids: List<String>, val already: Int)
+
+    /**
+     * [person] is [to] on the photos that carry it, on all of them or on those [among]: in their people and on their faces,
+     * everyone else as they were. Only the words and the faces travel to the index; no photo is read or sent again.
+     */
+    fun renamePerson(person: String, to: String, among: Set<String>?, onProgress: (Int) -> Unit = {}): Renamed {
+        val ids = cache.idsWithPerson(person).let { all -> if (among == null) all else all.filter { it in among } }
+        if (ids.isEmpty()) return Renamed(ids, 0)
+        var already = 0
+        cache.inTransaction {
+            cache.renameFaces(person, to, if (among == null) null else ids)
+            ids.forEachIndexed { i, id ->
+                val doc = cache.doc(id)
+                val edits = cache.getEdits(id)
+                val had = doc?.persons ?: edits?.persons ?: emptyList()
+                if (!to.equals(person, ignoreCase = true) && had.any { it.equals(to, ignoreCase = true) }) already++
+                val names = had.map { if (it.equals(person, ignoreCase = true)) to else it }.distinctWords()
+                val tags = doc?.tags ?: edits?.tags ?: emptyList()
+                cache.putEdits(id, PhotoCache.Edits(tags, edits?.meaning, names))
+                doc?.let { cache.putDoc(it.copy(persons = names, json = withWords(it.json, tags, names, it.meaning))) }
+                if ((i + 1) % PROGRESS_EVERY == 0) onProgress(i + 1)
+            }
+            cache.queueActions(ids, PhotoCache.ACTION_WORDS)
+        }
+        onProgress(ids.size)
+        return Renamed(ids, already)
+    }
+
     fun pendingCount(): Int = cache.actionCount()
 
 
@@ -192,7 +222,7 @@ class EditRepository(private val context: Context) {
         solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE) { d ->
                 if (read++ % 50 == 0) onCount(read - 1, all)
                 val id = d.optString("id")
-                if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L)
+                if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L, read = true)
             }
         // photos kept in the index from folders no longer indexed stay parked, never read as deleted
         cache.parkOutside(com.opensolr.photos.media.EditedHere.keptRoots(context, prefs.folders))
@@ -211,22 +241,24 @@ class EditRepository(private val context: Context) {
             onCount(n * 200, ids.size)
             solr.forEachDoc(CLONE_FIELDS, pageSize = CLONE_PAGE, filters = listOf("fq" to "{!terms f=id}" + batch.joinToString(","))) { d ->
                 val id = d.optString("id")
-                if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L)
+                if (id.isNotEmpty()) storeDoc(id, d, indexedAt = com.opensolr.photos.ui.Actions.solrDateMillis(d.optString("indexed_at")) ?: 0L, read = true)
             }
         }
     }
 
-    fun storeDoc(id: String, answered: JSONObject, indexedAt: Long = System.currentTimeMillis(), ownPlace: Boolean = false) {
+    /** [read]: read from the index as another device may have left it, not the answer to what this phone just sent. */
+    fun storeDoc(id: String, answered: JSONObject, indexedAt: Long = System.currentTimeMillis(), ownPlace: Boolean = false, read: Boolean = false) {
         // the document alone is kept: what the server said about the call travels no further
         val answer = JSONObject(answered.toString()).apply { PhotoCache.ANSWER_KEYS.forEach { remove(it) } }
         // the faces the index keeps for this photo: taken as they are when this phone has none for this file
-        com.opensolr.photos.data.FaceStore.decode(answer.optString("faces_json").ifBlank { null })?.let { stored ->
-            if (!cache.faceScanned(id, stored.sizeBytes)) cache.importFaces(id, com.opensolr.photos.storage.LocalFiles.mediaId(id) ?: 0L, stored)
-        }
         fun words(field: String): List<String> =
             answer.optJSONArray(field)?.let { a -> (0 until a.length()).map { a.optString(it) } }?.filter { it.isNotBlank() } ?: emptyList()
         val persons = words("persons_ss").ifEmpty {
             answer.optString("persons_t").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        }
+        com.opensolr.photos.data.FaceStore.decode(answer.optString("faces_json").ifBlank { null })?.let { stored ->
+            if (!cache.faceScanned(id, stored.sizeBytes)) cache.importFaces(id, com.opensolr.photos.storage.LocalFiles.mediaId(id) ?: 0L, stored)
+            else if (read) cache.takeFaceNames(id, stored, persons)
         }
 
         val size = if (answer.has("size_bytes")) answer.optLong("size_bytes") else null

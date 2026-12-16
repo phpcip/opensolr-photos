@@ -1576,6 +1576,54 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         db.delete("auto_words", "person = ? COLLATE NOCASE", arrayOf(person))
     }
 
+    /**
+     * The faces named [person] are [to] from now on. Everywhere ([photoIds] null): each as sure as it was. On some photos
+     * only: the owner said so, so they are named for sure, and [person] is not put on those faces again.
+     */
+    fun renameFaces(person: String, to: String, photoIds: Collection<String>?) {
+        val db = writableDatabase
+        val same = person.equals(to, ignoreCase = true)
+        if (photoIds == null) {
+            db.execSQL("UPDATE faces SET person = ? WHERE person = ? COLLATE NOCASE", arrayOf(to, person))
+            if (same) return
+            for (table in listOf("face_rejects", "auto_words")) {
+                db.execSQL("UPDATE OR IGNORE $table SET person = ? WHERE person = ?", arrayOf(to, person))
+                db.delete(table, "person = ?", arrayOf(person))
+            }
+            db.execSQL("DELETE FROM face_rejects WHERE person = ? AND fid IN (SELECT fid FROM faces WHERE person = ? COLLATE NOCASE)", arrayOf(to, to))
+            return
+        }
+        photoIds.chunked(DELETE_BATCH).forEach { batch ->
+            val marks = batch.joinToString(",") { "?" }
+            val named = "SELECT fid FROM faces WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)"
+            if (!same) {
+                db.execSQL("DELETE FROM face_rejects WHERE person = ? AND fid IN ($named)", (listOf(to, person) + batch).toTypedArray())
+                db.execSQL("INSERT OR IGNORE INTO face_rejects (fid, person) SELECT fid, ? FROM faces WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)", (listOf(person, person) + batch).toTypedArray())
+            }
+            db.execSQL("UPDATE faces SET person = ?, sure = 1, how = $HOW_OWNER WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)", (listOf(to, person) + batch).toTypedArray())
+            db.execSQL("DELETE FROM auto_words WHERE person IN (?, ?) AND photo_id IN ($marks)", (listOf(person, to) + batch).toTypedArray())
+        }
+    }
+
+    /**
+     * The names another device put on this photo's faces, as its document in the index has them, go on the same faces here:
+     * a person renamed or taken off there is so on this phone too, and is not recognised again under the old name.
+     */
+    fun takeFaceNames(photoId: String, stored: FaceStore.Stored, persons: List<String>) {
+        val rows = facesOf(photoId)
+        if (rows.isEmpty()) return
+        val flags = faceFlags(photoId)
+        rows.forEach { row ->
+            val f = stored.faces.firstOrNull { s -> near(s.x, row.x) && near(s.y, row.y) && near(s.w, row.w) && near(s.h, row.h) } ?: return@forEach
+            if (f.person == row.person) return@forEach
+            // a label this phone gave by itself, never told: it stays while the photo still names that person
+            if (f.person == null && flags[row.fid]?.second != HOW_OWNER && persons.any { it.equals(row.person, ignoreCase = true) }) return@forEach
+            setFacePerson(listOf(row.fid), f.person, f.sure, f.how)
+        }
+    }
+
+    private fun near(a: Float, b: Float) = kotlin.math.abs(a - b) < 0.001f
+
     /** Photos with a person on them who is on none of their faces while some face is still unnamed: photo to those people. */
     fun openTaggedFaces(photoId: String? = null): Map<String, List<String>> {
         val out = LinkedHashMap<String, MutableList<String>>()

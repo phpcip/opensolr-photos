@@ -145,9 +145,20 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
     )
 
     var started by remember { mutableStateOf(false) }
+    // a name replaced leaves the sheet open, with the names as they are now: there may be another one to replace
+    var renaming by remember { mutableStateOf<FacetValue?>(null) }
+    var renamed by remember { mutableStateOf(false) }
     LaunchedEffect(state.bulkTagging) {
         if (state.bulkTagging) started = true
-        else if (started && state.bulkTagError == null) onDismiss()
+        else if (started && state.bulkTagError == null) {
+            if (renamed) { renamed = false; started = false; viewModel.loadSelectionWords() } else onDismiss()
+        }
+    }
+    renaming?.let { person ->
+        com.opensolr.photos.ui.RenamePerson(
+            person.value, person.count, everywhere = false, suggest = { typed -> viewModel.personSuggestions(typed, listOf(person.value)) },
+            onDismiss = { renaming = null },
+        ) { to -> renaming = null; renamed = true; viewModel.renamePerson(person.value, to, selected = true) }
     }
 
     ModalBottomSheet(
@@ -324,8 +335,10 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
             if (state.selectionPersons.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.tg_people_caps), style = MaterialTheme.typography.labelSmall, color = p.muted)
-                Spacer(Modifier.height(6.dp))
-                CountedWords(state.selectionPersons)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.tg_tap_name), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                Spacer(Modifier.height(8.dp))
+                CountedWords(state.selectionPersons) { if (!state.bulkTagging) renaming = it }
             }
             if (state.selectionTags.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
@@ -405,10 +418,11 @@ private fun WordChips(words: List<String>, enabled: Boolean, onRemove: (String) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CountedWords(values: List<FacetValue>) {
+private fun CountedWords(values: List<FacetValue>, onPick: ((FacetValue) -> Unit)? = null) {
     val p = LocalPalette.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        values.take(SHOWN_EXISTING).forEach { value ->
+        // names that can be tapped are all there; the others stop at the first ones
+        (if (onPick != null) values else values.take(SHOWN_EXISTING)).forEach { value ->
             Text(
                 "${value.value} (${Actions.formatCount(value.count.toLong())})",
                 style = MaterialTheme.typography.labelSmall,
@@ -416,10 +430,11 @@ private fun CountedWords(values: List<FacetValue>) {
                 modifier = Modifier
                     .clip(Corner)
                     .background(p.chip)
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .then(if (onPick != null) Modifier.border(1.dp, p.hairline, Corner).tapClickable(enabled = true) { onPick(value) } else Modifier)
+                    .padding(horizontal = 10.dp, vertical = if (onPick != null) 10.dp else 7.dp),
             )
         }
-        if (values.size > SHOWN_EXISTING) {
+        if (onPick == null && values.size > SHOWN_EXISTING) {
             Text(
                 stringResource(R.string.tg_n_more, Actions.formatCount((values.size - SHOWN_EXISTING).toLong())),
                 style = MaterialTheme.typography.labelSmall,

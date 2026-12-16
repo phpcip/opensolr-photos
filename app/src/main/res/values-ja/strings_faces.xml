@@ -26,5 +26,11 @@
     <string name="fc_remove_title">%1$s をすべてから削除しますか？</string>
     <string name="fc_remove_text">この名前は %1$s 枚の写真と、その名前が付いたすべての顔から削除されます。写真自体は残ります。</string>
     <string name="fc_remove_go">削除</string>
+    <string name="fc_rename_title">%1$s を置き換え</string>
+    <string name="fc_rename_new">新しい名前</string>
+    <string name="fc_rename_q">%1$s を %2$s に置き換えますか？</string>
+    <string name="fc_rename_all">%1$s 枚すべての写真と、その名前が付いた顔で変わります。ほかの人物はそのままです。</string>
+    <string name="fc_rename_some">選択した写真のうち %1$s 枚と、その顔で変わります。ほかの人物はそのままです。</string>
     <string name="cd_remove_name">この名前をすべての写真から削除</string>
+    <string name="cd_rename_name">すべての写真でこの名前を置き換える</string>
 </resources>

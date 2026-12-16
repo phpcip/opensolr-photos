@@ -1195,6 +1195,58 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * One person's name replaced by another, on the ticked photos or on every photo that carries it: in their people and on
+     * their faces. The results, the filters and the list of people follow at once, the index with the sync started now.
+     */
+    fun renamePerson(person: String, to: String, selected: Boolean) {
+        val name = com.opensolr.photos.data.Words.tidy(to.replace(',', ' '))
+        if (_state.value.bulkTagging || name.isEmpty() || name == person) return
+        val among = if (selected) photosToTag().mapTo(HashSet()) { it.id } else null
+        _state.update { it.copy(bulkTagging = true, bulkTagError = null, bulkTagDone = 0, bulkTagTotal = among?.size ?: 0, bulkTagWriting = false) }
+        viewModelScope.launch {
+            try {
+                val done = withContext(Dispatchers.IO) {
+                    edits.renamePerson(person, name, among) { n -> _state.update { it.copy(bulkTagDone = n) } }
+                }
+                prefs.facetsJson = null
+                wordCountsAt = 0L
+                searches.clearCache()
+                val changed = done.ids.toSet()
+                _state.update { s ->
+                    val facets = s.facets.toMutableMap()
+                    val people = facets["persons_ss"].orEmpty()
+                    val had = people.firstOrNull { it.value.equals(name, ignoreCase = true) && !it.value.equals(person, ignoreCase = true) }?.count ?: 0
+                    val left = (people.firstOrNull { it.value.equals(person, ignoreCase = true) }?.count ?: 0) - changed.size
+                    val others = people.filter { !it.value.equals(person, ignoreCase = true) && !it.value.equals(name, ignoreCase = true) }
+                    facets["persons_ss"] = (others + com.opensolr.photos.search.FacetValue(name, had + changed.size - done.already) +
+                        (if (selected && left > 0) listOf(com.opensolr.photos.search.FacetValue(person, left)) else emptyList())).sortedByDescending { it.count }
+                    var filters = s.filters
+                    if (!selected && person in filters.values("persons_ss")) {
+                        filters = filters.toggled("persons_ss", person)
+                        if (name !in filters.values("persons_ss")) filters = filters.toggled("persons_ss", name)
+                    }
+                    s.copy(
+                        bulkTagging = false,
+                        facets = facets,
+                        filters = filters,
+                        hits = s.hits.map { hit ->
+                            if (hit.id !in changed) hit
+                            else hit.copy(persons = hit.persons.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { if (it.equals(person, ignoreCase = true)) name else it }.distinctWords().joinToString(", "))
+                        },
+                    )
+                }
+                flash(AppText.p(R.plurals.vm_saved_n, done.ids.size, Actions.formatCount(done.ids.size.toLong())))
+                if (!com.opensolr.photos.data.NetHold.held.value) _state.update { it.copy(sync = it.sync.copy(queued = true)) }
+                SyncScheduler.runNow(context)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(bulkTagging = false, bulkTagError = friendlyMessage(e, AppText.s(R.string.vm_tags_failed))) }
+            }
+        }
+    }
+
     fun tagPhotos(
         tags: List<String>?,
         tagsReplace: Boolean,

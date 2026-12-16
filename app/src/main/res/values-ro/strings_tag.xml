@@ -27,6 +27,7 @@
     <string name="tg_reading">Se citește indexul…</string>
     <string name="tg_none_yet">Încă nu sunt nume și etichete.</string>
     <string name="tg_people_caps">PERSOANE</string>
+    <string name="tg_tap_name">Atinge un nume ca să-l înlocuiești pe aceste poze.</string>
     <string name="tg_tags_caps">ETICHETE</string>
     <string name="tg_replace">Înlocuiește</string>
     <string name="tg_mode_add">Adaugă</string>

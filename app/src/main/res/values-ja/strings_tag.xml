@@ -27,6 +27,7 @@
     <string name="tg_reading">インデックスを読み込み中…</string>
     <string name="tg_none_yet">まだ名前もタグもありません。</string>
     <string name="tg_people_caps">人物</string>
+    <string name="tg_tap_name">名前をタップすると、これらの写真で置き換えられます。</string>
     <string name="tg_tags_caps">タグ</string>
     <string name="tg_replace">置き換え</string>
     <string name="tg_mode_add">追加</string>
