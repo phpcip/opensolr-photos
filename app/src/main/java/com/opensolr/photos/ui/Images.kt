@@ -216,6 +216,10 @@ object Thumbs {
 
     private fun copyKey(id: String) = "copy-$id"
 
+    // how many times the copy of an item was put in place of another since the app started: its picture in memory is another one
+    private val copyTurns = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    fun copyTurn(id: String): Int = copyTurns[id] ?: 0
+
     /** The small picture of a photo whose 720 px copy is here: made from the copy the first time, as it comes down or as it is first seen. */
     fun ofCopy(context: Context, id: String): android.graphics.Bitmap? {
         val dir = java.io.File(context.cacheDir, "thumbs")
@@ -243,6 +247,7 @@ object Thumbs {
 
     /** The copy of [id] is gone or another one took its place: its small picture goes too. */
     fun dropCopy(context: Context, id: String) {
+        copyTurns.merge(id, 1, Int::plus)
         if (known?.remove(copyKey(id)) != false) java.io.File(java.io.File(context.cacheDir, "thumbs"), copyKey(id) + ".jpg").delete()
     }
 

@@ -238,6 +238,11 @@ class AppPrefs(context: Context) {
 
     private val cloneFormat: Int get() = prefs.getInt(KEY_CLONE_FORMAT, 0)
 
+    /** The size of the pictures in the list, chosen with two fingers: 0 the smallest. This device's own. */
+    var gridLevel: Int
+        get() = prefs.getInt("grid_level", 0)
+        set(value) = prefs.edit().putInt("grid_level", value).apply()
+
     var facetsJson: String?
         get() = prefs.getString(KEY_FACETS, null)
         set(value) = prefs.edit().putString(KEY_FACETS, value).apply()

@@ -99,6 +99,7 @@ import com.opensolr.photos.ui.Haptics
 import dev.chrisbanes.haze.haze
 import com.opensolr.photos.ui.glass
 import com.opensolr.photos.ui.gridPicture
+import com.opensolr.photos.ui.pinchSizes
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableIntStateOf
@@ -847,10 +848,13 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { GridMotion.flinging.value = false; GridMotion.scroller.value = false } }
             val gridMarks = rememberGridMarks()
+            val gridZoom = com.opensolr.photos.ui.rememberGridZoom()
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(112.dp),
+                columns = com.opensolr.photos.ui.SizedCells(gridZoom.level),
                 state = gridState,
-                modifier = Modifier.fillMaxSize().dragSelect(
+                modifier = Modifier.fillMaxSize().pinchSizes(
+                    gridZoom, gridState, gap = 2.dp, side = 2.dp, onBegin = { touch.blocked = true }, onLevel = { Haptics.tick(view, strong = false) },
+                ).dragSelect(
                     touch = touch,
                     gridState = gridState,
                     canStart = { currentRows.getOrNull(it) is GridRow.Photo },
@@ -4201,6 +4205,8 @@ internal fun Modifier.dragSelect(
                 var moved = false
                 while (!moved) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
+                    // a second finger: the size of the pictures, not a selection
+                    if (event.changes.size > 1) return@withTimeoutOrNull true
                     val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
                     if (!change.pressed) return@withTimeoutOrNull true
                     moved = (change.position - down.position).getDistance() > viewConfiguration.touchSlop

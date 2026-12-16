@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * The pictures of the list: square, at the very size of its cells, so many screens of them stay in memory and one seen
@@ -48,8 +49,8 @@ object GridPictures {
     private fun cache(context: Context): LruCache<String, Bitmap> = cache ?: synchronized(this) {
         cache ?: run {
             val memory = android.app.ActivityManager.MemoryInfo().also { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
-            // a fortieth of the device's memory: some ten screens on a tablet, more on a phone
-            object : LruCache<String, Bitmap>((memory / 40).coerceIn(48L shl 20, 320L shl 20).toInt()) {
+            // a small share of the device's memory: eight screens of the smallest pictures on a tablet, more on a phone
+            object : LruCache<String, Bitmap>((memory / 64).coerceIn(48L shl 20, 192L shl 20).toInt()) {
                 override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
             }.also { cache = it }
         }
@@ -61,13 +62,20 @@ object GridPictures {
     private val main = Handler(Looper.getMainLooper())
     private val heavy = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Up to here the small picture on disk is enough; a larger cell shows it first, then the photo itself. */
+    const val SMALL_UP_TO = Thumbs.LIST_EDGE * 5 / 4
+
+    const val LARGEST = 1080
+
+    private val opening = kotlinx.coroutines.sync.Semaphore(3)
+
     class Ask(val key: String, val hit: PhotoHit, val stamp: Long, val edge: Int, val onPicture: (Bitmap?) -> Unit) {
         @Volatile var gone = false
         internal var job: Job? = null
     }
 
     fun key(hit: PhotoHit, stamp: Long, edge: Int): String =
-        hit.id + (if (CloudFiles.has(hit.id)) "c" else "f") + hit.mediaId + "." + hit.sizeBytes + "." + stamp + "." + edge
+        hit.id + (if (CloudFiles.has(hit.id)) "c" + Thumbs.copyTurn(hit.id) + "." else "f") + hit.mediaId + "." + hit.sizeBytes + "." + stamp + "." + edge
 
     fun inMemory(context: Context, key: String): Bitmap? = cache(context).get(key)
 
@@ -91,12 +99,12 @@ object GridPictures {
             val ask = waiting.takeLast()
             if (ask.gone) continue
             val context = app ?: continue
-            val light = runCatching { light(context, ask) }.getOrNull()
+            val light = if (ask.edge > SMALL_UP_TO) null else runCatching { light(context, ask) }.getOrNull()
             if (light != null) answer(context, ask, light)
             else if (!ask.gone) ask.job = heavy.launch {
                 // a file that has to be opened, a page drawn, a clip's frame taken: once the list stands still
-                if (!ready(context, ask)) snapshotFlow { GridMotion.moving }.first { !it }
-                answer(context, ask, runCatching { whole(context, ask) }.getOrNull())
+                if (ask.edge > SMALL_UP_TO || !ready(context, ask)) snapshotFlow { GridMotion.moving }.first { !it }
+                answer(context, ask, opening.withPermit { try { whole(context, ask) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } })
             }
         }
     }
@@ -121,9 +129,10 @@ object GridPictures {
     }
 
     private suspend fun whole(context: Context, ask: Ask): Bitmap? {
-        val model = Images.small(context, ask.hit)
+        val large = ask.edge > SMALL_UP_TO
+        val model = if (large) Images.model(context, ask.hit) else Images.small(context, ask.hit)
         val made = context.imageLoader.execute(
-            ImageRequest.Builder(context).data(model).size(Thumbs.LIST_EDGE).allowHardware(false).memoryCachePolicy(CachePolicy.DISABLED).build()
+            ImageRequest.Builder(context).data(model).size(if (large) ask.edge else Thumbs.LIST_EDGE).scale(coil.size.Scale.FILL).allowHardware(false).memoryCachePolicy(CachePolicy.DISABLED).build()
         ).drawable ?: return null
         return square(made.toBitmap(), ask.edge, ours = false)
     }
@@ -162,6 +171,7 @@ private class GridPictureNode(private var hit: PhotoHit, private var stamp: Long
     private var picture: androidx.compose.ui.graphics.ImageBitmap? = null
     private var ask: GridPictures.Ask? = null
     private var shownAt = 0L
+    private var shown: String? = null
 
     fun become(hit: PhotoHit, stamp: Long, onState: (Boolean) -> Unit) {
         this.hit = hit
@@ -171,7 +181,7 @@ private class GridPictureNode(private var hit: PhotoHit, private var stamp: Long
     }
 
     override fun onRemeasured(size: IntSize) {
-        val wanted = size.width.coerceIn(1, Thumbs.LIST_EDGE)
+        val wanted = size.width.coerceIn(1, GridPictures.LARGEST)
         if (wanted == edge && ask == null && picture != null) return
         edge = wanted
         load()
@@ -184,18 +194,32 @@ private class GridPictureNode(private var hit: PhotoHit, private var stamp: Long
         drop()
         key = wanted
         shownAt = 0L
-        GridPictures.inMemory(context, wanted)?.let { picture = it.asImageBitmap(); invalidateDraw(); return }
-        picture = null
+        GridPictures.inMemory(context, wanted)?.let { picture = it.asImageBitmap(); shown = hit.id + stamp; invalidateDraw(); return }
+        // the same item at another size keeps what it shows until the new one is read
+        val item = hit.id + stamp
+        if (item != shown) picture = null
+        shown = item
+        if (edge <= GridPictures.SMALL_UP_TO) { invalidateDraw(); return read(context, wanted, edge) }
+        // a large cell: the small picture at once, the photo itself over it when it is read
+        val small = GridPictures.key(hit, stamp, Thumbs.LIST_EDGE)
+        if (picture == null) GridPictures.inMemory(context, small)?.let { picture = it.asImageBitmap() }
         invalidateDraw()
-        ask = GridPictures.Ask(wanted, hit, stamp, edge) { bitmap ->
+        if (picture != null) read(context, wanted, edge) else read(context, small, Thumbs.LIST_EDGE) { read(context, wanted, edge) }
+    }
+
+    private fun read(context: Context, what: String, size: Int, then: (() -> Unit)? = null) {
+        ask = GridPictures.Ask(what, hit, stamp, size) { bitmap ->
             ask = null
             if (!isAttached) return@Ask
+            val first = picture == null
             if (bitmap != null) {
                 picture = bitmap.asImageBitmap()
-                if (!GridMotion.moving) shownAt = System.nanoTime()
+                if (first && !GridMotion.moving) shownAt = System.nanoTime()
                 invalidateDraw()
             }
-            onState(bitmap == null)
+            // the small one is enough when the photo itself cannot be opened
+            onState(picture == null)
+            then?.invoke()
         }.also { GridPictures.ask(context, it) }
     }
 
