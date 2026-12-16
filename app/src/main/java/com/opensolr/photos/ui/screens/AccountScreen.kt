@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
@@ -120,6 +121,23 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 }
                 InfoRow(stringResource(R.string.acc_email), state.email ?: "")
                 account?.let { InfoRow(stringResource(R.string.acc_plan), it.planLabel, onOpen = { Actions.openUrl(context, Actions.DASHBOARD_URL) }) }
+                Spacer(Modifier.height(18.dp))
+                com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
+                    HeaderItem(stringResource(R.string.acc_dock_account), lines = 2, onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }) {
+                        DockIcon(R.drawable.ic_open)
+                    }
+                    state.indexName?.let { name ->
+                        HeaderItem(stringResource(R.string.acc_dock_index), lines = 2, onClick = { Actions.openUrl(context, Actions.indexUrl(name)) }) {
+                            DockIcon(R.drawable.ic_index)
+                        }
+                    }
+                    HeaderItem(stringResource(R.string.acc_dock_privacy), lines = 2, onClick = { Actions.openUrl(context, Actions.PRIVACY_URL) }) {
+                        DockIcon(R.drawable.ic_shield)
+                    }
+                    HeaderItem(stringResource(R.string.acc_dock_delete), lines = 2, onClick = { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) }) {
+                        DockIcon(R.drawable.ic_delete)
+                    }
+                }
 
                 Spacer(Modifier.height(24.dp))
                 SectionLabel(stringResource(R.string.acc_sec_usage))
@@ -166,19 +184,6 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                     InfoRow(stringResource(R.string.acc_meaning_search), if (account.vectorAllowed) stringResource(R.string.acc_included) else stringResource(R.string.acc_not_included))
                     InfoRow(stringResource(R.string.acc_indexes), stringResource(R.string.acc_x_of_y, account.indexesUsed.toString(), account.indexLimit.toString()))
                 }
-                state.indexName?.let { name ->
-                    Spacer(Modifier.height(14.dp))
-                    GhostButton(stringResource(R.string.acc_manage_index), onClick = { Actions.openUrl(context, Actions.indexUrl(name)) }, modifier = Modifier.fillMaxWidth())
-                }
-
-                Spacer(Modifier.height(24.dp))
-                SectionLabel(stringResource(R.string.acc_title))
-                Spacer(Modifier.height(14.dp))
-                GhostButton(stringResource(R.string.acc_open_account), onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(10.dp))
-                GhostButton(stringResource(R.string.acc_privacy), onClick = { Actions.openUrl(context, Actions.PRIVACY_URL) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(10.dp))
-                GhostButton(stringResource(R.string.acc_delete_account), onClick = { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -668,4 +673,9 @@ private fun WhereRead(title: String, what: String, onPhone: Boolean, serverText:
     }
     Spacer(Modifier.height(8.dp))
     Text(if (onPhone) phoneText else serverText, style = MaterialTheme.typography.bodySmall, color = p.muted)
+}
+
+@Composable
+private fun DockIcon(icon: Int) {
+    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = LocalPalette.current.ink, modifier = Modifier.size(20.dp))
 }

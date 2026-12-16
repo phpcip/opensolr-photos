@@ -1831,8 +1831,9 @@ private const val MIN_BEST_MATCHES = 3
 
 private const val ALSO_SIMILAR_SHARE = 0.6
 
+/** One action of a dock: its icon over its name. [lines]: how many the names of this dock take, the same for all of them. */
 @Composable
-internal fun HeaderItem(label: String, active: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit) {
+internal fun HeaderItem(label: String, active: Boolean = false, lines: Int = 1, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val p = LocalPalette.current
     com.opensolr.photos.ui.DockCell(wash = if (active) p.accent.copy(alpha = 0.12f) else Color.Transparent, onClick = onClick) {
     Column(
@@ -1847,8 +1848,10 @@ internal fun HeaderItem(label: String, active: Boolean = false, onClick: () -> U
             lineHeight = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (active) p.accent else p.ink,
-            maxLines = 1,
-            softWrap = false,
+            minLines = lines,
+            maxLines = lines,
+            softWrap = lines > 1,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Clip,
         )
     }
