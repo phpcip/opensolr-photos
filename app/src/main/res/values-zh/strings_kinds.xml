@@ -4,9 +4,9 @@
     <string name="sync_videos">视频</string>
     <string name="sync_videos_text">相同文件夹中的视频。会将其中一帧的小图发送给 Opensolr 读取；读出的文字和视频的详细信息进入你的索引。视频本身留在手机上，只有设置了存储后端时才会备份。</string>
     <string name="sync_pdfs">PDF 文件</string>
-    <string name="sync_pdfs_text">相同文件夹中的 PDF。每一页都会读取，搜索时每个 PDF 只显示一次，并标出找到的页面。默认将文件发送给 Opensolr 读取；可在“我”的“设置”的“数据处理”中选择读取位置。</string>
+    <string name="sync_pdfs_text">相同文件夹中的 PDF。每一页都会读取，搜索时每个 PDF 只显示一次，并标出找到的页面。默认将文件发送给 Opensolr 读取；可在“我”的“设置”的“数据增强处理”中选择读取位置。</string>
     <string name="sync_pdfs_access_title">允许访问 PDF</string>
-    <string name="sync_pdfs_access_text">Android 只让应用看到自己的 PDF。要索引其他应用保存在 Download 或 WhatsApp 中的 PDF，请允许访问所有文件。只读取你同步的文件夹中的 PDF：由 Opensolr 读取或在本机读取，取决于“我”的“设置”的“数据处理”中的选择。</string>
+    <string name="sync_pdfs_access_text">Android 只让应用看到自己的 PDF。要索引其他应用保存在 Download 或 WhatsApp 中的 PDF，请允许访问所有文件。只读取你同步的文件夹中的 PDF：由 Opensolr 读取或在本机读取，取决于“我”的“设置”的“数据增强处理”中的选择。</string>
     <string name="sync_pdfs_hidden">其他应用保存的 PDF 未被读取：未允许访问所有文件。</string>
     <string name="sync_pdfs_access_allow">允许访问所有文件</string>
     <string name="sync_pdf_pages">每个文件最多 %1$s 页</string>

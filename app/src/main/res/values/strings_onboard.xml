@@ -8,7 +8,7 @@
     <string name="ob_create">Create a free Opensolr account</string>
     <string name="ob_how">How it works</string>
     <string name="ob_how_1">You sign in on opensolr.com in your browser. The app never sees your password.</string>
-    <string name="ob_how_2">The app creates one Opensolr Index for this phone and keeps it in step with your photo folders. To be read, a small copy of each photo or video frame is sent to Opensolr and, by default, each PDF as it is; they are deleted right after. Where PDFs are read is set under Me, Settings, Data processing.</string>
+    <string name="ob_how_2">The app creates one Opensolr Index for this phone and keeps it in step with your photo folders. To be read, a small copy of each photo or video frame is sent to Opensolr and, by default, each PDF as it is; they are deleted right after. Where PDFs are read is set under Me, Settings, Data Enrichment Processing.</string>
     <string name="ob_how_3">Search matches the words each photo was read into, and with vector search also what your words mean.</string>
     <string name="ob_open_source">Open source. Learn more at opensolr.com/opensolr-photos</string>
     <string name="ob_signed_in">You\'re signed in.</string>

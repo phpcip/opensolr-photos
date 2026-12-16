@@ -8,7 +8,7 @@
     <string name="ob_create">Crear una cuenta gratis de Opensolr</string>
     <string name="ob_how">Cómo funciona</string>
     <string name="ob_how_1">Inicias sesión en opensolr.com en tu navegador. La app nunca ve tu contraseña.</string>
-    <string name="ob_how_2">La app crea un Opensolr Index para este teléfono y lo mantiene al día con tus carpetas de fotos. Para leerlas, se envía a Opensolr una copia pequeña de cada foto o fotograma de vídeo y, por defecto, cada PDF tal como es; se borran justo después. Dónde se leen los PDF se elige en Yo, Ajustes, Procesamiento de datos.</string>
+    <string name="ob_how_2">La app crea un Opensolr Index para este teléfono y lo mantiene al día con tus carpetas de fotos. Para leerlas, se envía a Opensolr una copia pequeña de cada foto o fotograma de vídeo y, por defecto, cada PDF tal como es; se borran justo después. Dónde se leen los PDF se elige en Yo, Ajustes, Enriquecimiento de datos.</string>
     <string name="ob_how_3">La búsqueda encuentra las palabras en que se leyó cada foto y, con búsqueda vectorial, también lo que significan tus palabras.</string>
     <string name="ob_open_source">Código abierto. Más en opensolr.com/opensolr-photos</string>
     <string name="ob_signed_in">Has iniciado sesión.</string>

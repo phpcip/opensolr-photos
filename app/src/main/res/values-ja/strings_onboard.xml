@@ -8,7 +8,7 @@
     <string name="ob_create">Opensolrの無料アカウントを作成</string>
     <string name="ob_how">しくみ</string>
     <string name="ob_how_1">ブラウザでopensolr.comにログインします。アプリがパスワードを見ることはありません。</string>
-    <string name="ob_how_2">アプリはこの端末用にOpensolr Indexを1つ作り、写真フォルダーと同期させます。読み取りのために、写真や動画の1フレームの小さなコピーと、初期設定ではPDFをそのままOpensolrに送り、読み取り後すぐに削除します。PDFを読み取る場所は「マイ」の「設定」にある「データ処理」で選べます。</string>
+    <string name="ob_how_2">アプリはこの端末用にOpensolr Indexを1つ作り、写真フォルダーと同期させます。読み取りのために、写真や動画の1フレームの小さなコピーと、初期設定ではPDFをそのままOpensolrに送り、読み取り後すぐに削除します。PDFを読み取る場所は「マイ」の「設定」にある「データエンリッチメント処理」で選べます。</string>
     <string name="ob_how_3">検索は各写真から読み取った言葉に一致し、ベクトル検索では言葉の意味にも一致します。</string>
     <string name="ob_open_source">オープンソース。詳しくは opensolr.com/opensolr-photos</string>
     <string name="ob_signed_in">ログインしました。</string>

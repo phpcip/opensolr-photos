@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">本机</string>
     <string name="ocr_on_server">服务器端</string>
-    <string name="dp_zone">数据处理</string>
-    <string name="dp_pdf">PDF 处理</string>
+    <string name="dp_zone">数据增强处理</string>
 </resources>

@@ -8,7 +8,7 @@
     <string name="ob_create">Creează un cont Opensolr gratuit</string>
     <string name="ob_how">Cum funcționează</string>
     <string name="ob_how_1">Te autentifici pe opensolr.com în browser. Aplicația nu-ți vede niciodată parola.</string>
-    <string name="ob_how_2">Aplicația creează un Opensolr Index pentru acest telefon și îl ține la zi cu folderele tale de poze. Ca să fie citite, o copie mică a fiecărei poze sau a unui cadru din clip e trimisă la Opensolr și, implicit, fiecare PDF așa cum e; sunt șterse imediat după. Unde sunt citite PDF-urile alegi în Eu, Setări, Procesarea datelor.</string>
+    <string name="ob_how_2">Aplicația creează un Opensolr Index pentru acest telefon și îl ține la zi cu folderele tale de poze. Ca să fie citite, o copie mică a fiecărei poze sau a unui cadru din clip e trimisă la Opensolr și, implicit, fiecare PDF așa cum e; sunt șterse imediat după. Unde sunt citite PDF-urile alegi în Eu, Setări, Procesarea și îmbogățirea datelor.</string>
     <string name="ob_how_3">Căutarea găsește cuvintele în care a fost citită fiecare poză și, cu căutarea vectorială, și ce înseamnă cuvintele tale.</string>
     <string name="ob_open_source">Open source. Mai multe pe opensolr.com/opensolr-photos</string>
     <string name="ob_signed_in">Te-ai autentificat.</string>

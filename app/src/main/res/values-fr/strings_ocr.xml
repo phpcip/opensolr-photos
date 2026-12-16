@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">Sur ce téléphone</string>
     <string name="ocr_on_server">Côté serveur</string>
-    <string name="dp_zone">Traitement des données</string>
-    <string name="dp_pdf">Traitement des PDF</string>
+    <string name="dp_zone">Enrichissement des données</string>
 </resources>

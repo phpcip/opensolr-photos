@@ -574,7 +574,7 @@ class SyncEngine(private val context: Context) {
                     // the printed text, read here from the picture itself when the owner chose so; the server then reads it no more
                     // on every plan: only the reading made by Opensolr depends on the plan
                     // a plan without AI has nothing read by Opensolr: there it stays with the phone
-                    val ocrPhone = (prefs.ocrOnPhone || !vectorAllowed) && !read.noRead && read.upright != null
+                    val ocrPhone = (prefs.readOnPhone || !vectorAllowed) && !read.noRead && read.upright != null
                     // a page that carries its own text is not read from its picture: the text is taken as written
                     val written = if (photo.kind == com.opensolr.photos.media.Kind.PDF && !read.noRead) com.opensolr.photos.media.PdfPages.text(context, photo.uri, photo.page) else null
                     var sure = 0f
@@ -627,7 +627,7 @@ class SyncEngine(private val context: Context) {
             // PDFs go whole: no page is drawn or read here, the file is read from the disk into the request once
             val pdfMax = limits?.pdfMaxBytes ?: 0L
             fun goesWhole(photo: LocalPhoto) = photo.kind == com.opensolr.photos.media.Kind.PDF && photo.parentId != null &&
-                !prefs.pdfOnPhone && vectorAllowed && photo.sizeBytes in 1..pdfMax
+                !prefs.readOnPhone && vectorAllowed && photo.sizeBytes in 1..pdfMax
             val whole = LinkedHashMap<String, ArrayList<LocalPhoto>>()
 
             /** One request of up to ten files; the pages Opensolr could not read are read here, as they are with PDFs kept on the phone. */

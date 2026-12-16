@@ -4,9 +4,9 @@
     <string name="sync_videos">Videos</string>
     <string name="sync_videos_text">Die Videos in denselben Ordnern. Ein kleines Bild aus dem Video wird zum Lesen an Opensolr gesendet; seine Wörter und die Details des Videos kommen in Ihren Index. Das Video selbst bleibt auf dem Telefon und wird nur gesichert, wenn Sie ein Speicher-Backend haben.</string>
     <string name="sync_pdfs">PDF-Dateien</string>
-    <string name="sync_pdfs_text">PDFs in denselben Ordnern. Jede Seite wird gelesen, und eine Suche zeigt jedes PDF einmal, mit den gefundenen Seiten. Standardmäßig werden die Dateien zum Lesen an Opensolr gesendet; wo gelesen wird, wählen Sie unter Ich, Einstellungen, Datenverarbeitung.</string>
+    <string name="sync_pdfs_text">PDFs in denselben Ordnern. Jede Seite wird gelesen, und eine Suche zeigt jedes PDF einmal, mit den gefundenen Seiten. Standardmäßig werden die Dateien zum Lesen an Opensolr gesendet; wo gelesen wird, wählen Sie unter Ich, Einstellungen, Datenanreicherung.</string>
     <string name="sync_pdfs_access_title">Zugriff auf PDFs erlauben</string>
-    <string name="sync_pdfs_access_text">Android zeigt einer App nur ihre eigenen PDFs. Um die von anderen Apps gespeicherten zu indexieren, etwa in Download oder WhatsApp, erlauben Sie den Zugriff auf alle Dateien. Gelesen werden nur PDFs in den Ordnern, die Sie synchronisieren: von Opensolr oder auf diesem Telefon, wie unter Ich, Einstellungen, Datenverarbeitung gewählt.</string>
+    <string name="sync_pdfs_access_text">Android zeigt einer App nur ihre eigenen PDFs. Um die von anderen Apps gespeicherten zu indexieren, etwa in Download oder WhatsApp, erlauben Sie den Zugriff auf alle Dateien. Gelesen werden nur PDFs in den Ordnern, die Sie synchronisieren: von Opensolr oder auf diesem Telefon, wie unter Ich, Einstellungen, Datenanreicherung gewählt.</string>
     <string name="sync_pdfs_hidden">Von anderen Apps gespeicherte PDFs fehlen: Der Zugriff auf alle Dateien ist nicht erlaubt.</string>
     <string name="sync_pdfs_access_allow">Zugriff auf alle Dateien erlauben</string>
     <string name="sync_pdf_pages">Bis zu %1$s Seiten pro Datei</string>

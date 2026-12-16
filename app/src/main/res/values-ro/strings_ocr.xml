@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">Pe acest telefon</string>
     <string name="ocr_on_server">Pe server</string>
-    <string name="dp_zone">Procesarea datelor</string>
-    <string name="dp_pdf">Procesare PDF</string>
+    <string name="dp_zone">Procesarea și îmbogățirea datelor</string>
 </resources>

@@ -291,15 +291,13 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_MOBILE_DATA, false)
         set(value) = prefs.edit().putBoolean(KEY_MOBILE_DATA, value).commit().let {}
 
-    /** PDFs read on this phone, page by page (true), or sent whole and read by Opensolr (false). */
-    var pdfOnPhone: Boolean
-        get() = prefs.getBoolean(KEY_PDF_ON_PHONE, false)
-        set(value) = prefs.edit().putBoolean(KEY_PDF_ON_PHONE, value).commit().let {}
-
-    /** The text printed in photos read on this phone, from the picture itself (true), or by Opensolr from the copy sent (false). */
-    var ocrOnPhone: Boolean
-        get() = prefs.getBoolean(KEY_OCR_ON_PHONE, false)
-        set(value) = prefs.edit().putBoolean(KEY_OCR_ON_PHONE, value).commit().let {}
+    /**
+     * Where the text of photos and PDFs is read: on this phone (true), or by Opensolr (false). One choice, kept under the
+     * two names the account and the earlier versions know; where they differed, the phone's reading is the one kept.
+     */
+    var readOnPhone: Boolean
+        get() = prefs.getBoolean(KEY_OCR_ON_PHONE, false) || prefs.getBoolean(KEY_PDF_ON_PHONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_OCR_ON_PHONE, value).putBoolean(KEY_PDF_ON_PHONE, value).commit().let {}
 
     /** The backend of this index as the platform holds it, kept here sealed so a run needs no call first. */
     var storage: StorageConfig?

@@ -4,9 +4,9 @@
     <string name="sync_videos">動画</string>
     <string name="sync_videos_text">同じフォルダーの動画です。1 フレームの小さな画像を Opensolr に送って読み取り、その言葉と動画の詳細をインデックスに入れます。動画そのものは端末に残り、ストレージのバックエンドがある場合だけバックアップされます。</string>
     <string name="sync_pdfs">PDF ファイル</string>
-    <string name="sync_pdfs_text">同じフォルダーの PDF です。すべてのページを読み取り、検索では PDF を 1 つの結果として、見つかったページとともに表示します。初期設定では読み取りのためにファイルを Opensolr に送ります。読み取る場所は「マイ」の「設定」にある「データ処理」で選べます。</string>
+    <string name="sync_pdfs_text">同じフォルダーの PDF です。すべてのページを読み取り、検索では PDF を 1 つの結果として、見つかったページとともに表示します。初期設定では読み取りのためにファイルを Opensolr に送ります。読み取る場所は「マイ」の「設定」にある「データエンリッチメント処理」で選べます。</string>
     <string name="sync_pdfs_access_title">PDF へのアクセスを許可</string>
-    <string name="sync_pdfs_access_text">Android はアプリに自分の PDF しか見せません。Download や WhatsApp など、他のアプリが保存した PDF をインデックスに入れるには、すべてのファイルへのアクセスを許可してください。読み取るのは同期中のフォルダーの PDF だけです。読み取る場所は Opensolr かこの端末で、「マイ」の「設定」にある「データ処理」で選べます。</string>
+    <string name="sync_pdfs_access_text">Android はアプリに自分の PDF しか見せません。Download や WhatsApp など、他のアプリが保存した PDF をインデックスに入れるには、すべてのファイルへのアクセスを許可してください。読み取るのは同期中のフォルダーの PDF だけです。読み取る場所は Opensolr かこの端末で、「マイ」の「設定」にある「データエンリッチメント処理」で選べます。</string>
     <string name="sync_pdfs_hidden">他のアプリが保存した PDF は対象外です。すべてのファイルへのアクセスが許可されていません。</string>
     <string name="sync_pdfs_access_allow">すべてのファイルへのアクセスを許可</string>
     <string name="sync_pdf_pages">1 ファイルにつき %1$s ページまで</string>

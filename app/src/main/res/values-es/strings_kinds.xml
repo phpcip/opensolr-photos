@@ -4,9 +4,9 @@
     <string name="sync_videos">Vídeos</string>
     <string name="sync_videos_text">Los vídeos de las mismas carpetas. Se envía a Opensolr una imagen pequeña de un fotograma para leerla; sus palabras y los detalles del vídeo van a tu índice. El vídeo se queda en el teléfono y solo se respalda si tienes un backend de almacenamiento.</string>
     <string name="sync_pdfs">Archivos PDF</string>
-    <string name="sync_pdfs_text">Los PDF de las mismas carpetas. Se lee cada página, y una búsqueda muestra cada PDF una sola vez, con las páginas en que se encontró. Por defecto los archivos se envían a Opensolr para leerlos; elige dónde en Yo, Ajustes, Procesamiento de datos.</string>
+    <string name="sync_pdfs_text">Los PDF de las mismas carpetas. Se lee cada página, y una búsqueda muestra cada PDF una sola vez, con las páginas en que se encontró. Por defecto los archivos se envían a Opensolr para leerlos; elige dónde en Yo, Ajustes, Enriquecimiento de datos.</string>
     <string name="sync_pdfs_access_title">Permitir el acceso a los PDF</string>
-    <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. Solo se leen los PDF de las carpetas que sincronizas: en Opensolr o en este teléfono, según lo elegido en Yo, Ajustes, Procesamiento de datos.</string>
+    <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. Solo se leen los PDF de las carpetas que sincronizas: en Opensolr o en este teléfono, según lo elegido en Yo, Ajustes, Enriquecimiento de datos.</string>
     <string name="sync_pdfs_hidden">Los PDF guardados por otras aplicaciones quedan fuera: falta permitir el acceso a todos los archivos.</string>
     <string name="sync_pdfs_access_allow">Permitir el acceso a todos los archivos</string>
     <string name="sync_pdf_pages">Hasta %1$s páginas por archivo</string>

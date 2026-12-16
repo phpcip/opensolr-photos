@@ -224,8 +224,7 @@ data class UiState(
     val hapticsEnabled: Boolean = true,
 
     val useMobileData: Boolean = false,
-    val ocrOnPhone: Boolean = false,
-    val pdfOnPhone: Boolean = false,
+    val readOnPhone: Boolean = false,
     val storage: com.opensolr.photos.data.StorageConfig? = null,
     val storageReport: com.opensolr.photos.data.StorageReport? = null,
     val storageStatus: com.opensolr.photos.storage.StorageStatus = com.opensolr.photos.storage.StorageStatus(false, false, "", 0, 0),
@@ -672,7 +671,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 schedule = prefs.schedule, includeVideos = prefs.includeVideos, includePdfs = prefs.includePdfs, pdfMaxPages = prefs.pdfMaxPages,
-                groupBy = group, useMobileData = prefs.useMobileData, ocrOnPhone = prefs.ocrOnPhone, pdfOnPhone = prefs.pdfOnPhone, hapticsEnabled = prefs.hapticsEnabled,
+                groupBy = group, useMobileData = prefs.useMobileData, readOnPhone = prefs.readOnPhone, hapticsEnabled = prefs.hapticsEnabled,
                 lexicalWeight = prefs.lexicalWeight, matchLevel = prefs.matchLevel, cacheSeconds = prefs.cacheSeconds, autoPlace = prefs.autoPlaceSince > 0,
             )
         }
@@ -1512,8 +1511,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             meZonesOpen = prefs.meZonesOpen,
             groupBy = GroupBy.of(prefs.groupBy),
             useMobileData = prefs.useMobileData,
-            ocrOnPhone = prefs.ocrOnPhone,
-            pdfOnPhone = prefs.pdfOnPhone,
+            readOnPhone = prefs.readOnPhone,
             storage = prefs.storage,
             storageReport = prefs.storageReport,
         )
@@ -1549,15 +1547,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.screen == Screen.Search) refresh()
     }
 
-    /** Where the printed text of new photos is read: on this phone, or by Opensolr. Photos already indexed keep theirs. */
-    fun setOcrOnPhone(on: Boolean) {
-        prefs.ocrOnPhone = on
-        _state.update { it.copy(ocrOnPhone = on) }
-    }
-
-    fun setPdfOnPhone(on: Boolean) {
-        prefs.pdfOnPhone = on
-        _state.update { it.copy(pdfOnPhone = on) }
+    /** Where the text of new photos and PDFs is read: on this phone, or by Opensolr. What is already indexed keeps its own. */
+    fun setReadOnPhone(on: Boolean) {
+        prefs.readOnPhone = on
+        _state.update { it.copy(readOnPhone = on) }
     }
 
     fun setUseMobileData(on: Boolean) {

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">この端末</string>
     <string name="ocr_on_server">サーバー側</string>
-    <string name="dp_zone">データ処理</string>
-    <string name="dp_pdf">PDF の処理</string>
+    <string name="dp_zone">データエンリッチメント処理</string>
 </resources>

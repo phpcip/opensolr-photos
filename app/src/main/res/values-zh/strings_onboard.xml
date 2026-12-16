@@ -8,7 +8,7 @@
     <string name="ob_create">创建免费 Opensolr 账户</string>
     <string name="ob_how">工作原理</string>
     <string name="ob_how_1">你在浏览器中登录 opensolr.com，应用永远看不到你的密码。</string>
-    <string name="ob_how_2">应用为这台手机创建一个 Opensolr Index，并与你的照片文件夹保持同步。为了读取内容，会将每张照片或视频帧的小尺寸副本发送给 Opensolr，默认还会按原样发送每个 PDF；读取后立即删除。可在“我”的“设置”的“数据处理”中选择在哪里读取 PDF。</string>
+    <string name="ob_how_2">应用为这台手机创建一个 Opensolr Index，并与你的照片文件夹保持同步。为了读取内容，会将每张照片或视频帧的小尺寸副本发送给 Opensolr，默认还会按原样发送每个 PDF；读取后立即删除。可在“我”的“设置”的“数据增强处理”中选择在哪里读取 PDF。</string>
     <string name="ob_how_3">搜索会匹配每张照片读出的文字；使用向量搜索时还会匹配你的词语含义。</string>
     <string name="ob_open_source">开源。详情见 opensolr.com/opensolr-photos</string>
     <string name="ob_signed_in">你已登录。</string>

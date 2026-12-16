@@ -4,9 +4,9 @@
     <string name="sync_videos">Videos</string>
     <string name="sync_videos_text">The clips in the same folders. A small picture of one frame is sent to Opensolr to be read; its words and the clip\'s details go to your index. The clip itself stays on the phone, and is backed up only when you have a storage backend.</string>
     <string name="sync_pdfs">PDF files</string>
-    <string name="sync_pdfs_text">PDFs in the same folders. Every page is read, and a search shows each PDF once, with the pages it was found on. By default the files are sent to Opensolr to be read; choose where under Me, Settings, Data processing.</string>
+    <string name="sync_pdfs_text">PDFs in the same folders. Every page is read, and a search shows each PDF once, with the pages it was found on. By default the files are sent to Opensolr to be read; choose where under Me, Settings, Data Enrichment Processing.</string>
     <string name="sync_pdfs_access_title">Allow access to PDFs</string>
-    <string name="sync_pdfs_access_text">Android shows an app only its own PDFs. To index the ones other apps saved, in Download or WhatsApp, allow All files access. Only PDFs in the folders you sync are read: by Opensolr, or on this phone, as set under Me, Settings, Data processing.</string>
+    <string name="sync_pdfs_access_text">Android shows an app only its own PDFs. To index the ones other apps saved, in Download or WhatsApp, allow All files access. Only PDFs in the folders you sync are read: by Opensolr, or on this phone, as set under Me, Settings, Data Enrichment Processing.</string>
     <string name="sync_pdfs_hidden">PDFs saved by other apps are left out: All files access is not allowed.</string>
     <string name="sync_pdfs_access_allow">Allow All files access</string>
     <string name="sync_pdf_pages">Up to %1$s pages per file</string>

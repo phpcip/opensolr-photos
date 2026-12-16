@@ -251,14 +251,12 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
         FilterGroup(stringResource(R.string.acc_zone_settings), 0, "settings" in state.meZonesOpen, { viewModel.toggleMeZone("settings") }) {
             Column {
 
-                // what is read on this phone and what Opensolr reads: the text in the photos, and the PDFs
+                // where the text of the photos and of the PDFs is read: one choice for both
                 SubZone(stringResource(R.string.dp_zone), "set_data" in state.meZonesOpen, { viewModel.toggleMeZone("set_data") }) {
                     Column {
                         Spacer(Modifier.height(10.dp))
-                        WhereRead(stringResource(R.string.ocr_zone), state.ocrOnPhone) { viewModel.setOcrOnPhone(it) }
-                        Spacer(Modifier.height(20.dp))
-                        WhereRead(stringResource(R.string.dp_pdf), state.pdfOnPhone) { viewModel.setPdfOnPhone(it) }
-                        Spacer(Modifier.height(16.dp))
+                        WhereRead(state.readOnPhone) { viewModel.setReadOnPhone(it) }
+                        Spacer(Modifier.height(10.dp))
                     }
                 }
                 SubZone(stringResource(R.string.acc_feedback), "set_feedback" in state.meZonesOpen, { viewModel.toggleMeZone("set_feedback") }) {
@@ -638,14 +636,12 @@ private fun AlbumLinks(viewModel: AppViewModel) {
     }
 }
 
-/** One kind of reading and where it is done: Opensolr or this phone. */
+/** Where the reading is done: Opensolr or this phone. */
 @Composable
-private fun WhereRead(title: String, onPhone: Boolean, onChange: (Boolean) -> Unit) {
+private fun WhereRead(onPhone: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     val view = androidx.compose.ui.platform.LocalView.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
-    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = p.ink)
-    Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to stringResource(R.string.ocr_on_server), true to stringResource(R.string.ocr_on_phone)).forEach { (phone, name) ->
             val on = onPhone == phone
