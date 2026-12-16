@@ -31,6 +31,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!running.compareAndSet(false, true)) return Result.success()
         stopRequested.set(false)
         var ended = false
+        var sentAll = false
         // a watch run that found nothing of the owner's (a photo in another folder, too soon, waiting for Wi-Fi) starts nothing after it
         var synced = false
         var holding = false
@@ -75,6 +76,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             prefs.lastReport = report
             ended = true
+            sentAll = report.status == "ok"
 
             // the account's hourly share is used up: it goes on by itself when there is room again, however many hours that takes
             if (report.status == "retry_later") {
@@ -99,7 +101,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
             if (synced) {
-                if (ended && runCatching { com.opensolr.photos.search.EditRepository.leftBehind(applicationContext) }.getOrDefault(false)) SyncScheduler.runLater(applicationContext, 1000L)
+                if (sentAll && runCatching { com.opensolr.photos.search.EditRepository.leftBehind(applicationContext) }.getOrDefault(false)) SyncScheduler.runLater(applicationContext, 1000L)
                 runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)

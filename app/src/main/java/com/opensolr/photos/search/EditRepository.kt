@@ -173,10 +173,11 @@ class EditRepository(private val context: Context) {
         val tried = HashMap<String, Long>()
         var written = 0
         while (true) {
-            val looked = System.currentTimeMillis()
             cache.queueRefusals()
+            // noted before anything is sent: what a failed sending leaves waits for the next sync, it does not start one
+            lookedAt = System.currentTimeMillis()
             val waiting = cache.waitingWords().filter { (id, at) -> tried[id] != at }
-            if (waiting.isEmpty()) { lookedAt = looked; return written }
+            if (waiting.isEmpty()) return written
             tried += waiting
             written += sendWaiting(waiting.keys.toList(), tried, onProgress) ?: return written
         }
@@ -358,10 +359,10 @@ class EditRepository(private val context: Context) {
 
     companion object {
 
-        @Volatile private var lookedAt = 0L
+        @Volatile private var lookedAt = Long.MAX_VALUE
 
         /** Whether something was changed after the last sending looked for it: the sync that just ended did not take it. */
-        fun leftBehind(context: Context): Boolean = PhotoCache.of(context).waitingWords().values.any { it >= lookedAt }
+        fun leftBehind(context: Context): Boolean = PhotoCache.of(context).waitingWords().values.any { it > lookedAt }
 
         private const val WORDS_BATCH = 50
         private const val CLONE_PAGE = 10000
