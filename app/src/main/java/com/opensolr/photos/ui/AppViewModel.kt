@@ -1721,8 +1721,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.opensolr.photos.storage.StorageScheduler.runNow(context)
     }
 
+    /** Stop: the run ends, and the originals asked for in bulk are not asked for any more. What came down stays. */
     fun stopStorage() {
-        viewModelScope.launch { withContext(Dispatchers.IO) { com.opensolr.photos.storage.StorageScheduler.stopAndWait(context, pause = true) } }
+        prefs.downloadAllOriginals = false
+        _state.update { it.copy(downloadingAll = false, storageCount = null) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { com.opensolr.photos.storage.StorageScheduler.stopAndWait(context, pause = true) }
+            refreshStorageStats()
+        }
     }
 
     fun rereadBackend() {
@@ -2588,12 +2594,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Stop: everything running or queued stops, and nothing starts on its own until the owner presses a button. */
+    /**
+     * Stop: everything running or queued stops, and nothing starts on its own until the owner presses a button.
+     * What was asked to be read again is dropped with it, so the next sync brings only what is new.
+     */
     fun stopSync() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { SyncScheduler.stopAndWait(context, pause = true) }
+            withContext(Dispatchers.IO) {
+                SyncScheduler.haltAll(context, pause = true)
+                // before the wait, so the app ended meanwhile does not keep them, and after it, for what the run still queued
+                dropRereads()
+                SyncScheduler.stopAndWait(context, pause = true)
+                dropRereads()
+            }
             _state.update { it.copy(notice = AppText.s(R.string.vm_sync_stopped)) }
         }
+    }
+
+    private fun dropRereads() {
+        prefs.rereadAllSince = 0L
+        com.opensolr.photos.sync.Resyncing.forget(prefs)
+        photoCache.dropRereads()
     }
 
     private fun loadMoreDuplicates() {

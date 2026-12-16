@@ -133,7 +133,7 @@ class AppPrefs(context: Context) {
 
     var rereadAllSince: Long
         get() = prefs.getLong(KEY_REREAD_ALL_SINCE, 0L)
-        set(value) = prefs.edit().putLong(KEY_REREAD_ALL_SINCE, value).apply()
+        set(value) = prefs.edit().putLong(KEY_REREAD_ALL_SINCE, value).commit().let {}
 
     var resyncIds: Set<String>
         get() = prefs.getStringSet(KEY_RESYNC_IDS, emptySet())?.toSet() ?: emptySet()

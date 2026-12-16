@@ -19,6 +19,13 @@ object Resyncing {
         waiting.value = prefs.resyncIds
     }
 
+    /** Stop: nothing asked for waits any longer, but for the photos whose wording the owner reset: that is their edit, still to be sent. */
+    @Synchronized
+    fun forget(prefs: AppPrefs) {
+        prefs.resyncIds = prefs.resyncIds.intersect(prefs.wordingResetIds)
+        waiting.value = prefs.resyncIds
+    }
+
     @Synchronized
     fun done(prefs: AppPrefs, these: Collection<String>) {
         val now = prefs.resyncIds

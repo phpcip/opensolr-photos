@@ -2250,6 +2250,20 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         deleteByIds("actions", ids)
     }
 
+    /**
+     * Stop: what stands in the queue only to be read again leaves it. A photo the index does not hold yet stays,
+     * and one whose words or place the owner changed since it was last written keeps those to send.
+     */
+    fun dropRereads() = inTransaction {
+        val known = "kind = '$ACTION_INDEX' AND id IN (SELECT id FROM docs WHERE json IS NOT NULL)"
+        writableDatabase.execSQL(
+            "UPDATE actions SET kind = '$ACTION_WORDS' WHERE $known AND (" +
+                "id IN (SELECT e.id FROM edits e JOIN docs d ON d.id = e.id WHERE e.updated > d.indexed_at) OR " +
+                "id IN (SELECT id FROM set_places WHERE synced = 0))"
+        )
+        writableDatabase.execSQL("DELETE FROM actions WHERE $known")
+    }
+
     private fun labelsOf(doc: org.json.JSONObject): List<String> =
         doc.optJSONArray("labels")?.let { a -> (0 until a.length()).map { a.optString(it).trim() } }?.filter { it.isNotEmpty() }?.distinct() ?: emptyList()
 
