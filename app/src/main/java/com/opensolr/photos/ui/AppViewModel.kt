@@ -2697,36 +2697,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private var dragBase: Set<String>? = null
-
-    private var dragAnchor: Pair<String, Boolean>? = null
-
-    fun beginDragSelect(id: String) {
+    /**
+     * A finger held on [ids] starts a sweep: they are ticked, or unticked when they were ticked already. True when the sweep
+     * unticks. What it goes over next stays with the grid ([endDragSelect]), so a moving finger never redraws the whole screen.
+     */
+    fun beginDragSelect(ids: List<String>): Boolean {
         val current = _state.value
         val base = if (current.selecting) current.selectedIds else emptySet()
-        val unselecting = id in base
-        dragBase = base
-        dragAnchor = id to unselecting
-        applyDragSelection(base, listOf(id), unselecting)
+        val unselecting = base.containsAll(ids)
+        _state.update { it.copy(selecting = true, selectedIds = if (unselecting) base - ids.toSet() else base + ids) }
+        return unselecting
     }
 
-    fun dragSelectTo(ids: Collection<String>) {
-        val base = dragBase ?: return
-        applyDragSelection(base, ids, dragAnchor?.second == true)
-    }
-
-    fun endDragSelect(movedAway: Boolean) {
-        dragBase = null
-        dragAnchor = null
+    /** The finger is up: [picked] is the selection it left, null when it went over nothing else. */
+    fun endDragSelect(picked: Set<String>?) {
         _state.update {
-            if (it.selectedIds.isEmpty()) it.copy(selecting = false, selectedOffscreen = emptyMap(), selectedGroups = emptyMap()) else it
+            val next = picked ?: it.selectedIds
+            if (next.isEmpty()) it.copy(selecting = false, selectedIds = emptySet(), selectedOffscreen = emptyMap(), selectedGroups = emptyMap())
+            else it.copy(selecting = true, selectedIds = next)
         }
-    }
-
-    // A drag that starts on a ticked photo unticks the range it covers; on an unticked one it ticks it.
-    private fun applyDragSelection(base: Set<String>, ids: Collection<String>, unselecting: Boolean) {
-        val next = if (unselecting) base - ids.toSet() else base + ids
-        _state.update { it.copy(selecting = true, selectedIds = next) }
     }
 
     fun setSelecting(on: Boolean) {

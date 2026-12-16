@@ -229,7 +229,7 @@ internal fun FaceReviewPanel(review: FaceReview, topPad: androidx.compose.ui.uni
                 Text(stringResource(R.string.fc_title, review.person), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = p.ink)
                 Text(stringResource(R.string.fc_lead, review.person), style = MaterialTheme.typography.bodyMedium, color = p.muted, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
             }
-            val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            val grid = com.opensolr.photos.ui.rememberSteadyGridState()
             val view = androidx.compose.ui.platform.LocalView.current
             // long press then drag: the faces swept over are ticked, or unticked when the first one was ticked
             var dragBase by remember(review) { mutableStateOf(chosen) }
@@ -245,15 +245,17 @@ internal fun FaceReviewPanel(review: FaceReview, topPad: androidx.compose.ui.uni
                 modifier = Modifier.fillMaxSize().dragSelect(
                     touch = touch,
                     gridState = grid,
-                    idAt = { review.faces.getOrNull(it)?.fid },
-                    onStart = { fid ->
+                    canStart = { review.faces.getOrNull(it) != null },
+                    onStart = { at ->
+                        val fid = review.faces[at].fid
                         com.opensolr.photos.ui.Haptics.tick(view, strong = true)
                         dragBase = chosen
                         dragUntick = fid in chosen
                         chosen = if (dragUntick) chosen - fid else chosen + fid
                     },
-                    onRange = { fids, felt ->
+                    onRange = { range, felt ->
                         if (felt) com.opensolr.photos.ui.Haptics.tick(view, strong = false)
+                        val fids = range.mapNotNull { review.faces.getOrNull(it)?.fid }
                         chosen = if (dragUntick) dragBase - fids.toSet() else dragBase + fids
                     },
                     onEnd = { },
@@ -262,8 +264,9 @@ internal fun FaceReviewPanel(review: FaceReview, topPad: androidx.compose.ui.uni
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(review.faces, key = { it.fid }) { f ->
-                    val on = f.fid in chosen
+                items(review.faces, key = { it.fid }, contentType = { 0 }) { f ->
+                    // built again only when its own tick turns, not for every face swept over
+                    val on by remember(f.fid) { androidx.compose.runtime.derivedStateOf { f.fid in chosen } }
                     Box(
                         Modifier
                             .aspectRatio(1f)

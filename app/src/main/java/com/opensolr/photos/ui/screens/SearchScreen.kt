@@ -1,6 +1,7 @@
 package com.opensolr.photos.ui.screens
 
 import com.opensolr.photos.ui.readable
+import com.opensolr.photos.ui.shrinkToFit
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.ui.unit.Dp
@@ -62,7 +63,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -172,6 +172,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -277,7 +278,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     var albumLink by remember { mutableStateOf<Pair<org.json.JSONObject, String>?>(null) }
     var shareLinkFor by remember { mutableStateOf<List<PhotoHit>?>(null) }
     var pdfFor by remember { mutableStateOf<List<PhotoHit>?>(null) }
-    val gridState = rememberLazyGridState()
+    val gridState = com.opensolr.photos.ui.rememberSteadyGridState()
     // a photo open over the list, or the list under a finger: the list is not read again under it
     LaunchedEffect(gridState) { androidx.compose.runtime.snapshotFlow { viewing != null || gridState.isScrollInProgress }.collect { viewModel.listHeld(it) } }
 
@@ -407,6 +408,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
         if (pinnedTop) gridState.scrollToItem(0)
     }
 
+    val drag = remember { DragPick() }
+    LaunchedEffect(drag) { drag.keepCounts() }
     val currentRows by rememberUpdatedState(rows)
     LaunchedEffect(restored) {
         if (!restored) return@LaunchedEffect
@@ -562,8 +565,6 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
 
             val countText = when {
 
-                // what is checked counts as items: a PDF once, whatever its pages
-                state.selecting -> Actions.formatCompact(selectedItems.toLong())
                 state.searching && state.hits.isEmpty() -> stringResource(R.string.count_searching)
 
                 state.skippedMode ->
@@ -589,7 +590,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                         Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.cd_end_selection), tint = p.accent, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                     }
-                    Text(countText, style = MaterialTheme.typography.bodySmall, color = if (state.selecting) p.accent else p.muted)
+                    if (state.selecting) SweptCount(drag, state.selectedIds, selectedItems)
+                    else Text(countText, style = MaterialTheme.typography.bodySmall, color = p.muted)
                 }
             }
 
@@ -846,10 +848,16 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                 modifier = Modifier.fillMaxSize().dragSelect(
                     touch = touch,
                     gridState = gridState,
-                    idAt = { (currentRows.getOrNull(it) as? GridRow.Photo)?.hit?.id },
-                    onStart = { id -> Haptics.tick(view, strong = true); viewModel.beginDragSelect(id) },
-                    onRange = { ids, felt -> if (felt) Haptics.tick(view, strong = false); viewModel.dragSelectTo(ids) },
-                    onEnd = { movedAway -> viewModel.endDragSelect(movedAway) },
+                    canStart = { currentRows.getOrNull(it) is GridRow.Photo },
+                    onStart = { at ->
+                        Haptics.tick(view, strong = true)
+                        (currentRows.getOrNull(at) as? GridRow.Photo)?.let { row ->
+                            val unticks = viewModel.beginDragSelect(row.all.map { it.id })
+                            drag.begin(viewModel.state.value.selectedIds, unticks, at, row)
+                        }
+                    },
+                    onRange = { range, felt -> if (felt) Haptics.tick(view, strong = false); drag.sweep(range) { currentRows.getOrNull(it) } },
+                    onEnd = { viewModel.endDragSelect(drag.result()) },
                 ),
 
                 contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = if (state.selecting) 96.dp else 24.dp),
@@ -897,9 +905,6 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                 }
                                 return@items
                             }
-
-                            val allPicked = state.selecting &&
-                                (row.key in state.selectedGroups || (row.ids.isNotEmpty() && state.selectedIds.containsAll(row.ids)))
 
                             val band = headingBand(row.level)
                             val onBand = p.ink
@@ -965,8 +970,13 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                 }
                                 if (state.selecting && row.selectable) {
 
-                                    PickTick(
-                                        selected = allPicked,
+                                    SweptTick(
+                                        picked = remember(state.selectedIds, row.ids, row.key in state.selectedGroups) {
+                                            val whole = row.key in state.selectedGroups
+                                            val selection = state.selectedIds
+                                            val group = derivedStateOf { whole || drag.holdsAll(selection, row.ids) };
+                                            { group.value }
+                                        },
                                         onClick = { viewModel.toggleSelectedGroup(row.key, row.ids, row.range) },
                                         modifier = Modifier.padding(end = FAST_SCROLL_WIDTH),
                                         dense = true,
@@ -983,8 +993,6 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                 return@items
                             }
                             val hit = row.hit
-                            val selected = hit.id in state.selectedIds
-
                             val anchor = state.duplicatesMode && hit.id == state.similarToId
                             Box(
                                 when {
@@ -1071,9 +1079,13 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                     )
                                 }
                                 if (state.selecting) {
-                                    PickTick(
-                                        selected = selected,
-                                        onClick = { if (!touch.blocked) viewModel.setSelected(row.all.map { it.id }, !selected) },
+                                    SweptTick(
+                                        picked = remember(state.selectedIds, hit.id) {
+                                            val swept = drag.switchOf(hit.id)
+                                            val selection = state.selectedIds;
+                                            { drag.holds(selection, hit.id, swept.value) }
+                                        },
+                                        onClick = { if (!touch.blocked) viewModel.setSelected(row.all.map { it.id }, hit.id !in state.selectedIds) },
                                         modifier = Modifier.align(Alignment.TopEnd),
                                     )
                                 }
@@ -1119,6 +1131,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
         SelectionDock(
             count = state.selectedIds.size,
             synced = remember(state.selectedIds, state.hits, state.selectedOffscreen) { viewModel.photosSynced().size },
+            drag = drag,
+            selection = state.selectedIds,
             modifier = Modifier.align(Alignment.BottomCenter),
             canMove = state.movable.isNotEmpty(),
             onShare = { shareFor = viewModel.photosToTag() },
@@ -1365,6 +1379,8 @@ private fun SelectionDock(
     count: Int,
     // how many of them the index already holds: words and re-reading are for those
     synced: Int,
+    drag: DragPick,
+    selection: Set<String>,
     modifier: Modifier = Modifier,
     canMove: Boolean,
     onShare: () -> Unit,
@@ -1382,11 +1398,12 @@ private fun SelectionDock(
             .clearOfNavBar()
             .padding(bottom = 14.dp),
     ) {
-
-        DockAction(R.drawable.ic_tag, stringResource(R.string.dock_tag_n, Actions.formatCompact(synced.toLong())), enabled = synced > 0, padX = DOCK_PAD_X, onClick = onTag)
+        // with what the finger sweeping over the grid adds or takes
+        val here = synced + drag.syncedMore(selection)
+        DockAction(R.drawable.ic_tag, stringResource(R.string.dock_tag_n, Actions.formatCompact(here.toLong())), enabled = here > 0, padX = DOCK_PAD_X, onClick = onTag)
         DockAction(R.drawable.ic_share, stringResource(R.string.act_share), enabled = count > 0, padX = DOCK_PAD_X, onClick = onShare)
         DockAction(R.drawable.ic_pdf, stringResource(R.string.dock_pdf), enabled = count > 0, padX = DOCK_PAD_X, onClick = onPdf)
-        DockAction(R.drawable.ic_sync, if (synced > 0) stringResource(R.string.dock_resync_n, Actions.formatCompact(synced.toLong())) else stringResource(R.string.dock_resync), enabled = synced > 0, accent = true, padX = DOCK_PAD_X, onClick = onResync)
+        DockAction(R.drawable.ic_sync, if (here > 0) stringResource(R.string.dock_resync_n, Actions.formatCompact(here.toLong())) else stringResource(R.string.dock_resync), enabled = here > 0, accent = true, padX = DOCK_PAD_X, onClick = onResync)
 
         // only when every ticked item is a photo the backup already holds and that still sits here at full size
         if (canMove) {
@@ -1408,7 +1425,7 @@ internal fun DockAction(icon: Int, label: String, enabled: Boolean, accent: Bool
         Column(Modifier.padding(horizontal = 2.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
             Spacer(Modifier.size(4.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false, modifier = Modifier.shrinkToFit())
         }
     }
 }
@@ -3876,6 +3893,56 @@ internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -
         }
 }
 
+/**
+ * The tick of a cell or of a group in the grid, following the finger that sweeps over it: it is drawn, not built, so a turn of
+ * it costs nothing but its own pixels, and a new row of photos comes in as light while picking as it does otherwise.
+ */
+@Composable
+private fun SweptTick(picked: () -> Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, dense: Boolean = false) {
+    val p = LocalPalette.current
+    val view = LocalView.current
+    Box(
+        modifier
+            .clickable(interactionSource = null, indication = androidx.compose.material3.ripple()) { Haptics.toggle(view, !picked()); onClick() }
+            .padding(horizontal = if (dense) 10.dp else 6.dp, vertical = if (dense) 0.dp else 6.dp)
+            .size(22.dp)
+            // a layer of its own: the photo under it is not drawn again when the tick turns
+            .graphicsLayer()
+            .drawWithCache {
+                val line = 2.dp.toPx()
+                val round = androidx.compose.ui.geometry.CornerRadius(line)
+                val inner = androidx.compose.ui.geometry.CornerRadius(line / 2)
+                // the same check as the icon's, 16 dp in the middle
+                val unit = 16.dp.toPx() / 24f
+                val from = (size.width - 16.dp.toPx()) / 2
+                val check = androidx.compose.ui.graphics.Path().apply {
+                    CHECK_POINTS.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(from + x * unit, from + y * unit) else lineTo(from + x * unit, from + y * unit) }
+                    close()
+                }
+                onDrawBehind {
+                    if (picked()) {
+                        drawRoundRect(p.accentFill, cornerRadius = round)
+                        drawPath(check, p.onAccentFill)
+                    } else {
+                        drawRoundRect(p.paper.copy(alpha = 0.55f), cornerRadius = round)
+                        drawRoundRect(
+                            p.ink, topLeft = Offset(line / 2, line / 2), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+                            cornerRadius = inner, style = androidx.compose.ui.graphics.drawscope.Stroke(line),
+                        )
+                    }
+                }
+            },
+    )
+}
+
+private val CHECK_POINTS = listOf(9f to 16.17f, 4.83f to 12f, 3.41f to 13.41f, 9f to 19f, 21f to 7f, 19.59f to 5.59f)
+
+/** How many items are picked, a PDF once whatever its pages: the screen's own count and what the sweeping finger adds to it. */
+@Composable
+private fun SweptCount(drag: DragPick, selection: Set<String>, items: Int) {
+    Text(Actions.formatCompact((items + drag.itemsMore(selection)).toLong()), style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.accent)
+}
+
 @Composable
 internal fun PickTick(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, dense: Boolean = false) {
     val p = LocalPalette.current
@@ -4032,21 +4099,27 @@ private val GRID_STOPPED_SPEED = 200.dp
 /** A speed reading older than this is stale: the grid has not moved since. */
 private const val GRID_SPEED_FRESH_NANOS = 60_000_000L
 
-/** Long press on a grid cell, then drag: every cell between the first and the finger is selected, the grid scrolling at the edges. */
-internal fun <T : Any> Modifier.dragSelect(
+/**
+ * Long press on a grid cell, then drag: everything between the first cell and the finger is swept, the grid scrolling at the
+ * edges. [onRange] gets the places swept each time they change, the first cell always among them.
+ */
+internal fun Modifier.dragSelect(
     touch: GridTouch,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
-    idAt: (Int) -> T?,
-    onStart: (T) -> Unit,
-    onRange: (List<T>, Boolean) -> Unit,
+    canStart: (Int) -> Boolean,
+    onStart: (Int) -> Unit,
+    onRange: (IntRange, Boolean) -> Unit,
     onEnd: (Boolean) -> Unit,
 ): Modifier = composed {
     val scope = rememberCoroutineScope()
+    val mayStart by rememberUpdatedState(canStart)
+    val started by rememberUpdatedState(onStart)
+    val swept by rememberUpdatedState(onRange)
+    val ended by rememberUpdatedState(onEnd)
 
     val at = remember { mutableStateOf<Offset?>(null) }
-    val anchorIndex = remember { mutableStateOf<Int?>(null) }
     val edgePx = with(LocalDensity.current) { DRAG_EDGE.toPx() }
-    val stepPx = with(LocalDensity.current) { DRAG_STEP.toPx() }
+    val fullSpeed = with(LocalDensity.current) { DRAG_SPEED.toPx() }
     val stoppedPx = with(LocalDensity.current) { GRID_STOPPED_SPEED.toPx() }
     // every scroll step of the grid, fling included, gives its speed
     val speed = remember(touch) {
@@ -4061,26 +4134,21 @@ internal fun <T : Any> Modifier.dragSelect(
         }
     }
 
-    fun rowIndexAt(point: Offset): Int? {
+    // the cell under the finger; in the gap between two, the one before it
+    fun indexAt(point: Offset): Int? {
         val items = gridState.layoutInfo.visibleItemsInfo
-        if (items.isEmpty()) return null
-        items.forEach { item ->
-            val withinY = point.y >= item.offset.y && point.y <= item.offset.y + item.size.height
-            val withinX = point.x >= item.offset.x && point.x <= item.offset.x + item.size.width
-            if (withinY && withinX) return item.index
-        }
-
-        return items.lastOrNull { it.offset.y <= point.y }?.index ?: items.first().index
+        return (items.lastOrNull { it.offset.y <= point.y && it.offset.x <= point.x } ?: items.lastOrNull { it.offset.y <= point.y } ?: items.firstOrNull())?.index
     }
 
-    fun idsTo(point: Offset): List<T>? {
-        val anchor = anchorIndex.value ?: return null
-        val here = rowIndexAt(point) ?: return null
-        val from = minOf(anchor, here).coerceAtLeast(0)
-        val to = maxOf(anchor, here)
-        if (from > to) return null
-
-        return (from..to).mapNotNull { idAt(it) }
+    // pixels a second the grid scrolls with the finger at [point]: nothing in the middle, faster the deeper into an edge
+    fun edgeSpeed(point: Offset?): Float {
+        if (point == null) return 0f
+        val height = gridState.layoutInfo.viewportSize.height
+        return when {
+            point.y < edgePx -> -(edgePx - point.y) / edgePx * fullSpeed
+            point.y > height - edgePx -> (point.y - (height - edgePx)) / edgePx * fullSpeed
+            else -> 0f
+        }
     }
 
     this.nestedScroll(speed).pointerInput(Unit) {
@@ -4100,35 +4168,40 @@ internal fun <T : Any> Modifier.dragSelect(
                 true
             }
             if (left != null) return@awaitEachGesture
-            val startIndex = rowIndexAt(down.position) ?: return@awaitEachGesture
-            val startId = idAt(startIndex) ?: return@awaitEachGesture
-            anchorIndex.value = startIndex
+            val anchor = indexAt(down.position) ?: return@awaitEachGesture
+            if (!mayStart(anchor)) return@awaitEachGesture
             at.value = down.position
-            onStart(startId)
+            started(anchor)
 
-            var covered = 1
+            var covered = anchor..anchor
             var movedAway = false
+            fun cover(point: Offset, felt: Boolean) {
+                val here = indexAt(point) ?: return
+                val range = minOf(anchor, here)..maxOf(anchor, here)
+                if (range == covered) return
+                covered = range
+                movedAway = true
+                swept(range, felt)
+            }
+
+            // one scroll for as long as the finger stays at the edge, moved inside each frame by the time that frame took
             val scrolling = scope.launch {
                 while (true) {
-                    val point = at.value ?: break
-                    val height = gridState.layoutInfo.viewportSize.height.toFloat()
-                    val speed = when {
-                        point.y < edgePx -> -(edgePx - point.y) / edgePx * stepPx
-                        point.y > height - edgePx -> (point.y - (height - edgePx)) / edgePx * stepPx
-                        else -> 0f
-                    }
-                    if (speed != 0f) {
-                        gridState.scrollBy(speed)
-                        idsTo(point)?.let { ids ->
-                            if (ids.size != covered) {
-                                covered = ids.size
-                                movedAway = true
-
-                                onRange(ids, false)
+                    snapshotFlow { edgeSpeed(at.value) }.first { it != 0f }
+                    gridState.scroll {
+                        var last = 0L
+                        var atEdge = true
+                        while (atEdge) androidx.compose.runtime.withFrameNanos { now ->
+                            val point = at.value
+                            val pace = edgeSpeed(point)
+                            atEdge = pace != 0f
+                            if (point != null && atEdge && last != 0L) {
+                                scrollBy(pace * ((now - last) / 1e9f).coerceAtMost(DRAG_FRAME_MAX))
+                                cover(point, false)
                             }
+                            last = now
                         }
                     }
-                    kotlinx.coroutines.delay(16)
                 }
             }
 
@@ -4136,24 +4209,15 @@ internal fun <T : Any> Modifier.dragSelect(
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        change.consume()
-                        break
-                    }
                     change.consume()
+                    if (!change.pressed) break
                     at.value = change.position
-                    val ids = idsTo(change.position) ?: continue
-                    if (ids.size != covered) {
-                        covered = ids.size
-                        movedAway = true
-                        onRange(ids, true)
-                    }
+                    cover(change.position, true)
                 }
             } finally {
                 scrolling.cancel()
                 at.value = null
-                anchorIndex.value = null
-                onEnd(movedAway)
+                ended(movedAway)
             }
         }
     }
@@ -4161,7 +4225,103 @@ internal fun <T : Any> Modifier.dragSelect(
 
 private val DRAG_EDGE = 72.dp
 
-private val DRAG_STEP = 14.dp
+/** A second of scrolling with the finger at the very edge of the grid. */
+private val DRAG_SPEED = 875.dp
+
+/** Frames the counts of a sweep wait after its ticks. */
+private const val COUNTS_LATER = 3
+
+/** A frame that came later than this many seconds moves the grid no further than one that took this long. */
+private const val DRAG_FRAME_MAX = 0.05f
+
+/**
+ * What a finger sweeping over the grid has picked so far. Each tick and each count reads only its own part of it, so a sweep
+ * draws what changed and nothing else; the screen's own selection follows once, when the finger is up. It counts only while
+ * the screen still has the selection the sweep started from ([basis]).
+ */
+private class DragPick {
+    private var basis by mutableStateOf<Set<String>?>(null)
+    private var unpick = false
+    private val over = HashSet<String>()
+    // one switch per photo, each watched by its own tick alone; a group's tick watches the number of changes
+    private val switches = HashMap<String, androidx.compose.runtime.MutableState<Boolean>>()
+    private var turns by mutableIntStateOf(0)
+    // how many of the swept cells show an id: a photo of two people stands in both their groups
+    private val times = HashMap<String, Int>()
+    private var range = IntRange.EMPTY
+    private var items = 0
+    private var synced = 0
+    private var moreItems by mutableIntStateOf(0)
+    private var moreSynced by mutableIntStateOf(0)
+    private val counted = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    fun begin(selection: Set<String>, unticks: Boolean, at: Int, row: GridRow.Photo) {
+        over.forEach { switches[it]?.value = false }
+        over.clear(); times.clear()
+        items = 0; synced = 0
+        moreItems = 0; moreSynced = 0
+        unpick = unticks
+        range = at..at
+        row.all.forEach { times[it.id] = 1 }
+        basis = selection
+    }
+
+    fun sweep(to: IntRange, rowAt: (Int) -> GridRow?) {
+        val was = range
+        range = to
+        for (i in to) if (i !in was) (rowAt(i) as? GridRow.Photo)?.let { take(it, true) }
+        for (i in was) if (i !in to) (rowAt(i) as? GridRow.Photo)?.let { take(it, false) }
+        turns++
+        counted.trySend(Unit)
+    }
+
+    /** The counts follow a moment after the ticks: their text is laid out in a frame of its own, not in the one a new row comes in. */
+    suspend fun keepCounts() {
+        for (change in counted) {
+            repeat(COUNTS_LATER) { androidx.compose.runtime.withFrameNanos { } }
+            moreItems = items
+            moreSynced = synced
+        }
+    }
+
+    private fun take(row: GridRow.Photo, on: Boolean) {
+        val step = if (on != unpick) 1 else -1
+        row.all.forEachIndexed { n, hit ->
+            val before = times[hit.id] ?: 0
+            val now = (before + if (on) 1 else -1).coerceAtLeast(0)
+            if (now == 0) times.remove(hit.id) else times[hit.id] = now
+            if ((before == 0) == (now == 0)) return@forEachIndexed
+            if (on) over += hit.id else over -= hit.id
+            switches[hit.id]?.value = on
+            // one the selection already had as the sweep leaves it changes no count
+            if ((hit.id in basis.orEmpty()) != unpick) return@forEachIndexed
+            if (n == 0) items += step
+            if (!hit.pending) synced += step
+        }
+    }
+
+    /** Whether the sweep goes over this photo, for its tick to watch. */
+    fun switchOf(id: String): androidx.compose.runtime.State<Boolean> = switches.getOrPut(id) { mutableStateOf(id in over) }
+
+    /** A photo is picked as the screen has it, or as the sweep over it ([swept]) leaves it. */
+    fun holds(selection: Set<String>, id: String, swept: Boolean): Boolean = if (swept && basis === selection) !unpick else id in selection
+
+    fun holdsAll(selection: Set<String>, ids: List<String>): Boolean {
+        turns
+        return ids.isNotEmpty() && ids.all { holds(selection, it, it in over) }
+    }
+
+    fun itemsMore(selection: Set<String>): Int = if (basis === selection) moreItems else 0
+
+    fun syncedMore(selection: Set<String>): Int = if (basis === selection) moreSynced else 0
+
+    /** The whole selection as the sweep leaves it, null when it went over nothing but its first cell. */
+    fun result(): Set<String>? {
+        val from = basis ?: return null
+        if (over.isEmpty()) return null
+        return if (unpick) from - over else from + over
+    }
+}
 
 
 /** A clip on this phone, played in place; it starts when its page is the one shown and stops when it is not. */

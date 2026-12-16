@@ -25,6 +25,17 @@ fun Modifier.readable(max: Dp = READABLE): Modifier = layout { m, c ->
     }
 }
 
+/** One line of text wider than its place is drawn smaller, whole, instead of cut at the edge. */
+fun Modifier.shrinkToFit(): Modifier = layout { m, c ->
+    val p = m.measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+    val width = if (c.hasBoundedWidth) minOf(p.width, c.maxWidth) else p.width
+    val fit = if (p.width > width) width.toFloat() / p.width else 1f
+    layout(width, p.height) {
+        if (fit == 1f) p.place(0, 0)
+        else p.placeWithLayer(0, 0) { scaleX = fit; scaleY = fit; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+    }
+}
+
 /** The room on each side of a list so its rows stay readable, while the whole width still scrolls it. */
 @Composable
 fun sides(max: Dp = READABLE, top: Dp = 0.dp, bottom: Dp = 0.dp, least: Dp = 0.dp): PaddingValues {
