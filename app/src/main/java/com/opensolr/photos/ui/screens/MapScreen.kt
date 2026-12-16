@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.opensolr.photos.ui.clearOfNavBar
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -310,7 +310,7 @@ private fun GroupSheet(cluster: PhotoCluster, viewModel: AppViewModel, gone: Set
         containerColor = p.paper,
         shape = RoundedCornerShape(2.dp),
     ) { com.opensolr.photos.ui.KeyboardBack();
-        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 20.dp).navigationBarsPadding()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 20.dp).clearOfNavBar()) {
             // a cluster of index cells shows all their photos, a page at a time; pins drawn from the phone are the photos themselves
             val field = cluster.pins.firstNotNullOfOrNull { it.field }
             val cells = remember(cluster) { cluster.pins.mapNotNull { it.cell }.distinct() }

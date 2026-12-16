@@ -51,7 +51,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.opensolr.photos.ui.clearOfNavBar
+import com.opensolr.photos.ui.clearOfStatusBar
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -1375,7 +1376,7 @@ private fun SelectionDock(
             .readable()
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .navigationBarsPadding()
+            .clearOfNavBar()
             .padding(bottom = 14.dp),
     ) {
 
@@ -2246,15 +2247,15 @@ private fun FilterSheet(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         com.opensolr.photos.ui.KeyboardBack()
+        com.opensolr.photos.ui.WholeScreenWindow()
         Column(
             Modifier
                 .fillMaxSize()
                 .background(p.paper)
-                .verticalScroll(rememberScrollState())
                 .readable()
                 .padding(horizontal = 20.dp)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .clearOfStatusBar()
+                .clearOfNavBar()
                 .imePadding()
         ) {
             Spacer(Modifier.height(12.dp))
@@ -2264,6 +2265,8 @@ private fun FilterSheet(
             FilterActions(count, onClear = { onChange(SearchFilters()) }, onDone = onDismiss)
             Spacer(Modifier.height(12.dp))
 
+            // the groups move between the title and the buttons, which are always in sight
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val facetTitles = SearchFilters.FACETS.toMap()
             val facet: @Composable (String) -> Unit = { field ->
                 facetTitles[field]?.let { title ->
@@ -2357,10 +2360,11 @@ private fun FilterSheet(
                 }
             }
 
+            }
             HorizontalDivider(color = p.hairline)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             FilterActions(count, onClear = { onChange(SearchFilters()) }, onDone = onDismiss)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -3696,7 +3700,7 @@ internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -
                 .fillMaxWidth()
                 .verticalScroll(scroll)
                 .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
+                .clearOfNavBar()
         ) {
             val cloudFile = com.opensolr.photos.storage.CloudFiles.model(context, hit.id)
             val uri: Any = com.opensolr.photos.ui.Images.model(context, hit)

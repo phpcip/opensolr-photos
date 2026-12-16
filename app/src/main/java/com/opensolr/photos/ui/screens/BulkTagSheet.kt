@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.opensolr.photos.ui.clearOfNavBar
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -166,7 +166,7 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
                 .padding(horizontal = 20.dp)
                 .imePadding()
                 .statusBarsPadding()
-                .navigationBarsPadding()
+                .clearOfNavBar()
         ) {
             Spacer(Modifier.height(20.dp))
             Text(

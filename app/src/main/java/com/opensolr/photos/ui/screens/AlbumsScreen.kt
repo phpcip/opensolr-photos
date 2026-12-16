@@ -15,7 +15,7 @@ import android.app.Activity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
+import com.opensolr.photos.ui.clearOfNavBar
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -218,7 +218,7 @@ fun AlbumsScreen(state: UiState, viewModel: AppViewModel) {
                 .align(Alignment.BottomCenter)
                 .readable()
                 .padding(horizontal = 24.dp)
-                .navigationBarsPadding()
+                .clearOfNavBar()
                 .padding(bottom = 14.dp),
         ) {
             DockAction(R.drawable.ic_share, stringResource(R.string.al_share), enabled = shareEnabled) {
