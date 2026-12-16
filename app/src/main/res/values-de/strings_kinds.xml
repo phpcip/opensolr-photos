@@ -2,11 +2,11 @@
 <resources>
     <string name="sync_also">Videos und PDFs</string>
     <string name="sync_videos">Videos</string>
-    <string name="sync_videos_text">Die Videos in denselben Ordnern. In den Index gelangen nur ihr erstes Bild und ihre Details; das Video bleibt auf dem Telefon und wird nur gesichert, wenn Sie ein Speicher-Backend haben.</string>
+    <string name="sync_videos_text">Die Videos in denselben Ordnern. Ein kleines Bild aus dem Video wird zum Lesen an Opensolr gesendet; seine Wörter und die Details des Videos kommen in Ihren Index. Das Video selbst bleibt auf dem Telefon und wird nur gesichert, wenn Sie ein Speicher-Backend haben.</string>
     <string name="sync_pdfs">PDF-Dateien</string>
-    <string name="sync_pdfs_text">PDFs in denselben Ordnern, Seite für Seite: Jede Seite wird ein Ergebnis, ihr Text wird gelesen. Wo sie gelesen werden, steht unter Einstellungen, Datenverarbeitung.</string>
+    <string name="sync_pdfs_text">PDFs in denselben Ordnern. Jede Seite wird gelesen, und eine Suche zeigt jedes PDF einmal, mit den gefundenen Seiten. Standardmäßig werden die Dateien zum Lesen an Opensolr gesendet; wo gelesen wird, wählen Sie unter Ich, Einstellungen, Datenverarbeitung.</string>
     <string name="sync_pdfs_access_title">Zugriff auf PDFs erlauben</string>
-    <string name="sync_pdfs_access_text">Android zeigt einer App nur ihre eigenen PDFs. Um die von anderen Apps gespeicherten zu indexieren, etwa in Download oder WhatsApp, erlauben Sie den Zugriff auf alle Dateien. Die App liest nur PDFs in den Ordnern, die Sie synchronisieren.</string>
+    <string name="sync_pdfs_access_text">Android zeigt einer App nur ihre eigenen PDFs. Um die von anderen Apps gespeicherten zu indexieren, etwa in Download oder WhatsApp, erlauben Sie den Zugriff auf alle Dateien. Gelesen werden nur PDFs in den Ordnern, die Sie synchronisieren: von Opensolr oder auf diesem Telefon, wie unter Ich, Einstellungen, Datenverarbeitung gewählt.</string>
     <string name="sync_pdfs_hidden">Von anderen Apps gespeicherte PDFs fehlen: Der Zugriff auf alle Dateien ist nicht erlaubt.</string>
     <string name="sync_pdfs_access_allow">Zugriff auf alle Dateien erlauben</string>
     <string name="sync_pdf_pages">Bis zu %1$s Seiten pro Datei</string>
@@ -14,9 +14,9 @@
     <string name="sw_photos">Fotos</string>
     <string name="sw_photos_hint">Nur Bilder</string>
     <string name="sw_videos">Videos</string>
-    <string name="sw_videos_hint">Videos, gezeigt durch ihr erstes Bild</string>
-    <string name="sw_pdfs">PDF-Seiten</string>
-    <string name="sw_pdfs_hint">Seiten von PDF-Dateien</string>
+    <string name="sw_videos_hint">Videos, gezeigt durch ein Bild daraus</string>
+    <string name="sw_pdfs">PDFs</string>
+    <string name="sw_pdfs_hint">PDF-Dateien, jede einmal gezeigt</string>
     <string name="filter_clip_length">Videolänge</string>
     <string name="dur_0_10">Unter 10 s</string>
     <string name="dur_10_30">10 bis 30 s</string>

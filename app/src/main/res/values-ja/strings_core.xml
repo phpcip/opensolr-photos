@@ -39,7 +39,7 @@
     <string name="sy_reading_once">インデックスを1回読み込み中</string>
     <string name="sy_comparing">写真と照合中</string>
     <string name="sy_saving_words">%2$s 枚中 %1$s 枚に言葉を保存中</string>
-    <string name="sy_no_recognition">%1$s は日付、カメラ、場所、ファイル名、タグのみでインデックスされました。プランに写真の認識が含まれていません。</string>
+    <string name="sy_no_recognition">%1$s は日付、カメラ、場所、ファイル名、タグと、この端末で読み取った文字でインデックスされました。プランに写真の認識が含まれていません。</string>
     <string name="sy_no_words">%1$s は言葉に読み取らずにインデックスされました。プランの月間AIリクエストを使い切りました。リセット後の最初の同期で読み取られます。</string>
     <string name="sy_battery">写真 %2$s 枚の後、電池 %1$s%% で一時停止しました（残り %3$s 枚）。電池が 10%% を超えると自動で再開します。</string>
     <string name="sy_signin_notice">Opensolrのログインが無効になりました。写真の同期を続けるには再ログインしてください。</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">今月読み取れるのは写真 %1$s 枚だけです</string>
     <string name="sy_syncing_photos">写真を同期中</string>
     <string name="pw_no_rec_title">このプランでは写真の内容を認識しません</string>
-    <string name="pw_no_rec_text">このプランでは、Opensolrは写真の内容を見ません。写真は日付、カメラ、場所、ファイル名、タグでインデックスされ、検索できるのはそれだけです。</string>
+    <string name="pw_no_rec_text">このプランでは、Opensolrは写真の内容を見ません。検索できるのは日付、カメラ、場所、ファイル名、タグと、この端末が読み取る印刷文字です。</string>
     <string name="pw_ai_full_title">月間AIリクエストを使い切りました</string>
     <string name="pw_ai_full_text">新しい写真は日付、カメラ、場所、ファイル名、タグのみでインデックスされ、言葉には読み取られず、検索は語句のみになります。リセット後の最初の同期で読み取られます。</string>
     <string name="pw_ai_90_title">AIリクエストの残りわずか</string>

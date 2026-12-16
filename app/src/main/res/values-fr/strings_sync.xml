@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">Documents</string>
     <string name="sync_btn_reset">Réinit.</string>
     <string name="sync_buttons_zone">Ce que fait chaque bouton</string>
-    <string name="sync_buttons_text">Resync : seulement les photos nouvelles et supprimées. Arrêt : arrête l\'exécution en cours. Relire : renvoie chaque photo par Opensolr, sans rien vider. Documents : relit le texte imprimé. Réinit. : vide l\'index et le remplit à nouveau depuis la copie sur ce téléphone.</string>
+    <string name="sync_buttons_text">Resync : seulement ce qui est nouveau, modifié ou supprimé. Arrêt : arrête l\'exécution en cours. Relire : renvoie chaque photo et chaque PDF par Opensolr, sans rien vider. Documents : relit le texte imprimé. Réinit. : vide l\'index et le remplit à nouveau depuis la copie sur ce téléphone.</string>
     <string name="sync_auto">Resync automatique</string>
     <string name="sync_daily">Chaque jour</string>
     <string name="sync_weekly">Chaque semaine</string>
@@ -31,13 +31,13 @@
     <string name="sync_folders">Dossiers indexés</string>
     <string name="sync_change_folders">Changer de dossiers</string>
     <string name="sync_ocr_q">Relire vos documents ?</string>
-    <string name="sync_ocr_text">Les photos avec du texte imprimé sont relues, nettoyées, à la prochaine synchronisation. Sans coût sur votre forfait. Vos tags sont gardés, vos photos intactes.</string>
+    <string name="sync_ocr_text">Les photos et les PDF avec du texte imprimé sont relus, nettoyés, à la prochaine synchronisation. Sans coût sur votre forfait. Vos tags sont gardés, vos photos intactes.</string>
     <string name="sync_rebuild">Reconstruire</string>
     <string name="sync_cancel">Annuler</string>
     <string name="sync_reread_q">Relire toutes les photos ?</string>
-    <string name="sync_reread_text">Chaque photo repasse par Opensolr et est réécrite : mots, lieu, personnes, vecteur. Rien n\'est vidé, la recherche continue, vos tags sont gardés, vos photos intactes. Arrêter est sans risque.</string>
+    <string name="sync_reread_text">Chaque photo et chaque PDF repassent par Opensolr et sont réécrits : mots, lieu, personnes, vecteur. Rien n\'est vidé, la recherche continue, vos tags sont gardés, vos photos intactes. Arrêter est sans risque.</string>
     <string name="sync_reset_q">Réinitialiser votre index ?</string>
-    <string name="sync_reset_text">L\'index est vidé puis rempli à nouveau depuis la copie sur ce téléphone : rien n\'est renvoyé, seuls les vecteurs de recherche sont refaits, ce qui compte comme des requêtes IA de votre forfait. Vos tags, personnes, lieux et descriptions sont conservés ; vos photos ne sont pas touchées.</string>
+    <string name="sync_reset_text">L\'index est vidé puis rempli à nouveau depuis la copie sur ce téléphone : aucune photo et aucun PDF n\'est renvoyé, seuls les vecteurs de recherche sont refaits, ce qui compte comme des requêtes IA de votre forfait. Vos tags, personnes, lieux et descriptions sont conservés ; vos photos ne sont pas touchées.</string>
     <string name="st_none">Aucune synchro n\'a encore eu lieu.</string>
     <string name="st_no_photos">Aucune photo trouvée dans les dossiers choisis.</string>
     <string name="st_none_read">Aucune photo n\'a pu être lue. Rien n\'a été indexé.</string>

@@ -45,13 +45,13 @@
 
   <field name="meaning" type="text_general" indexed="true" stored="true"/>
   <field name="labels" type="string" indexed="true" stored="true" multiValued="true"/>
-  <!-- The text printed IN the photo, read with tesseract on the server (gas receipts, shelf
+  <!-- The text printed IN the photo or written on the page of a PDF (gas receipts, shelf
        labels, screenshots). Separate from meaning, which is what the photo SHOWS: a receipt is
        found by the words on it, and the words on it are never presented as a description.
        stored="true" so a document read back and rewritten (an edit of the tags) keeps it, and
        so the copyField below can put it back into text on every write. -->
   <field name="ocr_t" type="text_general" indexed="true" stored="true"/>
-  <!-- Words the owner added to the photo by hand. They outrank the CLIP words in search. -->
+  <!-- Words the owner added to the photo by hand. They outrank the words it was read into. -->
   <field name="custom_tags" type="string" indexed="true" stored="true" multiValued="true"/>
   <!-- The tags as words, for search: "luminita" finds the tag "Luminița". -->
   <field name="custom_tags_text" type="text_general" indexed="true" stored="false" multiValued="true"/>
@@ -66,7 +66,7 @@
   <field name="embed_model" type="string" indexed="true" stored="true"/>
   <field name="indexed_at" type="pdate" indexed="true" stored="true"/>
 
-  <!-- Every word autocomplete offers: CLIP labels, camera make and model, place names. -->
+  <!-- Every word autocomplete offers: the labels of the photos, camera make and model, place names. -->
   <field name="suggest" type="string" indexed="false" stored="true" multiValued="true"/>
   <field name="spell" type="text_general" indexed="true" stored="false" multiValued="true"/>
   <field name="text" type="text_general" indexed="true" stored="false" multiValued="true"/>
@@ -156,7 +156,7 @@
     </analyzer>
   </fieldType>
 
-  <!-- Every text field of the schema (Cip, 2026-09-16): the Opensolr text_general, without the
+  <!-- Every text field of the schema: the Opensolr text_general, without the
        Snowball stemmer. -->
   <fieldType name="text_general" class="solr.TextField" positionIncrementGap="100">
     <analyzer type="index">

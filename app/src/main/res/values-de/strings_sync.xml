@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">Dokumente</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">Was jede Taste tut</string>
-    <string name="sync_buttons_text">Neu-Sync: nur neue und gelöschte Fotos. Stopp: beendet den laufenden Durchgang. Neu lesen: schickt jedes Foto erneut durch Opensolr, ohne etwas zu leeren. Dokumente: liest gedruckten Text erneut. Reset: leert den Index und füllt ihn aus der Kopie auf diesem Telefon neu.</string>
+    <string name="sync_buttons_text">Neu-Sync: nur Neues, Geändertes und Gelöschtes. Stopp: beendet den laufenden Durchgang. Neu lesen: schickt jedes Foto und PDF erneut durch Opensolr, ohne etwas zu leeren. Dokumente: liest gedruckten Text erneut. Reset: leert den Index und füllt ihn aus der Kopie auf diesem Telefon neu.</string>
     <string name="sync_auto">Automatischer Neu-Sync</string>
     <string name="sync_daily">Täglich</string>
     <string name="sync_weekly">Wöchentlich</string>
@@ -31,13 +31,13 @@
     <string name="sync_folders">Indexierte Ordner</string>
     <string name="sync_change_folders">Ordner ändern</string>
     <string name="sync_ocr_q">Dokumente neu lesen?</string>
-    <string name="sync_ocr_text">Fotos mit gedrucktem Text werden beim nächsten Sync erneut gelesen, bereinigt. Kostet nichts in Ihrem Tarif. Tags bleiben, Fotos unberührt.</string>
+    <string name="sync_ocr_text">Fotos und PDFs mit gedrucktem Text werden beim nächsten Sync erneut gelesen, bereinigt. Kostet nichts in Ihrem Tarif. Tags bleiben, Fotos unberührt.</string>
     <string name="sync_rebuild">Neu aufbauen</string>
     <string name="sync_cancel">Abbrechen</string>
     <string name="sync_reread_q">Alle Fotos neu lesen?</string>
-    <string name="sync_reread_text">Jedes Foto geht erneut durch Opensolr und wird neu geschrieben: Wörter, Ort, Personen, Vektor. Nichts wird geleert, die Suche läuft weiter, Ihre Tags bleiben, Ihre Fotos bleiben unberührt. Abbrechen ist sicher.</string>
+    <string name="sync_reread_text">Jedes Foto und jedes PDF geht erneut durch Opensolr und wird neu geschrieben: Wörter, Ort, Personen, Vektor. Nichts wird geleert, die Suche läuft weiter, Ihre Tags bleiben, Ihre Fotos bleiben unberührt. Abbrechen ist sicher.</string>
     <string name="sync_reset_q">Index zurücksetzen?</string>
-    <string name="sync_reset_text">Der Index wird geleert und aus der Kopie auf diesem Telefon neu gefüllt: nichts wird erneut gesendet, nur die Suchvektoren werden neu erstellt, was als KI-Anfragen Ihres Plans zählt. Ihre Tags, Personen, Orte und Beschreibungen bleiben; Ihre Fotos werden nicht angefasst.</string>
+    <string name="sync_reset_text">Der Index wird geleert und aus der Kopie auf diesem Telefon neu gefüllt: kein Foto und kein PDF wird erneut gesendet, nur die Suchvektoren werden neu erstellt, was als KI-Anfragen Ihres Plans zählt. Ihre Tags, Personen, Orte und Beschreibungen bleiben; Ihre Fotos werden nicht angefasst.</string>
     <string name="st_none">Noch kein Sync gelaufen.</string>
     <string name="st_no_photos">In den gewählten Ordnern wurden keine Fotos gefunden.</string>
     <string name="st_none_read">Kein Foto konnte gelesen werden. Nichts wurde indexiert.</string>

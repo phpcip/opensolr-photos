@@ -2571,7 +2571,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun rebuildOcr() = afterStoppingEverything {
         run {
 
-            // Whether a photo carries text is tesseract's verdict, not a word in its description:
+            // Whether a photo carries text is what was read in it, not a word in its description:
             // this reads again exactly the photos that have printed text in the index.
             val ids = withContext(Dispatchers.IO) { photoCache.docsWithText() }
             if (ids.isEmpty()) {

@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">書類</string>
     <string name="sync_btn_reset">リセット</string>
     <string name="sync_buttons_zone">各ボタンの働き</string>
-    <string name="sync_buttons_text">再同期：新規と削除された写真のみ。停止：現在の実行を終了。再読込：何も空にせず、すべての写真を再度 Opensolr に送信。書類：印刷テキストを再読み込み。リセット：インデックスを空にして、この端末上のコピーから再び満たします。</string>
+    <string name="sync_buttons_text">再同期：新規、変更、削除されたものだけ。停止：現在の実行を終了。再読込：何も空にせず、すべての写真と PDF を再度 Opensolr に送信。書類：印刷テキストを再読み込み。リセット：インデックスを空にして、この端末上のコピーから再び満たします。</string>
     <string name="sync_auto">自動再同期</string>
     <string name="sync_daily">毎日</string>
     <string name="sync_weekly">毎週</string>
@@ -31,13 +31,13 @@
     <string name="sync_folders">インデックス対象のフォルダー</string>
     <string name="sync_change_folders">フォルダーを変更</string>
     <string name="sync_ocr_q">書類を読み直しますか？</string>
-    <string name="sync_ocr_text">印字のある写真は次回の同期で読み直し、整えられます。プランの費用はかかりません。タグは残り、写真は変わりません。</string>
+    <string name="sync_ocr_text">印字のある写真と PDF は次回の同期で読み直し、整えられます。プランの費用はかかりません。タグは残り、写真は変わりません。</string>
     <string name="sync_rebuild">再構築</string>
     <string name="sync_cancel">キャンセル</string>
     <string name="sync_reread_q">すべての写真を読み直しますか？</string>
-    <string name="sync_reread_text">すべての写真をもう一度 Opensolr に通して書き直します（言葉・場所・人物・ベクトル）。索引は空になりません。検索は使え、タグは残り、写真は変わりません。途中で止めても安全です。</string>
+    <string name="sync_reread_text">すべての写真と PDF をもう一度 Opensolr に通して書き直します（言葉・場所・人物・ベクトル）。索引は空になりません。検索は使え、タグは残り、写真は変わりません。途中で止めても安全です。</string>
     <string name="sync_reset_q">インデックスをリセットしますか？</string>
-    <string name="sync_reset_text">インデックスは空にされ、この端末上のコピーから再び満たされます。何も再送されず、検索ベクトルだけが作り直され、プランの AI リクエストとして数えられます。タグ、人物、場所、説明は保持され、写真は変更されません。</string>
+    <string name="sync_reset_text">インデックスは空にされ、この端末上のコピーから再び満たされます。写真も PDF も再送されず、検索ベクトルだけが作り直され、プランの AI リクエストとして数えられます。タグ、人物、場所、説明は保持され、写真は変更されません。</string>
     <string name="st_none">まだ同期していません。</string>
     <string name="st_no_photos">選んだフォルダーに写真が見つかりませんでした。</string>
     <string name="st_none_read">読み込めた写真はありません。何もインデックスされていません。</string>

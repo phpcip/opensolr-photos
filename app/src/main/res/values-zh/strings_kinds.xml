@@ -2,11 +2,11 @@
 <resources>
     <string name="sync_also">视频和 PDF</string>
     <string name="sync_videos">视频</string>
-    <string name="sync_videos_text">相同文件夹中的视频。进入索引的只有首帧和详细信息；视频本身留在手机上，只有设置了存储后端时才会备份。</string>
+    <string name="sync_videos_text">相同文件夹中的视频。会将其中一帧的小图发送给 Opensolr 读取；读出的文字和视频的详细信息进入你的索引。视频本身留在手机上，只有设置了存储后端时才会备份。</string>
     <string name="sync_pdfs">PDF 文件</string>
-    <string name="sync_pdfs_text">相同文件夹中的 PDF，逐页处理：每一页都是一条结果，并读取其文字。在“设置”的“数据处理”中选择读取位置。</string>
+    <string name="sync_pdfs_text">相同文件夹中的 PDF。每一页都会读取，搜索时每个 PDF 只显示一次，并标出找到的页面。默认将文件发送给 Opensolr 读取；可在“我”的“设置”的“数据处理”中选择读取位置。</string>
     <string name="sync_pdfs_access_title">允许访问 PDF</string>
-    <string name="sync_pdfs_access_text">Android 只让应用看到自己的 PDF。要索引其他应用保存在 Download 或 WhatsApp 中的 PDF，请允许访问所有文件。应用只读取你同步的文件夹中的 PDF。</string>
+    <string name="sync_pdfs_access_text">Android 只让应用看到自己的 PDF。要索引其他应用保存在 Download 或 WhatsApp 中的 PDF，请允许访问所有文件。只读取你同步的文件夹中的 PDF：由 Opensolr 读取或在本机读取，取决于“我”的“设置”的“数据处理”中的选择。</string>
     <string name="sync_pdfs_hidden">其他应用保存的 PDF 未被读取：未允许访问所有文件。</string>
     <string name="sync_pdfs_access_allow">允许访问所有文件</string>
     <string name="sync_pdf_pages">每个文件最多 %1$s 页</string>
@@ -14,9 +14,9 @@
     <string name="sw_photos">照片</string>
     <string name="sw_photos_hint">仅图片</string>
     <string name="sw_videos">视频</string>
-    <string name="sw_videos_hint">视频，以首帧显示</string>
-    <string name="sw_pdfs">PDF 页面</string>
-    <string name="sw_pdfs_hint">PDF 文件的页面</string>
+    <string name="sw_videos_hint">视频，以其中一帧显示</string>
+    <string name="sw_pdfs">PDF</string>
+    <string name="sw_pdfs_hint">PDF 文件，每个只显示一次</string>
     <string name="filter_clip_length">视频时长</string>
     <string name="dur_0_10">10 秒以内</string>
     <string name="dur_10_30">10 至 30 秒</string>

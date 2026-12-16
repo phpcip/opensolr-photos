@@ -597,7 +597,7 @@ class SyncEngine(private val context: Context) {
                     batch.map { photo -> async(Quiet.io) { reading.withPermit { Quiet.heavy { readOne(photo) } } } }.awaitAll()
                 }.filterNotNull()
                 val readIn = System.currentTimeMillis() - started
-                // the batch goes up while the next one is read; the service's two boxes each take the next free one
+                // the batch goes up while the next one is read
                 sending.acquire()
                 val scope = onWay
                 suspend fun send() {

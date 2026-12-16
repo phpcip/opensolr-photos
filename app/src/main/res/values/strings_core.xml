@@ -39,7 +39,7 @@
     <string name="sy_reading_once">Reading your index once</string>
     <string name="sy_comparing">Comparing with your photos</string>
     <string name="sy_saving_words">Saving your words on %1$s of %2$s photos</string>
-    <string name="sy_no_recognition">%1$s indexed by date, camera, place, file name and your tags only: your plan does not include photo recognition.</string>
+    <string name="sy_no_recognition">%1$s indexed by date, camera, place, file name, your tags and the text read on this phone: your plan does not include photo recognition.</string>
     <string name="sy_no_words">%1$s indexed without being read into words: the monthly AI requests of your plan are used up. They are read at the first sync after the allowance resets.</string>
     <string name="sy_battery">Paused at %1$s%% battery after %2$s photos; %3$s are left. It continues on its own once the battery is above 10%%.</string>
     <string name="sy_signin_notice">Your Opensolr sign-in stopped working. Sign in again to keep your photos in sync.</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">Only %1$s photos can be read this month</string>
     <string name="sy_syncing_photos">Syncing your photos</string>
     <string name="pw_no_rec_title">Photos are not recognised on your plan</string>
-    <string name="pw_no_rec_text">Opensolr does not look at what is in your photos on this plan. They are indexed by date, camera, place, file name and your tags, and that is all a search can match.</string>
+    <string name="pw_no_rec_text">Opensolr does not look at what is in your photos on this plan. A search matches their date, camera, place, file name, your tags and the printed text, which this phone reads.</string>
     <string name="pw_ai_full_title">Monthly AI requests used up</string>
     <string name="pw_ai_full_text">New photos are indexed by date, camera, place, file name and your tags only, without being read into words, and search matches words only. They are read at the first sync after the allowance resets.</string>
     <string name="pw_ai_90_title">AI requests almost used up</string>

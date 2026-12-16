@@ -2,11 +2,11 @@
 <resources>
     <string name="sync_also">Videos and PDFs</string>
     <string name="sync_videos">Videos</string>
-    <string name="sync_videos_text">The clips in the same folders. Only their first frame and their details go to your index; the clip itself stays on the phone, and is backed up only when you have a storage backend.</string>
+    <string name="sync_videos_text">The clips in the same folders. A small picture of one frame is sent to Opensolr to be read; its words and the clip\'s details go to your index. The clip itself stays on the phone, and is backed up only when you have a storage backend.</string>
     <string name="sync_pdfs">PDF files</string>
-    <string name="sync_pdfs_text">PDFs in the same folders, page by page: every page becomes a result, with its text read. Where they are read is under Settings, Data processing.</string>
+    <string name="sync_pdfs_text">PDFs in the same folders. Every page is read, and a search shows each PDF once, with the pages it was found on. By default the files are sent to Opensolr to be read; choose where under Me, Settings, Data processing.</string>
     <string name="sync_pdfs_access_title">Allow access to PDFs</string>
-    <string name="sync_pdfs_access_text">Android shows an app only its own PDFs. To index the ones other apps saved, in Download or WhatsApp, allow All files access. The app only reads PDFs in the folders you sync.</string>
+    <string name="sync_pdfs_access_text">Android shows an app only its own PDFs. To index the ones other apps saved, in Download or WhatsApp, allow All files access. Only PDFs in the folders you sync are read: by Opensolr, or on this phone, as set under Me, Settings, Data processing.</string>
     <string name="sync_pdfs_hidden">PDFs saved by other apps are left out: All files access is not allowed.</string>
     <string name="sync_pdfs_access_allow">Allow All files access</string>
     <string name="sync_pdf_pages">Up to %1$s pages per file</string>
@@ -14,9 +14,9 @@
     <string name="sw_photos">Photos</string>
     <string name="sw_photos_hint">Pictures only</string>
     <string name="sw_videos">Videos</string>
-    <string name="sw_videos_hint">Clips, shown by their first frame</string>
-    <string name="sw_pdfs">PDF pages</string>
-    <string name="sw_pdfs_hint">Pages of PDF files</string>
+    <string name="sw_videos_hint">Clips, shown by one frame</string>
+    <string name="sw_pdfs">PDFs</string>
+    <string name="sw_pdfs_hint">PDF files, each shown once</string>
     <string name="filter_clip_length">Clip length</string>
     <string name="dur_0_10">Under 10 s</string>
     <string name="dur_10_30">10 to 30 s</string>

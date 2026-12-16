@@ -4,11 +4,11 @@
     <string name="ocr_text">Textul tipărit în pozele tale (bonuri, etichete, documente, capturi de ecran) le face de găsit după cuvintele lor. Alege unde e citit.</string>
     <string name="ocr_on_phone">Pe acest telefon</string>
     <string name="ocr_on_server">Pe Opensolr</string>
-    <string name="ocr_on_phone_text">Citit aici, din poza însăși, înainte să fie trimisă: scrisul mărunt se citește cel mai bine. Sync-ul durează ceva mai mult pe telefoanele mai lente. Pozele deja indexate își păstrează textul pe care îl au.</string>
+    <string name="ocr_on_phone_text">Citit aici, din poza însăși, înainte să fie trimisă copia ei mai mică: scrisul mărunt se citește cel mai bine. Sync-ul durează ceva mai mult pe telefoanele mai lente. Pozele deja indexate își păstrează textul pe care îl au.</string>
     <string name="ocr_on_server_text">Citit de Opensolr din copia mai mică trimisă de telefon: sync-ul e mai ușor pentru telefon, dar scrisul mărunt se citește mai slab. Pozele deja indexate își păstrează textul pe care îl au.</string>
     <string name="dp_zone">Procesarea datelor</string>
-    <string name="dp_pdf_text">Fiecare pagină de PDF e un rezultat separat: e desenată, textul ei e citit și amândouă ajung în index.</string>
+    <string name="dp_pdf_text">Fiecare pagină de PDF e citită și poate fi căutată. O căutare arată PDF-ul o singură dată, cu paginile pe care a fost găsit.</string>
     <string name="dp_pdf_on_server_text">Fiecare PDF e trimis o singură dată, așa cum e, iar Opensolr îi citește paginile: textul din fișier și textul paginilor scanate. Fișierul e șters de acolo imediat după. Cea mai puțină muncă și cele mai puține cereri pentru telefon.</string>
-    <string name="dp_pdf_on_phone_text">Paginile sunt desenate și citite aici și se trimit doar o poză mică și textul fiecărei pagini: fișierul nu pleacă niciodată de pe telefon. Mai multă muncă pentru telefon și mai multe cereri.</string>
+    <string name="dp_pdf_on_phone_text">Paginile sunt desenate și citite aici și se trimit doar o poză mică și textul fiecărei pagini: fișierul în sine nu e trimis niciodată la Opensolr. Mai multă muncă pentru telefon și mai multe cereri.</string>
     <string name="dp_plan_text">La un plan fără AI și la PDF-urile peste mărimea permisă de plan, citirea se face pe acest telefon.</string>
 </resources>

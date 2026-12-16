@@ -39,7 +39,7 @@
     <string name="sy_reading_once">Se citește indexul o dată</string>
     <string name="sy_comparing">Se compară cu pozele tale</string>
     <string name="sy_saving_words">Se salvează cuvintele pe %1$s din %2$s poze</string>
-    <string name="sy_no_recognition">%1$s indexate doar după dată, cameră, loc, nume de fișier și etichetele tale: planul nu include recunoașterea pozelor.</string>
+    <string name="sy_no_recognition">%1$s indexate după dată, cameră, loc, nume de fișier, etichetele tale și textul citit pe acest telefon: planul nu include recunoașterea pozelor.</string>
     <string name="sy_no_words">%1$s indexate fără să fie citite în cuvinte: cererile AI lunare ale planului s-au terminat. Sunt citite la primul sync după resetare.</string>
     <string name="sy_battery">Pauză la %1$s%% baterie după %2$s poze; mai sunt %3$s. Continuă singur când bateria trece de 10%%.</string>
     <string name="sy_signin_notice">Autentificarea Opensolr nu mai merge. Autentifică-te din nou ca pozele să rămână sincronizate.</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">Doar %1$s poze pot fi citite luna aceasta</string>
     <string name="sy_syncing_photos">Se sincronizează pozele</string>
     <string name="pw_no_rec_title">Pozele nu sunt recunoscute pe planul tău</string>
-    <string name="pw_no_rec_text">Pe acest plan, Opensolr nu se uită la ce e în poze. Sunt indexate după dată, cameră, loc, nume de fișier și etichetele tale, și doar asta poate găsi căutarea.</string>
+    <string name="pw_no_rec_text">Pe acest plan, Opensolr nu se uită la ce e în poze. Căutarea le găsește după dată, cameră, loc, nume de fișier, etichetele tale și textul tipărit, citit de acest telefon.</string>
     <string name="pw_ai_full_title">Cereri AI lunare terminate</string>
     <string name="pw_ai_full_text">Pozele noi se indexează doar după dată, cameră, loc, nume de fișier și etichetele tale, fără să fie citite în cuvinte, iar căutarea folosește doar cuvinte. Sunt citite la primul sync după resetare.</string>
     <string name="pw_ai_90_title">Cereri AI aproape terminate</string>

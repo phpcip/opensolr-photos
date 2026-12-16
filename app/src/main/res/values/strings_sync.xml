@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">Documents</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">What each button does</string>
-    <string name="sync_buttons_text">Re-Sync: new and deleted photos only. Stop: ends the current run. Re-read: sends every photo through Opensolr again, without emptying anything. Documents: reads printed text again. Reset: empties the index and fills it again from the copy on this phone.</string>
+    <string name="sync_buttons_text">Re-Sync: only what is new, changed or deleted. Stop: ends the current run. Re-read: sends every photo and PDF through Opensolr again, without emptying anything. Documents: reads printed text again. Reset: empties the index and fills it again from the copy on this phone.</string>
     <string name="sync_auto">Automatic Re-Sync</string>
     <string name="sync_daily">Every day</string>
     <string name="sync_weekly">Every week</string>
@@ -31,13 +31,13 @@
     <string name="sync_folders">Folders being indexed</string>
     <string name="sync_change_folders">Change folders</string>
     <string name="sync_ocr_q">Read your documents again?</string>
-    <string name="sync_ocr_text">Photos with printed text are read again, cleaned up, at the next sync. It costs nothing on your plan. Your tags are kept, your photos untouched.</string>
+    <string name="sync_ocr_text">Photos and PDFs with printed text are read again, cleaned up, at the next sync. It costs nothing on your plan. Your tags are kept, your photos untouched.</string>
     <string name="sync_rebuild">Rebuild</string>
     <string name="sync_cancel">Cancel</string>
     <string name="sync_reread_q">Re-read all photos?</string>
-    <string name="sync_reread_text">Every photo is sent through Opensolr again and written afresh: words, place, people, vector. Nothing is emptied, search keeps working, your tags and wording are kept, your photos are untouched. Stopping is safe.</string>
+    <string name="sync_reread_text">Every photo and every PDF goes through Opensolr again and is written afresh: words, place, people, vector. Nothing is emptied, search keeps working, your tags and wording are kept, your photos are untouched. Stopping is safe.</string>
     <string name="sync_reset_q">Reset your index?</string>
-    <string name="sync_reset_text">The index is emptied and filled again from the copy on this phone: nothing is sent again, only the search vectors are made again, which counts toward your plan\'s AI requests. Your tags, people, places and wording are kept; your photos are untouched.</string>
+    <string name="sync_reset_text">The index is emptied and filled again from the copy on this phone: no photo and no PDF is sent again, only the search vectors are made again, which counts toward your plan\'s AI requests. Your tags, people, places and wording are kept; your photos are untouched.</string>
     <string name="st_none">No sync has run yet.</string>
     <string name="st_no_photos">No photos were found in the folders you chose.</string>
     <string name="st_none_read">No photo could be read. Nothing was indexed.</string>

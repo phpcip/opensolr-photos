@@ -2,11 +2,11 @@
 <resources>
     <string name="sync_also">Vídeos y PDF</string>
     <string name="sync_videos">Vídeos</string>
-    <string name="sync_videos_text">Los vídeos de las mismas carpetas. A tu índice van solo su primer fotograma y sus detalles; el vídeo se queda en el teléfono y solo se respalda si tienes un backend de almacenamiento.</string>
+    <string name="sync_videos_text">Los vídeos de las mismas carpetas. Se envía a Opensolr una imagen pequeña de un fotograma para leerla; sus palabras y los detalles del vídeo van a tu índice. El vídeo se queda en el teléfono y solo se respalda si tienes un backend de almacenamiento.</string>
     <string name="sync_pdfs">Archivos PDF</string>
-    <string name="sync_pdfs_text">Los PDF de las mismas carpetas, página a página: cada página es un resultado, con su texto leído. Dónde se leen se elige en Ajustes, Procesamiento de datos.</string>
+    <string name="sync_pdfs_text">Los PDF de las mismas carpetas. Se lee cada página, y una búsqueda muestra cada PDF una sola vez, con las páginas en que se encontró. Por defecto los archivos se envían a Opensolr para leerlos; elige dónde en Yo, Ajustes, Procesamiento de datos.</string>
     <string name="sync_pdfs_access_title">Permitir el acceso a los PDF</string>
-    <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. La aplicación solo lee los PDF de las carpetas que sincronizas.</string>
+    <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. Solo se leen los PDF de las carpetas que sincronizas: en Opensolr o en este teléfono, según lo elegido en Yo, Ajustes, Procesamiento de datos.</string>
     <string name="sync_pdfs_hidden">Los PDF guardados por otras aplicaciones quedan fuera: falta permitir el acceso a todos los archivos.</string>
     <string name="sync_pdfs_access_allow">Permitir el acceso a todos los archivos</string>
     <string name="sync_pdf_pages">Hasta %1$s páginas por archivo</string>
@@ -14,9 +14,9 @@
     <string name="sw_photos">Fotos</string>
     <string name="sw_photos_hint">Solo imágenes</string>
     <string name="sw_videos">Vídeos</string>
-    <string name="sw_videos_hint">Vídeos, mostrados por su primer fotograma</string>
-    <string name="sw_pdfs">Páginas PDF</string>
-    <string name="sw_pdfs_hint">Páginas de archivos PDF</string>
+    <string name="sw_videos_hint">Vídeos, mostrados por un fotograma</string>
+    <string name="sw_pdfs">PDF</string>
+    <string name="sw_pdfs_hint">Archivos PDF, cada uno una sola vez</string>
     <string name="filter_clip_length">Duración del vídeo</string>
     <string name="dur_0_10">Menos de 10 s</string>
     <string name="dur_10_30">De 10 a 30 s</string>

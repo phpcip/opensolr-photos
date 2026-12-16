@@ -4,11 +4,11 @@
     <string name="ocr_text">照片中的印刷文字（收据、标签、文件、截图）让你可以按文字找到它们。请选择在哪里读取。</string>
     <string name="ocr_on_phone">在本机</string>
     <string name="ocr_on_server">在 Opensolr</string>
-    <string name="ocr_on_phone_text">发送前直接在本机从照片本身读取：小字读得最好。较慢的手机同步会稍久。已索引的照片保留现有文字。</string>
+    <string name="ocr_on_phone_text">在发送缩小的副本之前，直接在本机从照片本身读取：小字读得最好。较慢的手机同步会稍久。已索引的照片保留现有文字。</string>
     <string name="ocr_on_server_text">由 Opensolr 从手机发送的较小副本读取：手机负担更轻，小字读得较差。已索引的照片保留现有文字。</string>
     <string name="dp_zone">数据处理</string>
-    <string name="dp_pdf_text">PDF 的每一页都是一条独立结果：绘制页面、读取文字，两者都进入你的索引。</string>
+    <string name="dp_pdf_text">PDF 的每一页都会读取并可搜索。搜索时每个 PDF 只显示一次，并标出找到的页面。</string>
     <string name="dp_pdf_on_server_text">每个 PDF 按原样只发送一次，由 Opensolr 读取其页面：文件中的文字以及扫描页的文字。读取后文件会立即在那里删除。手机的工作和请求都最少。</string>
-    <string name="dp_pdf_on_phone_text">页面在本机绘制和读取，只发送每页的小图和文字：文件绝不离开手机。手机的工作和请求会更多。</string>
+    <string name="dp_pdf_on_phone_text">页面在本机绘制和读取，只发送每页的小图和文字：文件本身绝不会发送给 Opensolr。手机的工作和请求会更多。</string>
     <string name="dp_plan_text">对于不含 AI 的套餐，以及超过套餐文件大小的 PDF，在本机读取。</string>
 </resources>

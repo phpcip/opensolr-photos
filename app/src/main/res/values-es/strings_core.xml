@@ -39,7 +39,7 @@
     <string name="sy_reading_once">Leyendo tu índice una vez</string>
     <string name="sy_comparing">Comparando con tus fotos</string>
     <string name="sy_saving_words">Guardando tus palabras en %1$s de %2$s fotos</string>
-    <string name="sy_no_recognition">%1$s indexadas solo por fecha, cámara, lugar, nombre de archivo y tus etiquetas: tu plan no incluye reconocimiento de fotos.</string>
+    <string name="sy_no_recognition">%1$s indexadas por fecha, cámara, lugar, nombre de archivo, tus etiquetas y el texto leído en este teléfono: tu plan no incluye reconocimiento de fotos.</string>
     <string name="sy_no_words">%1$s indexadas sin leerse en palabras: se agotaron las solicitudes de IA mensuales de tu plan. Se leen en la primera sincronización tras la renovación.</string>
     <string name="sy_battery">En pausa al %1$s%% de batería tras %2$s fotos; quedan %3$s. Sigue sola cuando la batería supere el 10%%.</string>
     <string name="sy_signin_notice">Tu sesión de Opensolr dejó de funcionar. Vuelve a iniciar sesión para mantener tus fotos sincronizadas.</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">Solo se pueden leer %1$s fotos este mes</string>
     <string name="sy_syncing_photos">Sincronizando tus fotos</string>
     <string name="pw_no_rec_title">Las fotos no se reconocen con tu plan</string>
-    <string name="pw_no_rec_text">Con este plan, Opensolr no mira lo que hay en tus fotos. Se indexan por fecha, cámara, lugar, nombre de archivo y tus etiquetas, y la búsqueda solo encuentra eso.</string>
+    <string name="pw_no_rec_text">Con este plan, Opensolr no mira lo que hay en tus fotos. La búsqueda encuentra su fecha, cámara, lugar, nombre de archivo, tus etiquetas y el texto impreso, que lee este teléfono.</string>
     <string name="pw_ai_full_title">Solicitudes de IA mensuales agotadas</string>
     <string name="pw_ai_full_text">Las fotos nuevas se indexan solo por fecha, cámara, lugar, nombre de archivo y tus etiquetas, sin leerse en palabras, y la búsqueda solo usa palabras. Se leen en la primera sincronización tras la renovación.</string>
     <string name="pw_ai_90_title">Solicitudes de IA casi agotadas</string>

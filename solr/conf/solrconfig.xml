@@ -44,7 +44,7 @@
     <httpCaching never304="true"/>
   </requestDispatcher>
 
-  <!-- Autocomplete: every CLIP label, camera make and model and place name of every photo,
+  <!-- Autocomplete: every label, camera make and model and place name of every photo,
        matched anywhere in the term as the user types ("cat" finds "tabby cat"). Rebuilt on
        every commit so a fresh sync shows up. -->
   <searchComponent name="suggest" class="solr.SuggestComponent">

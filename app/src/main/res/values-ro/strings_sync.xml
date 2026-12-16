@@ -22,7 +22,7 @@
     <string name="sync_btn_documents">Documente</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">Ce face fiecare buton</string>
-    <string name="sync_buttons_text">Re-Sync: doar pozele noi și cele șterse. Stop: oprește rularea curentă. Recitește: trimite fiecare poză din nou prin Opensolr, fără să golească nimic. Documente: citește din nou textul tipărit. Reset: golește indexul și îl umple la loc din copia de pe acest telefon.</string>
+    <string name="sync_buttons_text">Re-Sync: doar ce e nou, schimbat sau șters. Stop: oprește rularea curentă. Recitește: trimite fiecare poză și fiecare PDF din nou prin Opensolr, fără să golească nimic. Documente: citește din nou textul tipărit. Reset: golește indexul și îl umple la loc din copia de pe acest telefon.</string>
     <string name="sync_auto">Re-Sync automat</string>
     <string name="sync_daily">Zilnic</string>
     <string name="sync_weekly">Săptămânal</string>
@@ -31,13 +31,13 @@
     <string name="sync_folders">Foldere indexate</string>
     <string name="sync_change_folders">Schimbă folderele</string>
     <string name="sync_ocr_q">Recitești documentele?</string>
-    <string name="sync_ocr_text">Pozele cu text tipărit se citesc din nou, curățate, la următorul sync. Nu costă nimic pe planul tău. Etichetele rămân, pozele nu se ating.</string>
+    <string name="sync_ocr_text">Pozele și PDF-urile cu text tipărit se citesc din nou, curățate, la următorul sync. Nu costă nimic pe planul tău. Etichetele rămân, pozele nu se ating.</string>
     <string name="sync_rebuild">Refă</string>
     <string name="sync_cancel">Anulează</string>
     <string name="sync_reread_q">Recitești toate pozele?</string>
-    <string name="sync_reread_text">Fiecare poză trece din nou prin Opensolr și se scrie la loc: cuvinte, loc, persoane, vector. Nu se golește nimic, căutarea merge, etichetele rămân, pozele nu se ating. Poți opri oricând.</string>
+    <string name="sync_reread_text">Fiecare poză și fiecare PDF trec din nou prin Opensolr și se scriu la loc: cuvinte, loc, persoane, vector. Nu se golește nimic, căutarea merge, etichetele rămân, pozele nu se ating. Poți opri oricând.</string>
     <string name="sync_reset_q">Resetezi indexul?</string>
-    <string name="sync_reset_text">Indexul e golit și umplut la loc din copia de pe acest telefon: nimic nu se trimite din nou, se refac doar vectorii de căutare, care se contorizează ca cereri AI din plan. Tag-urile, persoanele, locurile și descrierile tale rămân; pozele nu sunt atinse.</string>
+    <string name="sync_reset_text">Indexul e golit și umplut la loc din copia de pe acest telefon: nicio poză și niciun PDF nu se trimite din nou, se refac doar vectorii de căutare, care se contorizează ca cereri AI din plan. Tag-urile, persoanele, locurile și descrierile tale rămân; pozele nu sunt atinse.</string>
     <string name="st_none">Încă n-a rulat niciun sync.</string>
     <string name="st_no_photos">Nu s-au găsit poze în folderele alese.</string>
     <string name="st_none_read">Nicio poză n-a putut fi citită. Nu s-a indexat nimic.</string>

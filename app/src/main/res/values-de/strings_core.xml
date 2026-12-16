@@ -39,7 +39,7 @@
     <string name="sy_reading_once">Index wird einmal gelesen</string>
     <string name="sy_comparing">Abgleich mit Ihren Fotos</string>
     <string name="sy_saving_words">Wörter werden auf %1$s von %2$s Fotos gespeichert</string>
-    <string name="sy_no_recognition">%1$s nur nach Datum, Kamera, Ort, Dateiname und Ihren Tags indexiert: Ihr Tarif enthält keine Fotoerkennung.</string>
+    <string name="sy_no_recognition">%1$s nach Datum, Kamera, Ort, Dateiname, Ihren Tags und dem auf diesem Telefon gelesenen Text indexiert: Ihr Tarif enthält keine Fotoerkennung.</string>
     <string name="sy_no_words">%1$s ohne Wörter indexiert: Die monatlichen KI-Anfragen Ihres Tarifs sind aufgebraucht. Sie werden beim ersten Sync nach dem Zurücksetzen gelesen.</string>
     <string name="sy_battery">Pausiert bei %1$s%% Akku nach %2$s Fotos; %3$s bleiben. Es geht von selbst weiter, sobald der Akku über 10%% liegt.</string>
     <string name="sy_signin_notice">Ihre Opensolr-Anmeldung funktioniert nicht mehr. Melden Sie sich erneut an, damit Ihre Fotos synchron bleiben.</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">Nur %1$s Fotos können diesen Monat gelesen werden</string>
     <string name="sy_syncing_photos">Fotos werden synchronisiert</string>
     <string name="pw_no_rec_title">Fotos werden in Ihrem Tarif nicht erkannt</string>
-    <string name="pw_no_rec_text">Opensolr schaut sich in diesem Tarif nicht an, was auf Ihren Fotos ist. Sie werden nach Datum, Kamera, Ort, Dateiname und Ihren Tags indexiert, und nur danach kann gesucht werden.</string>
+    <string name="pw_no_rec_text">Opensolr schaut sich in diesem Tarif nicht an, was auf Ihren Fotos ist. Eine Suche findet Datum, Kamera, Ort, Dateiname, Ihre Tags und den gedruckten Text, den dieses Telefon liest.</string>
     <string name="pw_ai_full_title">Monatliche KI-Anfragen aufgebraucht</string>
     <string name="pw_ai_full_text">Neue Fotos werden nur nach Datum, Kamera, Ort, Dateiname und Ihren Tags indexiert, ohne in Wörter gelesen zu werden, und die Suche nutzt nur Wörter. Sie werden beim ersten Sync nach dem Zurücksetzen gelesen.</string>
     <string name="pw_ai_90_title">KI-Anfragen fast aufgebraucht</string>

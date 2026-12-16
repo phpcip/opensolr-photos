@@ -2,11 +2,11 @@
 <resources>
     <string name="sync_also">Vidéos et PDF</string>
     <string name="sync_videos">Vidéos</string>
-    <string name="sync_videos_text">Les vidéos des mêmes dossiers. Seules leur première image et leurs détails vont dans votre index ; la vidéo reste sur le téléphone et n\'est sauvegardée que si vous avez un backend de stockage.</string>
+    <string name="sync_videos_text">Les vidéos des mêmes dossiers. Une petite image tirée de la vidéo est envoyée à Opensolr pour être lue ; ses mots et les détails de la vidéo vont dans votre index. La vidéo elle-même reste sur le téléphone et n\'est sauvegardée que si vous avez un backend de stockage.</string>
     <string name="sync_pdfs">Fichiers PDF</string>
-    <string name="sync_pdfs_text">Les PDF des mêmes dossiers, page par page : chaque page devient un résultat, avec son texte lu. Le lieu de lecture se choisit dans Réglages, Traitement des données.</string>
+    <string name="sync_pdfs_text">Les PDF des mêmes dossiers. Chaque page est lue, et une recherche montre chaque PDF une seule fois, avec les pages trouvées. Par défaut, les fichiers sont envoyés à Opensolr pour être lus ; choisissez où dans Moi, Réglages, Traitement des données.</string>
     <string name="sync_pdfs_access_title">Autoriser l\'accès aux PDF</string>
-    <string name="sync_pdfs_access_text">Android ne montre à une application que ses propres PDF. Pour indexer ceux que d\'autres ont enregistrés, dans Download ou WhatsApp, autorisez l\'accès à tous les fichiers. L\'application ne lit que les PDF des dossiers que vous synchronisez.</string>
+    <string name="sync_pdfs_access_text">Android ne montre à une application que ses propres PDF. Pour indexer ceux que d\'autres ont enregistrés, dans Download ou WhatsApp, autorisez l\'accès à tous les fichiers. Seuls les PDF des dossiers que vous synchronisez sont lus : par Opensolr ou sur ce téléphone, selon le choix fait dans Moi, Réglages, Traitement des données.</string>
     <string name="sync_pdfs_hidden">Les PDF enregistrés par d\'autres applications sont laissés de côté : l\'accès à tous les fichiers n\'est pas autorisé.</string>
     <string name="sync_pdfs_access_allow">Autoriser l\'accès à tous les fichiers</string>
     <string name="sync_pdf_pages">Jusqu\'à %1$s pages par fichier</string>
@@ -14,9 +14,9 @@
     <string name="sw_photos">Photos</string>
     <string name="sw_photos_hint">Images seulement</string>
     <string name="sw_videos">Vidéos</string>
-    <string name="sw_videos_hint">Vidéos, montrées par leur première image</string>
-    <string name="sw_pdfs">Pages PDF</string>
-    <string name="sw_pdfs_hint">Pages de fichiers PDF</string>
+    <string name="sw_videos_hint">Vidéos, montrées par une de leurs images</string>
+    <string name="sw_pdfs">PDF</string>
+    <string name="sw_pdfs_hint">Fichiers PDF, chacun montré une fois</string>
     <string name="filter_clip_length">Durée de la vidéo</string>
     <string name="dur_0_10">Moins de 10 s</string>
     <string name="dur_10_30">De 10 à 30 s</string>

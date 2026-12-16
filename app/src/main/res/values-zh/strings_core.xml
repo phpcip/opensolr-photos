@@ -39,7 +39,7 @@
     <string name="sy_reading_once">正在读取一次索引</string>
     <string name="sy_comparing">正在与你的照片比对</string>
     <string name="sy_saving_words">正在为 %2$s 张中的 %1$s 张照片保存文字</string>
-    <string name="sy_no_recognition">%1$s 仅按日期、相机、地点、文件名和你的标签建立索引：你的套餐不包含照片识别。</string>
+    <string name="sy_no_recognition">%1$s 按日期、相机、地点、文件名、你的标签和本机读取的文字建立索引：你的套餐不包含照片识别。</string>
     <string name="sy_no_words">%1$s 未读出文字就建立了索引：套餐的每月 AI 请求已用完。它们会在重置后的首次同步时读取。</string>
     <string name="sy_battery">在 %2$s 张照片后于电量 %1$s%% 时暂停；还剩 %3$s 张。电量超过 10%% 后自动继续。</string>
     <string name="sy_signin_notice">你的 Opensolr 登录已失效。请重新登录以保持照片同步。</string>
@@ -56,7 +56,7 @@
     <string name="sy_short_title">本月只能读取 %1$s 张照片</string>
     <string name="sy_syncing_photos">正在同步你的照片</string>
     <string name="pw_no_rec_title">你的套餐不识别照片内容</string>
-    <string name="pw_no_rec_text">在此套餐下，Opensolr 不会查看照片中的内容。照片按日期、相机、地点、文件名和你的标签建立索引，搜索只能匹配这些。</string>
+    <string name="pw_no_rec_text">在此套餐下，Opensolr 不会查看照片中的内容。搜索可匹配日期、相机、地点、文件名、你的标签，以及由本机读取的印刷文字。</string>
     <string name="pw_ai_full_title">每月 AI 请求已用完</string>
     <string name="pw_ai_full_text">新照片仅按日期、相机、地点、文件名和你的标签建立索引，不会读出文字，搜索也仅按文字匹配。它们会在重置后的首次同步时读取。</string>
     <string name="pw_ai_90_title">AI 请求即将用完</string>
