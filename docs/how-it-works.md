@@ -139,17 +139,16 @@ no PDF file is kept in it.
   <img src="images/data-boundaries.svg" alt="Where each piece of data lives" width="100%">
 </p>
 
-## One index per phone
+## One index per account
 
-`ANDROID_ID` is the identifier Android gives this app on this phone. It stays the same when the app is
-reinstalled and differs on every other phone. So:
+The index is named after the phone that creates it: `ANDROID_ID` is the identifier Android gives this app on that
+phone. Every phone signed in to the account uses that one index. So:
 
-- **reinstall on the same phone:** sign in, the app finds `photos_<ANDROID_ID>__dense`, reads it once into
+- **reinstall on the same phone:** sign in, the app finds the account's index, reads it once into
   the phone's copy of it, and runs a Re-Sync, which only adds and deletes the differences. That one full
   read is the only time the index is walked;
-- **a new phone on the same account:** when the account already holds photo indexes of other phones, the app
-  offers to re-use one of them (*Re-use one of these indexes from your Opensolr account?*); otherwise, or with
-  *No, start a new index*, a new index of its own. A photo's id is the md5 of its path **inside the storage volume**,
+- **a new phone on the same account:** it takes the account's index, whichever phone made it, without asking. Only
+  an account without one gets a new index. A photo's id is the md5 of its path **inside the storage volume**,
   so the same folders on another phone keep every identity, and a document follows its photo to the phone
   syncing now.
 
@@ -163,6 +162,7 @@ reinstalled and differs on every other phone. So:
 |---|---|---|
 | opensolr.com | `GET /app/authorize` (in the browser) | Sign-in |
 | opensolr.com | `POST /app/token` | Sign-in: code + verifier for email, API key, plan limits |
+| opensolr.com | `POST /app/api/device_key` | Once, for a phone still on the account's own key: it gets a key of its own |
 | opensolr.com | `POST /solr_manager/api/photos_sync_info` | Start of a sync, at most once a day when nothing is wrong: is the phone's index in the account, its address and credentials, the plan. `get_index_list` and `get_core_info` answer the same one by one |
 | opensolr.com | `POST /solr_manager/api/vector_regions` | Creating the index: where vector search runs |
 | opensolr.com | `POST /solr_manager/api/create_index` | Creating the index |
@@ -171,7 +171,7 @@ reinstalled and differs on every other phone. So:
 | opensolr.com | `POST /solr_manager/api/place_search` | The name of a place typed in the place picker |
 | opensolr.com | `POST /solr_manager/api/photos_settings_get`, `photos_settings_save` | The app's settings, one set for every phone of the account |
 | opensolr.com | `POST /solr_manager/api/photos_deleted_add`, `photos_deleted_since` | The ids of items deleted on one phone, so the others remove them too |
-| opensolr.com | `POST /solr_manager/api/photos_storage_get`, `photos_storage_save`, `photos_storage_delete` | Only if you set a backup: the credentials of your own storage, kept sealed |
+| opensolr.com | `POST /solr_manager/api/photos_storage_get`, `photos_storage_save`, `photos_storage_quality`, `photos_storage_delete` | The credentials of your own storage, if you set a backup, kept sealed: looked for when a backup run starts, saved, changed, forgotten |
 | opensolr.com | `POST /solr_manager/api/photos_share_add`, `photos_share_list`, `photos_share_delete` | The album links you make, list and remove |
 | api.opensolr.com | `POST /solr_manager/api/photos_ingest` | Once per ten new or changed photos, clip frames or PDF pages read on the phone |
 | api.opensolr.com | `POST /solr_manager/api/photos_pdfs` | New or changed PDFs, up to ten whole files in a request, when PDFs are read on Opensolr (the default) |

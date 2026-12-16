@@ -73,7 +73,7 @@ can look them over. The selection bar then shares, deletes or re-syncs them as u
 
 ## Similar to one photo
 
-*Similar*, in the row of actions of a photo's details, opens the same slider anchored to that photo
+*Similar photos*, in the row of actions under a photo, opens the same slider anchored to that photo
 (`AppViewModel.showSimilar`, `SearchRepository.similarTo`). Each stop is two requests instead of one facet:
 the photo's own key for that stop (`fl=<field>`, which a schema of version 1.6 returns from docValues), then
 `fq={!field f=<field> v=$anchorKey}` for everything carrying it, newest first, up to 200 photos.
@@ -89,8 +89,8 @@ phone's copy, faces table and documents alike, with no request and no cap on the
 
 The anchor photo is ringed in the grid and labelled *This one*; **Back to search** above the slider leaves
 the view for the plain photo grid (`AppViewModel.backToSearch` → `clearDuplicates`): the words and filters
-that were in force were dropped when the view opened. A photo's details are reopened with a long press, as everywhere else. The count line
-reads *N like IMG_1234.jpg*, and *Select 1 of each group* is not drawn at all, since there is a single
+that were in force were dropped when the view opened. The count line
+reads *N similar*, and *Select 1 of each group* is not drawn at all, since there is a single
 group. A stop where nothing else carries the key says *Nothing else in your index is like this photo at this
 setting.*
 

@@ -49,7 +49,7 @@
     <text x="894" y="310" font-size="17" fill="#111111">Path, folder, size, md5</text>
     <rect x="874" y="344" width="8" height="8" fill="#c05520"/>
     <text x="894" y="354" font-size="17" fill="#111111">No picture, no PDF file</text>
-    <text x="874" y="472" font-size="16" fill="#4a4540">one per phone, in your account</text>
+    <text x="874" y="472" font-size="16" fill="#4a4540">one for all your phones</text>
 
     <line x1="354" y1="135" x2="428" y2="135" stroke="#111111" stroke-width="1.5"/>
     <path d="M436 135 L424 128 L424 142 Z" fill="#111111"/>

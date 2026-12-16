@@ -36,7 +36,7 @@ The Opensolr login opens in a Chrome Custom Tab, never in a WebView embedded in 
    do. It cannot be embedded in a frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), so it cannot
    be clicked on your behalf, and it is never cached.
 6. **Allow** is a POST with the site's CSRF token. A GET never issues a code.
-7. **The code.** opensolr.com generates 32 random bytes, stores only their SHA-256 together with the
+7. **The code.** opensolr.com makes a one-time code, bound to the
    account, the client, the redirect URI and the challenge, valid for 60 seconds, and answers
    `303 https://opensolr.com/app/callback?code=…&state=…`. The pages of this flow send no Referer.
 8. **Back to the app.** Android opens the app for that URL, because opensolr.com publishes the app's
@@ -49,8 +49,7 @@ The Opensolr login opens in a Chrome Custom Tab, never in a WebView embedded in 
     `code_verifier`, `client_id`, `redirect_uri`, and the phone's identifier for this app, its name and the app's
     version, for the list of devices in the account. opensolr.com:
     - limits the call to 20 attempts per minute per IP address;
-    - marks the code used with one atomic `UPDATE … WHERE used_at IS NULL AND expires_at >= now`, so a code
-      can only ever be redeemed once, even by two requests at the same instant;
+    - lets a code be redeemed only once, even by two requests at the same instant;
     - checks `base64url(SHA-256(code_verifier))` against the stored challenge, and the client and redirect
       URI against the stored ones;
     - checks the account is still active;

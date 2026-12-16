@@ -6,7 +6,7 @@ This page is for a developer who has just cloned the repository and wants to kno
 
 Opensolr Photos is a single Android app written in **Kotlin**, with its screens built in **Jetpack Compose**. There is no server of its own: everything it needs on the server side is an Opensolr service it calls over HTTPS (see [every call it makes](https://opensolr.com/opensolr-photos-docs/api-calls)). Inside the app there are five paths, and almost every file belongs to one of them:
 
-- **Sign-in**: Open the browser, come back with a code, swap it for the account key. Lives in `auth/`, finishes in `ui/AppViewModel.kt`.
+- **Sign-in**: Open the browser, come back with a code, swap it for this phone's own key. Lives in `auth/`, finishes in `ui/AppViewModel.kt`.
 
 - **Sync**: Find photos, clips and PDFs, compare them with the phone's own copy of the index, send the new ones to be read and written. Lives in `sync/`, using `media/`, `net/`, `index/`, `search/` and `data/`.
 
@@ -24,7 +24,7 @@ From 2.5 the app is offline-first. The phone keeps a copy of every document its 
 |---|---|
 | `app/` | The Android application module: all code, resources and the manifest. |
 | `app/build.gradle.kts` | How the app is built: package name, minimum and target Android versions, version number, dependencies, release signing, and the task that zips the Solr configuration into the APK. |
-| `app/src/main/AndroidManifest.xml` | Permissions, the two activities (the app, and the sign-in callback with its App Link), and the foreground service type for sync. |
+| `app/src/main/AndroidManifest.xml` | Permissions, the activities (the app, the sign-in callback with its App Link, and the one that opens files from other apps), and the foreground service type for sync. |
 | `app/src/main/java/com/opensolr/photos/` | All Kotlin code, one folder per responsibility (section 03). |
 | `app/src/main/res/` | Resources: strings, colours, launcher and notification icons, the bundled Space Grotesk font, and two XML files that switch off cleartext traffic and backups. |
 | `solr/conf/` | The configuration uploaded to every phone's index: `schema.xml`, `solrconfig.xml`, stop words, synonyms, protected words, the accent mapping. |
@@ -56,10 +56,10 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - `Models.kt` — the plain data classes the rest of the app passes around: the signed-in `Session`, the `IndexConnection` (address and password of the index), `AccountLimits` (with the photos-per-month arithmetic), `SyncSchedule` and `SyncReport`.
 - `AppPrefs.kt` — every setting and saved value, in one private preferences file. If you need to remember something new between runs, add a property here. The state 2.5 added lives here too: `cloneComplete` and `KEY_CLONE_FORMAT` (the phone's copy of the index and its shape), `facetsJson` (the filter lists, kept until a sync writes something), `collapsedHeadings`, `openFilterSections` and `foldedAlbumSections`.
 - `SecureStore.kt` — encrypts and decrypts the two secrets with a Keystore key. `AppPrefs` calls it; nothing else should store a secret any other way.
-- `PhotoCache.kt` — the biggest file in the package, and the app's local database: the phone's copy of the index plus the queue of writes still to go up. The `docs` table (`putDoc`, `doc`, `docSizes`, `docFileHash`, `takenTimes`, `docsBetween`, `docCount`, `docsWithoutWords`, `docsLikeDocuments`, `docsIndexedBefore`, `updateDocSize`, `removeDocs`, `clearDocs`); the word counts the suggestions are built from (`wordCounts`, `wordCountsOf`, a `GROUP BY` over the `doc_words` table, one row per tag, name and word of a photo); the queue (`queueAction`, `queueActions`, `actionOf`, `actions`, `clearActions`, with the kinds `ACTION_INDEX`, `ACTION_WORDS` and `ACTION_DELETE`); and the owner's edits, the skipped photos, the word-retry stamps and the places. It also still holds the vectors already paid for, so a photo is never read twice. There is one handle on it for the whole app, `PhotoCache.of(context)`; the constructor is private. Since 2.5.2 (database version 13) the questions a sync and the grid ask all the time — photos in a stretch of time, photos without words, size and date per photo, the file's md5 — are answered from columns and indexes of their own (`taken_ms`, `embed_model`, `file_hash`), never by reading the stored documents; the upgrade fills them once, in pages, from what the phone already holds. Since 3.5 (database version 19) `libraryStats()` answers the Stats screen with six grouped queries: the words each photo was read into are `label` rows of `doc_words`, the camera model has a column of its own (`camera_model`), and `docs_camera` and `docs_place` index the camera and the place; `LibraryStats.kt` holds the result.
+- `PhotoCache.kt` — the biggest file in the package, and the app's local database: the phone's copy of the index plus the queue of writes still to go up. The `docs` table (`putDoc`, `doc`, `docSizes`, `docFileHash`, `takenTimes`, `docsBetween`, `docCount`, `docsWithoutWords`, `docsWithText`, `docsIndexedBefore`, `updateDocSize`, `removeDocs`, `clearDocs`); the word counts the suggestions are built from (`wordCounts`, `wordCountsOf`, a `GROUP BY` over the `doc_words` table, one row per tag, name and word of a photo); the queue (`queueAction`, `queueActions`, `actionOf`, `actions`, `clearActions`, with the kinds `ACTION_INDEX`, `ACTION_WORDS` and `ACTION_DELETE`); and the owner's edits, the skipped photos, the word-retry stamps and the places. It also still holds the vectors already paid for, so a photo is never read twice. There is one handle on it for the whole app, `PhotoCache.of(context)`; the constructor is private. Since 2.5.2 (database version 13) the questions a sync and the grid ask all the time — photos in a stretch of time, photos without words, size and date per photo, the file's md5 — are answered from columns and indexes of their own (`taken_ms`, `embed_model`, `file_hash`), never by reading the stored documents; the upgrade fills them once, in pages, from what the phone already holds. Since 3.5 (database version 19) `libraryStats()` answers the Stats screen with six grouped queries: the words each photo was read into are `label` rows of `doc_words`, the camera model has a column of its own (`camera_model`), and `docs_camera` and `docs_place` index the camera and the place; `LibraryStats.kt` holds the result.
 - `Words.kt` — `Words.fold()`, `Words.tidy()` and `List<String>.distinctWords()`: the one place two spellings of a tag or a name are decided to be the same word. Everything that saves tags or people goes through it.
 - `FaceStore.kt` — the faces of every photo read: frames, fingerprints, the names the owner gave and the faces refused for a person; they travel to the index as `faces_json`.
-- `SearchCache.kt` — one handle for the whole app, `SearchCache.of(context)`: a SQLite table of answers the index already gave, keyed by the request itself and reused for as many seconds as the owner chose (`AppPrefs.cacheSeconds`). Only the reads in `SearchRepository` go through it; writes, the schema checks and the one-off read of the index into the phone's copy never do. See [the search cache](https://opensolr.com/opensolr-photos-docs/search#search-cache).
+- `SearchCache.kt` — one handle for the whole app, `SearchCache.of(context)`: a SQLite table of answers the index already gave, keyed by the request itself and reused for as many seconds as the owner chose (`AppPrefs.cacheSeconds`). Only the reads in `SearchRepository` go through it; writes, the schema checks and the one-off read of the index into the phone's copy never do. See [the search cache](https://opensolr.com/opensolr-photos-docs/search-cache).
 
 ### `net/` — talking to Opensolr
 
@@ -80,7 +80,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 
 ### `index/` — the phone's index
 
-- `IndexManager.kt` — the index name, finding it, offering the indexes of other phones for re-use (`NEEDS_CHOICE`), creating it in the region the platform flags as nearest, uploading the configuration, and re-reading its password. The rule “only create when certainly missing” lives here.
+- `IndexManager.kt` — the index name, finding the account's index whichever phone made it, creating it in the region the platform flags as nearest, uploading the configuration, and re-reading its password. The rule “only create when certainly missing” lives here.
 
 ### `auth/` — signing in
 
@@ -93,7 +93,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - `SyncWorker.kt` — runs the engine as a background job with a progress notification, and makes sure only one runs at a time.
 - `Resyncing.kt` — the photos asked to be read again and not answered yet: the saved set (`AppPrefs.resyncIds`) and the same set as a flow the grid draws its sync marks from. `ask()` adds, `done()` takes out what was answered, batch by batch. *Re-sync*, a wording reset and a photo written over in the editor all ask through it.
 - `FaceWorker.kt` — names the newest faces from the people known so far after each sync, and, on request, reads the faces of every photo once (`SCAN_ALL`), in short runs, pausing under 10% battery.
-- `SyncScheduler.kt` — starts a sync now, sets the weekly or monthly schedule, and exposes the live status the screens show.
+- `SyncScheduler.kt` — starts a sync now, sets the daily, weekly or monthly schedule, and exposes the live status the screens show.
 - `Notifier.kt`, `RunBoard.kt`, `RunNotice.kt` — every notification the app posts. All the work the app does by itself is on one: the step, the file in hand, and why it waits or stopped.
 - `PlanWatch.kt` — the warnings at 90% and at a plan limit, each posted once.
 
@@ -120,7 +120,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - `map/PhotoClusterOverlay.kt` — groups the map's photos into thumbnail markers.
 - `Components.kt` — the shared building blocks: buttons, notices, labelled rows, usage bars, headers.
 - `Bars.kt` — `clearOfNavBar()` and `clearOfStatusBar()`, the room kept for the system's bars, never less than a fixed height, since some phones tell a dialog's window there are none; `WholeScreenWindow()`, which puts a dialog's window on the whole screen, behind the camera cut-out too.
-- `Haptics.kt` — the taps the fast scroller gives back while a finger drags through the months and days.
+- `Haptics.kt`, `Motor.kt` — the short tick a touch is answered with, and the motor run by hand where it cannot play it.
 - `OutsideTap.kt` — one rule for every field with a suggestion list: a tap outside the field closes the list.
 - `Actions.kt` — things handed to other apps (open a photo, a map, a web page) and the date and number formats.
 - `theme/Theme.kt` — colours, typography and shapes, light and dark.
@@ -162,7 +162,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 
 - Typing and pressing search, or turning a filter on → `AppViewModel.search()`.
 - `SearchRepository.search()` sends a search by meaning through `OpensolrApi.photosSelect()` and everything else through `SolrClient.select()`. On a plan without vector search the query stays lexical.
-- The results and facets go into `UiState`; `SearchScreen` draws them; a tap calls `Actions.openPhoto()`.
+- The results and facets go into `UiState`; `SearchScreen` draws them; a tap opens `PhotoViewer` on the result.
 
 ### Tagging
 
@@ -185,7 +185,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 | Add an album section | `SearchRepository.albums()` (one more facet in the JSON facet request), then `AlbumsScreen.kt`. |
 | Change where something is read | `AppPrefs.ocrOnPhone` and `AppPrefs.pdfOnPhone`, their choices in `AccountScreen.kt`, and `SyncEngine.kt` where they are obeyed. The privacy texts say exactly what is sent: change them with it, in every language. |
 | Add a duplicates stop | The key on Opensolr's side, a `*_hash` field name in `SearchRepository`'s duplicate fields, and the slider in `SearchScreen.kt`. |
-| Change how search ranks | The `lex` and `vec` parameters in `SearchRepository`. |
+| Change how search ranks | `QF`, `MM_LEVELS` and the `{!hybrid}` line in `SearchRepository.queryParams()`. |
 | Add a screen | A new value in `Screen`, a composable in `ui/screens/`, a branch in `AppRoot.kt`, and the actions in `AppViewModel`. |
 | Remember a new setting | A property in `AppPrefs`, its default in `UiState`, and the control on the screen. |
 | Call a new Opensolr endpoint | A function in `OpensolrApi`, any new refusal in `Errors.kt`, and a row in `docs/how-it-works.md`. |

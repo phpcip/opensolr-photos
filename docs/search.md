@@ -41,8 +41,8 @@ Each thumbnail can carry small marks in its top-right corner: a pin when the pho
 someone is named on it, a tag when you tagged it, a cloud when the file is only in your backup, the length of a
 clip, and for a PDF its number of pages or, in a search, the pages found.
 
-The search box is not on screen until it is asked for: the magnifier opens one compact line with the
-filters button on it, and tapping the magnifier again puts it away and clears the query. A query that is in
+The search box is not on screen until it is asked for: the magnifier opens one compact line with a
+button for the search operators on it, and tapping the magnifier again puts it away and clears the query. A query that is in
 force keeps the line on screen by itself (`searchOpen || state.query.isNotBlank()`), so coming back from
 Stats, duplicates or similar photos shows the words the results answer to instead of only remembering them.
 
@@ -56,11 +56,10 @@ its days, *Saturday 5*, *Friday 4*. Every month is spelled out by its days, even
 in it.
 
 A bar down the right edge (`FastScroller`) drags the grid: one movement crosses years, with the year and,
-under it, the month shown in a badge lifted clear of the thumb. Crossing a heading gives haptic feedback —
-the heavier constant for a year, the lighter one for a month — played through the view (`Haptics.tick`),
-which needs no VIBRATE permission and obeys the phone's own haptics setting. Days go by in silence: a long
-library would buzz without stopping. Its visuals fade when the grid stops, but the strip stays touchable:
-gated on the same animation there would be nothing to grab from a standing start.
+under it, the month shown in a badge lifted clear of the thumb. Every day, month and year passed gives the
+same short tick, at most one every 115 ms, so a quick drag does not buzz without stopping. A slow finger moves the
+list less than the handle, to land on one day. The handle stays two seconds after the
+grid stops, then fades; only the handle answers the finger, the rest of the edge belongs to the grid.
 
 The bar is a map of the grid's **height**, not of its row count. The map is packed the
 way the grid packs — photos fill a line of as many columns as the screen holds, a heading takes a line of
@@ -307,8 +306,8 @@ parameters, so no value can change the query. Each field's facet excludes that f
 (`facet.field={!ex=year key=year}year`), so a section keeps offering all its values.
 
 The filters are a screen of their own, closed with *Done* or Back, never by a swipe. Every tap applies at
-once. Every value is listed (`facet.limit=-1`), alphabetically (years oldest first); only *Meaning* stops at
-500. A field shows its first 10 values with *Show all (N)*; a field with more than 50 values, and *People*,
+once. Every value is listed (`facet.limit=-1`), alphabetically (years newest first); only *Meaning* stops at
+500. A field shows its first 10 values with *Show all (N)*; a field with more than 500 values, and *People*,
 get a search box over the list, and *People* an X beside each name to take it off the whole library. Every
 group carries the same heading the grid gives it, folds away with a tap, and shows a badge with how many of
 its own filters are on. All groups are folded when the screen is first opened, and
@@ -324,7 +323,7 @@ Active filters show as removable pills on one horizontally scrolling row.
 | Type (photos, videos, PDFs) | `fq` on `kind_s`; a PDF is shown once, whatever the pages that match |
 | Clip length | Bands of `duration_l`: under 10 s to over 15 min |
 | Folder | The folders you sync, each with what is below it |
-| OCR (switch) |
+| OCR (switch) | `fq=ocr_t:*` when on |
 | Tagged (switch) | `fq=custom_tags:[* TO *]` when on |
 | Has people (switch) | `fq=persons_t:*` when on |
 | People | `fq={!terms f=persons_ss tag=persons_ss separator=\| v=$f_persons_ss}`: the names, each whole, from the `persons_ss` string field (`persons_t` is analysed text and stays for search) |
@@ -370,21 +369,20 @@ tap away.
 Pages of 60, loaded as you scroll. Thumbnails are decoded from the photos on the phone; nothing is
 downloaded to draw the grid.
 
-- **The buttons above the grid**, left to right: the AI switch (with a query), Filters, Duplicates, the red
-  *!* for photos the phone could not read (when there are some), Reload, and Expand / Collapse all. The count
+- **The buttons above the grid**, left to right: the AI switch (with a query), the grouping, Filters, Similar photos, the red
+  *!* for photos the phone could not read (when there are some), Reload, the album link of what is shown (with a
+  backup set, after a search or a filter), and Expand / Collapse all. The count
   beside them is compact (`Actions.formatCompact`: 842, 1.2K), and while selecting it reads ✓ and the number.
 - **Tap** opens the photo full screen inside the app (`PhotoViewer`), at its own size rather than from the
   thumbnail. It is a `HorizontalPager` over the hits themselves, so a swipe left or right walks the result
   set in its own order — the whole reason it exists: the gallery knows nothing about your search, so
   swiping there walks the camera roll. Nearing the end of what is loaded asks for the next page, so the
   swipe runs as far as the results do. Inside it: a tap shows every action of the photo as a row of icons
-  (*Tags, people and words*, *Open in gallery*, *Similar photos*, *Share* — originals or 1024 px copies —,
-  *Show on map* and *Photos nearby* with a GPS position, *Faces*, *Delete*), a swipe up opens
-  the details, which carry no buttons — the people first, as chips, then *My tags (Albums)*, then what the
-  photo shows as plain text, then the rest of what is known about the file — a swipe down returns to the
-  grid — drawn over it, so its scroll position is never disturbed. *Gallery* is `ACTION_VIEW` on the photo's
-  MediaStore URI with read permission granted; if the stored id went stale the app finds the photo again by
-  its path, and if it is gone from the phone it says so and the next Re-Sync removes it from the index.
+  (*Faces*, *Tags, people and words*, *Edit*, *Wallpaper*, *Similar photos*, *Share* — originals or 1024 px copies —,
+  *Show on map* and *Photos nearby* with a GPS position, *Delete*), a swipe up opens
+  the details — what is known about the file, where it is kept, the place, the people and *My tags (Albums)* as
+  chips, then what the photo shows and the text printed in it — a swipe down returns to the
+  grid — drawn over it, so its scroll position is never disturbed.
   - **Zoom**: at full resolution once magnified (the sharp layer is decoded from the original), pinch with no
     ceiling, magnifying about the point between the fingers, double tap to magnify
     on the point touched and again to come back, one finger to move a magnified photo about (held inside
@@ -405,14 +403,14 @@ downloaded to draw the grid.
   onwards, so neither the grid's scrolling nor the photo underneath sees the drag; nothing is consumed
   before the press is recognised, so an ordinary tap and an ordinary scroll are untouched. The action is
   still declared in the photo's semantics, for the accessibility services. The bar at the bottom
-  works on the ticked photos: **Tag**, **Share**, **Delete**, and **Re-sync N** to have them read again by
-  Opensolr. That is also how photos indexed earlier get the longer descriptions of today. Each photo asked for
+  works on the ticked photos: **Tag**, **Share**, **PDF**, **Move** when the backup holds them all, **Delete**, and
+  **Re-sync N** to have them read again by Opensolr. That is also how photos indexed earlier get the longer descriptions of today. Each photo asked for
   carries the sync mark in its corner, the one a new photo has, until its own answer comes, then shows its new words
   at once. Only photos whose full file is on this phone are read again here ([sync](sync.md)).
-- **A tap you can feel** answers picking photos, crossing a year or a month on the scroll bar, a filter going
-  on (firmer) or off (lighter), *Done*, and the next page arriving. `Haptics.tick` plays it through the view
-  (`performHapticFeedback`), so it needs no VIBRATE permission and obeys the phone's own setting; one switch
-  in Me gates every call site.
+- **A tap you can feel** answers picking photos, crossing a day, a month or a year on the scroll bar, a filter going
+  on or off, a button. It is the same short tick everywhere, played through the view (`performHapticFeedback`), which
+  obeys the phone's own setting; on a motor that cannot play it, as in most tablets, `Motor` runs the motor for a
+  moment instead. One switch in Me gates every call site.
 - **Reload**: swipe down on the grid, tap the reload icon next to the count, or come back from another
   screen; the results are read again. The swipe and the icon are asked for by hand
   (`AppViewModel.forceRefresh`), so they empty the [search cache](#search-cache) first and always reach
@@ -435,11 +433,12 @@ them back. If that delete fails, the next sync removes them anyway.
 
 ## Editing tags and words
 
-*Edit* in the details sheet (`EditSheet.kt`, `EditRepository.kt`) opens the editor at full height:
+*Tags, people and words* under a photo, or a tap on a tag or a name in its details (`EditSheet.kt`,
+`EditRepository.kt`), opens the editor at full height:
 
 - **People**: the names on the photo, each removable with a tap; a name is added only by naming a face.
 - **My tags**: one per entry (commas split), removed with a tap. Stored in `custom_tags`; `custom_tags_text`
-  is its tokenised copy, first in `qf` with boost 5.
+  is its tokenised copy, in `qf` with boost 2.
 - **Tag suggestions**: focusing the tag field lists suggestions under it. With nothing typed, the 5 most
   used of your tags and the 5 most used labels of your photos; while typing (after a 250 ms pause), up to 8 tags and 5
   words that contain the text anywhere, in any case. They are counted on the phone, from its copy of the

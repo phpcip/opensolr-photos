@@ -16,7 +16,7 @@ The account's API key changed or the account is not active. Sign in again; your 
 ## Setup
 
 **"Your Opensolr plan cannot hold another index."**
-Every phone uses one index. Remove an index you no longer use in the Opensolr control panel (or pick a
+All your phones share one index, and the account has no room for it. Remove an index you no longer use in the Opensolr control panel (or pick a
 larger plan on [opensolr.com/pricing](https://opensolr.com/pricing)), then tap **Try again**.
 
 **"An index named photos_…__dense already exists in another Opensolr account."**
@@ -99,7 +99,7 @@ it, as long as it is the same file, checked by its md5.
 The index is over a limit of the plan and Opensolr closes it until it is back under.
 [Upgrade](https://opensolr.com/pricing), or wait for the monthly bandwidth reset.
 
-**"Your photo index was emptied."**
+**"Index recreated."**
 The phone's index had disappeared from the account and was created again. It is refilled automatically from
 the copy the phone holds of every document in the index. Photos read before do not use AI requests again:
 the file is recognised by its md5 and the words and printed text already read out of it are put back as
@@ -108,7 +108,8 @@ they were.
 **"Your index will be reset."**
 This version of the app comes with a new index configuration. **Reset and re-sync** empties the index,
 uploads the new configuration and fills the index again from the copy on this phone: no photo is sent again,
-no AI requests are used, and your tags, people and words are kept. **Later** leaves the index as it is, but
+only the search vectors are made again, which counts toward your plan's AI requests, and your tags, people and words
+are kept. **Later** leaves the index as it is, but
 syncing waits until you agree.
 
 **Some photos are counted as skipped.**
@@ -142,8 +143,8 @@ their files. Your tags, names and wording are kept. Reading them again counts as
 **A filter group looks missing.**
 Every filter group is folded when you open the Filters screen, and each one remembers whether you left it
 open. The badge on a heading counts how many filters are on inside that group. **Camera make** was removed
-on purpose: the model already reads "Nikon Z6". A group with more than 50 values shows a small search field
-instead of its values: tap it for the 50 most frequent, or type to find the rest.
+on purpose: the model already reads "Nikon Z6". A group with more than 500 values has a search field
+above its list: type to find one.
 
 **A photo I edited in the gallery no longer shows up in the same search.**
 Expected. An edit saved as a copy is a new file, so a new photo to the app (its id is the md5 of its path),
@@ -152,13 +153,13 @@ original's document in your index. A filter or a crop can also change what the p
 read as, so a kiss in the woods may still be found by "kiss" and no longer by "woods". Search for what the
 edited photo shows, or tag it again. An edit that overwrites the original keeps your own words.
 
-**A photo's details show no *Map* and no *Nearby*, or the location filter has nothing in it.**
+**There is no *Show on map* and no *Photos nearby* under a photo, or the location filter has nothing in it.**
 The photo has no GPS data, or photo-location access was not allowed when it was indexed. Allow it in
 Android settings → Apps → Opensolr Photos → Permissions. Photos indexed from then on carry their place;
 photos already indexed keep the details they were read with.
 
-**"This photo is no longer on your phone."**
-It was deleted or moved. The next Re-Sync removes it from the index.
+**"These photos are no longer on your phone."**
+They were deleted or moved. The next Re-Sync removes them from the index.
 
 **Newly synced photos do not show up in a typed search yet.**
 The index makes new photos searchable within about 10 seconds. Browsing does not wait for that, because it
@@ -174,7 +175,7 @@ actually writes. Your own edits, the photos you delete and every finished sync c
 away, and **Clear cache**, in the same place, throws away everything. See
 [the search cache](search.md#search-cache).
 
-**"No duplicates of this kind in your index."**
+**"No similar photos of this kind in your index."**
 No two photos share the key of this slider stop. Move the slider to a looser stop, such as *Same first 2
 words, same camera*. See [duplicates](duplicates.md).
 

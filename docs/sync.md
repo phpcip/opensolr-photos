@@ -26,7 +26,8 @@ that copy, on the phone, and a first sync compares against an empty copy, so eve
    the index holds, the plan). Before 2.5, a library of 10,000 photos cost about 21 requests and about 1.8 MB on
    every single sync, only to find that nothing had changed.
 4. **Delete** every id that is in the phone's copy but not on the phone's storage, 500 per request; the
-   copy loses them with the index. When more than half of the indexed photos are missing at once, that is a
+   copy loses them with the index. Only files this phone once had, and not what your backup holds: that stays in the
+   index and comes back from there. When more than half of the indexed photos are missing at once, that is a
    phone that cannot see them, not an owner who deleted them: nothing is removed, the Sync screen says
    *N indexed photos are not on this phone any more. Nothing was removed from the index.* and offers
    *Remove the N missing photos from the index*. Photos of a folder taken out of the choice stay in the index,
@@ -135,18 +136,15 @@ Consequences worth knowing:
   configuration, and fills the index back **from the phone's copy** (`restoreFromClone`): no photo is sent
   again and nothing is read from the pictures. Newer: `update_app`, the index is left alone. Raise both version numbers whenever anything in
   `solr/conf` changes.
-- **Not found, this phone never had one, and the account holds photo indexes of other phones:**
-  `Outcome.NEEDS_CHOICE`. The app asks *Re-use one of these indexes from your Opensolr account?* with the
-  phones' names (`device_name` from `get_index_list`, sent at `create_index` as maker + model + the phone's
-  own name) and when each was last synced; the pick is stored in `AppPrefs.chosenIndexName` and used from
-  then on, or *No, start a new index* stores the phone's own name and creates it. The name is never derived again once chosen.
+  The index of the account is taken whichever phone made it (`IndexManager.ensure()`, the name kept in
+  `AppPrefs.chosenIndexName`): every phone of the account uses the same one, and nothing is asked.
 - **Not found, and this phone never had one:** first setup, silent. `vector_regions` is called with
   `nearest=1&min_solr=9.6`: the platform flags the region nearest to the address the phone connects from,
   among those running Solr 9.6 or newer, and the platform's default region when the place cannot be told.
   The app takes the flagged one (or, from a platform that does not flag one, the first region on 9.6 or
   newer), creates the index and uploads the configuration. No region name is in the app.
 - **Not found, but this phone had one** (deleted from the control panel, removed as unused, anything):
-  created again the same way; the Sync screen says the index was emptied and is being filled again.
+  created again the same way and filled from the phone's copy; the Sync screen says *Index recreated*.
 
 An index is only ever created after the account's index list was **read successfully** and did not contain
 it. A network error, a server error or a refused key never lead to a create; they end the run, and the next
@@ -213,7 +211,7 @@ count.
 |---|---|
 | The phone cannot open a photo | Skips it, remembers it with its file size (`PhotoCache.skipped`) and does not try it again until the file changes or it is picked for *Re-sync*; the Photos screen lists it under the red *could not be read* icon. A picture that opens but cannot be decoded is indexed by its facts only |
 | The server refuses a photo | Skips that photo, counts it as skipped, continues; tried again at the next sync |
-| Rate limit (per minute or per hour) | Waits as long as the server says, retries up to six times |
+| Rate limit (per minute or per hour) | Stops what it has not sent yet and starts again by itself a little later |
 | Monthly AI requests used up | Carries on: from the first refused request, photos are written without a description and without vectors (`quotaHit`) and so without `clip_model`; the phone finds them again in its own copy of the index (`PhotoCache.docsWithoutWords`) and puts them into the first sync after the allowance is back. A photo that had already been read keeps its printed text and its words, matched to the file by md5. The report says how many, with a notification |
 | Index over its disk space or bandwidth (HTTP 403) | Stops, with a notification that opens your Opensolr account |
 | No vector search on the plan | Opensolr reads nothing in the pictures: the small copy only carries the date, the camera and the position, and is deleted. The printed text and the pages of PDFs are read on the phone. Photos are indexed by date, camera, place, file name, that text and your own words, and search is lexical. A photo read on an earlier plan keeps its printed text and its words, matched to the file by md5 |
