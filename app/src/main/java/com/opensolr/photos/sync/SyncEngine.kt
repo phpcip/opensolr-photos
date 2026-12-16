@@ -483,6 +483,35 @@ class SyncEngine(private val context: Context) {
             val textDoor = kotlinx.coroutines.sync.Mutex()
             var onWay: kotlinx.coroutines.CoroutineScope? = null
             suspend fun progress(phase: String, file: String = "") = said.withLock { onProgress(Progress(phase, added + failed, maxOf(total, expected), file)) }
+            // what Opensolr answered for photos and pages goes into the clone, each with its document
+            suspend fun keep(results: List<Pair<LocalPhoto, com.opensolr.photos.net.IngestResult?>>, placed: Set<String>) = books.withLock {
+                val stored = ArrayList<String>(results.size)
+                cache.inTransaction {
+                    results.forEach { (photo, result) ->
+                        if (result == null) {
+                            failed++
+                            return@forEach
+                        }
+                        added++
+                        stored += photo.id
+                        cache.clearSkipped(photo.id)
+
+                        result.doc?.let { edits.storeDoc(photo.id, it, ownPlace = true) }
+                        cache.clearActions(listOf(photo.id))
+
+                        if (photo.id in placed) cache.markPlacesSynced(listOf(photo.id))
+                        cache.removeIncoming(listOf(photo.id))
+                        if (result.words) {
+                            cache.clearWordRetry(photo.id)
+                        } else {
+                            withoutWords++
+                            if (aiAvailable) cache.noteWordsMissing(photo.id, System.currentTimeMillis())
+                        }
+                    }
+                }
+                // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
+                cache.addSeen(stored)
+            }
             suspend fun ingest(all: List<LocalPhoto>) {
                 val started = System.currentTimeMillis()
                 // the very same file may have reached another phone too, and been indexed there a moment ago:
@@ -542,7 +571,8 @@ class SyncEngine(private val context: Context) {
                     // a page of a document is not a photo of people: no faces are looked for in it
                     // the printed text, read here from the picture itself when the owner chose so; the server then reads it no more
                     // on every plan: only the reading made by Opensolr depends on the plan
-                    val ocrPhone = prefs.ocrOnPhone && !read.noRead && read.upright != null
+                    // a plan without AI has nothing read by Opensolr: there it stays with the phone
+                    val ocrPhone = (prefs.ocrOnPhone || !vectorAllowed) && !read.noRead && read.upright != null
                     // a page that carries its own text is not read from its picture: the text is taken as written
                     val written = if (photo.kind == com.opensolr.photos.media.Kind.PDF && !read.noRead) com.opensolr.photos.media.PdfPages.text(context, photo.uri, photo.page) else null
                     val ocrText = if (written != null) written else if (ocrPhone) try { textDoor.withLock { textReader().read(read.upright!!) } } catch (e: CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("SyncEngine", "text not read", e); null } else null
@@ -582,36 +612,7 @@ class SyncEngine(private val context: Context) {
                             null
                         }
                         val answered = System.currentTimeMillis()
-                        if (results != null) books.withLock {
-                          val r = results
-                          val stored = ArrayList<String>(items.size)
-                          cache.inTransaction {
-                            items.forEachIndexed { k, item ->
-                                val result = r.getOrNull(k)
-                                if (result == null) {
-                                    failed++
-                                } else {
-                                    added++
-                                    stored += item.photo.id
-                                    cache.clearSkipped(item.photo.id)
-
-                                    result.doc?.let { edits.storeDoc(item.photo.id, it, ownPlace = true) }
-                                    cache.clearActions(listOf(item.photo.id))
-
-                                    if (item.photo.id in placed) cache.markPlacesSynced(listOf(item.photo.id))
-                                    cache.removeIncoming(listOf(item.photo.id))
-                                    if (result.words) {
-                                        cache.clearWordRetry(item.photo.id)
-                                    } else {
-                                        withoutWords++
-                                        if (aiAvailable) cache.noteWordsMissing(item.photo.id, System.currentTimeMillis())
-                                    }
-                                }
-                            }
-                          }
-                          // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
-                          cache.addSeen(stored)
-                        }
+                        if (results != null) keep(items.mapIndexed { k, item -> item.photo to results.getOrNull(k) }, placed.keys)
                         android.util.Log.i("OpensolrSync", "batch of ${items.size}: read ${readIn} ms, sent and answered ${answered - asked} ms, kept ${System.currentTimeMillis() - answered} ms")
 
                     }
@@ -620,6 +621,109 @@ class SyncEngine(private val context: Context) {
                 if (scope == null) { try { send() } finally { sending.release() } }
                 else scope.launch(Quiet.io) { try { send() } finally { sending.release() } }
             }
+            // PDFs go whole: no page is drawn or read here, the file is read from the disk into the request once
+            val pdfMax = limits?.pdfMaxBytes ?: 0L
+            fun goesWhole(photo: LocalPhoto) = photo.kind == com.opensolr.photos.media.Kind.PDF && photo.parentId != null &&
+                !prefs.pdfOnPhone && vectorAllowed && photo.sizeBytes in 1..pdfMax
+            val whole = LinkedHashMap<String, ArrayList<LocalPhoto>>()
+
+            /** One request of up to ten files; the pages Opensolr could not read are read here, as they are with PDFs kept on the phone. */
+            suspend fun sendWhole(files: List<List<LocalPhoto>>): List<LocalPhoto> {
+                var left = files
+                var here = ArrayList<LocalPhoto>()
+                repeat(PDF_ROUNDS) {
+                    if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+                    val pages = HashMap<String, LinkedHashMap<String, LocalPhoto>>()
+                    val items = left.mapNotNull { all ->
+                        // another phone may have had the very same file indexed a moment ago
+                        val taken = takeFromIndex(solr, all)
+                        cache.addSeen(taken)
+                        val mine = all.filter { it.id !in taken }
+                        val first = mine.firstOrNull() ?: return@mapNotNull null
+                        val parent = first.parentId!!
+                        val bytes = runCatching { context.contentResolver.openFileDescriptor(first.uri, "r")?.use { it.statSize } }.getOrNull() ?: -1L
+                        if (bytes !in 1..pdfMax) { here += mine; return@mapNotNull null }
+                        pages[parent] = mine.associateByTo(LinkedHashMap()) { it.id }
+                        val words = HashMap<Int, com.opensolr.photos.net.PageWords>()
+                        mine.forEach { page ->
+                            val own = cache.getEdits(page.id)
+                            val reset = own?.meaning == "" || page.id in wordingReset
+                            if (own != null || reset) words[page.page] = com.opensolr.photos.net.PageWords(
+                                own?.tags, own?.persons, own?.meaning?.ifEmpty { null }, reset,
+                                ownerTags = own != null, ownerPersons = own?.persons != null, ownerMeaning = !own?.meaning.isNullOrEmpty(),
+                            )
+                        }
+                        com.opensolr.photos.net.PdfItem(
+                            first, parent, weighed[first.id] ?: PhotoReader.fileMd5(context, first), bytes, mine.map { it.page }, words,
+                        ) { context.contentResolver.openInputStream(first.uri) ?: throw java.io.IOException("the file is gone") }
+                    }
+                    if (items.isEmpty()) return here
+                    progress(phase, items[0].file.fileName)
+                    val asked = System.currentTimeMillis()
+                    var answered = 0
+                    try {
+                        retrying {
+                            api.photosPdfs(session, connection.indexName, items, onPages = { item, results ->
+                                val waiting = pages[item.parentId] ?: HashMap()
+                                val got = results.mapNotNull { r -> r?.doc?.optString("id")?.let { id -> waiting.remove(id)?.let { it to r } } }
+                                answered += got.size
+                                keep(got, emptySet())
+                                progress(phase, item.file.fileName)
+                                if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+                            }, onRefused = { item, why ->
+                                android.util.Log.w("OpensolrSync", "a PDF of ${item.wanted.size} pages was not read there: $why")
+                                here += pages.remove(item.parentId)?.values.orEmpty()
+                            })
+                        }
+                    } catch (e: PhotoRejectedException) {
+                        here += pages.values.flatMap { it.values }
+                        return here
+                    } catch (e: ServiceException) {
+                        // cut short: the pages already answered are kept, the rest is asked again
+                    } catch (e: java.io.IOException) {
+                        if (answered == 0) throw e
+                    }
+                    android.util.Log.i("OpensolrSync", "${items.size} PDFs sent whole: $answered pages in ${System.currentTimeMillis() - asked} ms")
+                    left = pages.values.map { it.values.toList() }.filter { it.isNotEmpty() }
+                    if (left.isEmpty()) return here
+                    if (answered == 0) { here += left.flatten(); return here }
+                }
+                here += left.flatten()
+                return here
+            }
+
+            suspend fun sendWholePdfs() {
+                if (whole.isEmpty()) return
+                if (batteryPercent() < BATTERY_PAUSE_PERCENT) throw LowBatteryException((maxOf(expected, total) - added).coerceAtLeast(0))
+                // ten files a request at most, the light ones together and a heavy one by itself
+                val requests = ArrayList<ArrayList<List<LocalPhoto>>>()
+                var bytes = 0L
+                var pages = 0
+                // a few files are shared out over the requests that go at once; many fill each one
+                val fill = (whole.values.sumOf { it.size } / SEND_LANES + 1).coerceIn(READ_BATCH, PDF_REQUEST_PAGES)
+                whole.values.sortedBy { it[0].sizeBytes }.forEach { file ->
+                    val last = requests.lastOrNull()
+                    if (last == null || last.size >= READ_BATCH || bytes + file[0].sizeBytes > PDF_REQUEST_BYTES || pages >= fill || pages + file.size > PDF_REQUEST_PAGES) {
+                        requests += arrayListOf<List<LocalPhoto>>(file)
+                        bytes = 0L
+                        pages = 0
+                    } else last += file
+                    bytes += file[0].sizeBytes
+                    pages += file.size
+                }
+                whole.clear()
+                val scope = onWay
+                requests.forEach { files ->
+                    if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
+                    sending.acquire()
+                    suspend fun send() {
+                        val here = try { sendWhole(files) } finally { sending.release() }
+                        here.chunked(READ_BATCH).forEach { ingest(it) }
+                    }
+                    if (scope == null) send() else scope.launch(Quiet.io) { send() }
+                }
+            }
+
             suspend fun sendPendingEdits() {
                 if (edits.pendingCount() == 0) return
                 try {
@@ -635,16 +739,17 @@ class SyncEngine(private val context: Context) {
             suspend fun readNow() {
                 val waiting = (prefs.resyncIds - sent).mapNotNull { local[it] }
                 if (waiting.isEmpty()) return
-                waiting.chunked(READ_BATCH).forEach { batch ->
-                    batch.forEach { sent += it.id; total++ }
-                    ingest(batch)
-                }
+                waiting.forEach { sent += it.id; total++ }
+                waiting.filter { goesWhole(it) }.forEach { whole.getOrPut(it.parentId!!) { ArrayList() } += it }
+                waiting.filterNot { goesWhole(it) }.chunked(READ_BATCH).forEach { ingest(it) }
+                sendWholePdfs()
             }
 
             suspend fun queue(photo: LocalPhoto) {
                 if (skippedSizes[photo.id] == photo.sizeBytes) return
                 if (!sent.add(photo.id)) return
                 total++
+                if (goesWhole(photo)) { whole.getOrPut(photo.parentId!!) { ArrayList() } += photo; return }
                 pending += photo
                 if (pending.size >= READ_BATCH) {
                     val batch = pending.toList()
@@ -709,6 +814,7 @@ class SyncEngine(private val context: Context) {
                     pending.clear()
                     ingest(batch)
                 }
+                sendWholePdfs()
             }
             onWay = null
 
@@ -1485,6 +1591,11 @@ class SyncEngine(private val context: Context) {
 
         private const val READ_BATCH = 10
         private const val SEND_LANES = 3
+
+        /** What one request of whole PDFs carries at most, a single heavier file aside; and how often the pages left over are asked again. */
+        private const val PDF_REQUEST_BYTES = 32L * 1024 * 1024
+        private const val PDF_REQUEST_PAGES = 300
+        private const val PDF_ROUNDS = 4
 
         private const val QUICK_CHECK_MS = 24 * 60 * 60 * 1000L
 

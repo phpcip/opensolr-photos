@@ -4,7 +4,7 @@
     <string name="sync_videos">视频</string>
     <string name="sync_videos_text">相同文件夹中的视频。进入索引的只有首帧和详细信息；视频本身留在手机上，只有设置了存储后端时才会备份。</string>
     <string name="sync_pdfs">PDF 文件</string>
-    <string name="sync_pdfs_text">相同文件夹中的 PDF，逐页处理：每一页都是一条结果，并读取其文字。文件留在手机上。</string>
+    <string name="sync_pdfs_text">相同文件夹中的 PDF，逐页处理：每一页都是一条结果，并读取其文字。在“设置”的“数据处理”中选择读取位置。</string>
     <string name="sync_pdfs_access_title">允许访问 PDF</string>
     <string name="sync_pdfs_access_text">Android 只让应用看到自己的 PDF。要索引其他应用保存在 Download 或 WhatsApp 中的 PDF，请允许访问所有文件。应用只读取你同步的文件夹中的 PDF。</string>
     <string name="sync_pdfs_access_allow">允许访问所有文件</string>

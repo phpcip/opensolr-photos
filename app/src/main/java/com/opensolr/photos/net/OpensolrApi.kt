@@ -15,7 +15,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
+import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.crypto.Mac
@@ -34,6 +37,18 @@ data class IngestItem(
     val noRead: Boolean = false,
     /** The printed text was read on this phone ([ocrText], "" when there was none): the server does not read it again. */
     val ocrPhone: Boolean = false, val ocrText: String = "",
+)
+
+/** What the owner put on a page by hand, as [IngestItem] carries it for a photo. */
+data class PageWords(
+    val tags: List<String>?, val persons: List<String>?, val meaning: String?, val resetWording: Boolean,
+    val ownerTags: Boolean, val ownerPersons: Boolean, val ownerMeaning: Boolean,
+)
+
+/** A PDF sent whole, to be drawn and read by Opensolr: any of its pages carries the file's facts, [wanted] are the pages to read. */
+class PdfItem(
+    val file: com.opensolr.photos.media.LocalPhoto, val parentId: String, val fileHash: String?, val bytes: Long,
+    val wanted: List<Int>, val words: Map<Int, PageWords>, val open: () -> java.io.InputStream,
 )
 
 data class WordsItem(
@@ -483,6 +498,86 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         }
     }
 
+    /**
+     * Up to 10 PDFs, each read from the disk straight into the request. Opensolr answers ten pages at a time, as they
+     * are done: [onPages] gets them, [onRefused] a file it could not read (and why). Returns when the last one is answered.
+     */
+    suspend fun photosPdfs(
+        session: Session, name: String, items: List<PdfItem>,
+        onPages: suspend (PdfItem, List<IngestResult?>) -> Unit, onRefused: suspend (PdfItem, String) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        val about = JSONArray()
+        items.forEachIndexed { k, item ->
+            val p = item.file
+            about.put(JSONObject().apply {
+                put("part", "pdf$k")
+                put("parent_id", item.parentId)
+                put("path", p.absolutePath)
+                put("folder", p.folder)
+                put("file_name", p.fileName)
+                put("media_id", p.mediaId)
+                put("size_bytes", p.sizeBytes)
+                if (p.modifiedSec > 0) put("modified_at", isoUtc(p.modifiedSec * 1000L))
+                item.fileHash?.let { put("file_hash", it) }
+                put("pages", p.pages)
+                put("wanted", JSONArray(item.wanted))
+                if (item.words.isNotEmpty()) put("own", JSONObject().apply {
+                    item.words.forEach { (n, w) ->
+                        put(n.toString(), JSONObject().apply {
+                            w.tags?.let { put("tags", JSONArray(it)) }
+                            w.persons?.let { put("persons", JSONArray(it)) }
+                            w.meaning?.let { put("meaning", it) }
+                            if (w.ownerTags) put("owner_tags", true)
+                            if (w.ownerPersons) put("owner_persons", true)
+                            if (w.ownerMeaning) put("owner_meaning", true)
+                            if (w.resetWording) put("meaning_reset", true)
+                        })
+                    }
+                })
+            })
+        }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("email", session.email)
+            .addFormDataPart("api_key", session.apiKey)
+            .addFormDataPart("index_name", name)
+            .addFormDataPart("top_k", "12")
+            .addFormDataPart("pdfs", about.toString())
+        items.forEachIndexed { k, item ->
+            body.addFormDataPart("pdf$k", "$k.pdf", object : RequestBody() {
+                override fun contentType() = PDF
+                override fun contentLength() = item.bytes
+                override fun writeTo(sink: BufferedSink) { item.open().source().use { sink.writeAll(it) } }
+            })
+        }
+        val byParent = items.associateBy { it.parentId }
+        http.newCall(Request.Builder().url(AI + "photos_pdfs").post(body.build()).build()).execute().use { response ->
+            if (response.code != 200) {
+                val text = response.body?.string().orEmpty()
+                classify(response.code, text, response.header("Retry-After"))
+                if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_photos_refused, platformMessage(text)))
+                throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
+            }
+            val lines = response.body?.source() ?: throw ServiceException("The Opensolr AI service answered without results")
+            while (true) {
+                val line = lines.readUtf8Line() ?: throw ServiceException("The Opensolr AI service stopped before the last page")
+                if (line.isBlank()) continue
+                val json = parseObject(line)
+                if (json.optBoolean("done")) break
+                val item = byParent[json.optString("parent_id")]
+                if (item == null) {
+                    classify(200, line, null)
+                    throw ServiceException(platformMessage(line))
+                }
+                val results = json.optJSONArray("results")
+                if (results == null) onRefused(item, json.optString("error"))
+                else onPages(item, (0 until results.length()).map { i ->
+                    val one = results.optJSONObject(i) ?: return@map null
+                    if (one.optBoolean("status")) IngestResult(one.optBoolean("words"), one.optBoolean("place"), one) else null
+                })
+            }
+        }
+    }
+
     /** Whole documents of the local clone written back into the emptied index; true for each that was written. */
     suspend fun photosRestore(session: Session, name: String, docs: List<String>): List<Boolean> = withContext(Dispatchers.IO) {
         val list = JSONArray()
@@ -720,5 +815,6 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         const val MIN_SOLR = "9.6"
         const val AI = "https://api.opensolr.com/solr_manager/api/"
         private val JSON = "application/json; charset=utf-8".toMediaType()
+        private val PDF = "application/pdf".toMediaType()
     }
 }

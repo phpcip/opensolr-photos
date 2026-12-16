@@ -4,7 +4,7 @@
     <string name="sync_videos">Clipuri</string>
     <string name="sync_videos_text">Clipurile din aceleași foldere. În index ajung doar primul lor cadru și detaliile; clipul rămâne pe telefon și intră în backup doar dacă ai un backend de stocare.</string>
     <string name="sync_pdfs">Fișiere PDF</string>
-    <string name="sync_pdfs_text">PDF-urile din aceleași foldere, pagină cu pagină: fiecare pagină devine un rezultat, cu textul ei citit. Fișierul rămâne pe telefon.</string>
+    <string name="sync_pdfs_text">PDF-urile din aceleași foldere, pagină cu pagină: fiecare pagină devine un rezultat, cu textul ei citit. Unde sunt citite alegi în Setări, Procesarea datelor.</string>
     <string name="sync_pdfs_access_title">Permite accesul la PDF-uri</string>
     <string name="sync_pdfs_access_text">Android îi arată unei aplicații doar PDF-urile ei. Ca să le indexezi pe cele salvate de alte aplicații, în Download sau WhatsApp, permite accesul la toate fișierele. Aplicația citește doar PDF-urile din folderele sincronizate.</string>
     <string name="sync_pdfs_access_allow">Permite accesul la toate fișierele</string>

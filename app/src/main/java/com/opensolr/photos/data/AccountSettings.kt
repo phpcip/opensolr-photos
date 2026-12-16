@@ -49,6 +49,7 @@ object AccountSettings {
         "pdf_max_pages" to Kind.Int_,
         "use_mobile_data" to Kind.Bool,
         "ocr_on_phone" to Kind.Bool,
+        "pdf_on_phone" to Kind.Bool,
         "scan_zoom" to Kind.Float_,
     )
     private const val AUTO_PLACE_KEY = "auto_place_on_since"

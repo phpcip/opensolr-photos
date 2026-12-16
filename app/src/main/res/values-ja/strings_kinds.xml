@@ -4,7 +4,7 @@
     <string name="sync_videos">動画</string>
     <string name="sync_videos_text">同じフォルダーの動画です。インデックスに入るのは最初のフレームと詳細だけです。動画は端末に残り、ストレージのバックエンドがある場合だけバックアップされます。</string>
     <string name="sync_pdfs">PDF ファイル</string>
-    <string name="sync_pdfs_text">同じフォルダーの PDF をページごとに扱います。各ページが検索結果になり、文字も読み取られます。ファイルは端末に残ります。</string>
+    <string name="sync_pdfs_text">同じフォルダーの PDF をページごとに扱います。各ページが検索結果になり、文字も読み取られます。読み取る場所は「設定」の「データ処理」で選べます。</string>
     <string name="sync_pdfs_access_title">PDF へのアクセスを許可</string>
     <string name="sync_pdfs_access_text">Android はアプリに自分の PDF しか見せません。Download や WhatsApp など、他のアプリが保存した PDF をインデックスに入れるには、すべてのファイルへのアクセスを許可してください。読み取るのは同期中のフォルダーの PDF だけです。</string>
     <string name="sync_pdfs_access_allow">すべてのファイルへのアクセスを許可</string>

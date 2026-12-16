@@ -6,4 +6,9 @@
     <string name="ocr_on_server">Bei Opensolr</string>
     <string name="ocr_on_phone_text">Hier gelesen, aus dem Foto selbst, bevor es gesendet wird: Kleingedrucktes wird so am besten gelesen. Der Sync dauert auf langsameren Telefonen etwas länger. Bereits indexierte Fotos behalten ihren Text.</string>
     <string name="ocr_on_server_text">Von Opensolr aus der kleineren Kopie gelesen, die das Telefon sendet: Der Sync belastet das Telefon weniger, Kleingedrucktes wird schlechter gelesen. Bereits indexierte Fotos behalten ihren Text.</string>
+    <string name="dp_zone">Datenverarbeitung</string>
+    <string name="dp_pdf_text">Jede Seite eines PDFs ist ein eigenes Ergebnis: Sie wird gezeichnet, ihr Text gelesen, und beides kommt in Ihren Index.</string>
+    <string name="dp_pdf_on_server_text">Jedes PDF wird einmal gesendet, so wie es ist, und Opensolr liest seine Seiten: den Text in der Datei und den Text gescannter Seiten. Die Datei wird dort gleich danach gelöscht. Am wenigsten Arbeit und am wenigsten Anfragen für das Telefon.</string>
+    <string name="dp_pdf_on_phone_text">Die Seiten werden hier gezeichnet und gelesen, gesendet werden nur ein kleines Bild und der Text jeder Seite: Die Datei verlässt das Telefon nie. Mehr Arbeit für das Telefon und mehr Anfragen.</string>
+    <string name="dp_plan_text">Bei einem Plan ohne KI und bei PDFs über der Dateigröße des Plans wird auf diesem Telefon gelesen.</string>
 </resources>

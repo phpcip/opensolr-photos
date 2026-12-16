@@ -4,7 +4,7 @@
     <string name="sync_videos">Videos</string>
     <string name="sync_videos_text">Die Videos in denselben Ordnern. In den Index gelangen nur ihr erstes Bild und ihre Details; das Video bleibt auf dem Telefon und wird nur gesichert, wenn Sie ein Speicher-Backend haben.</string>
     <string name="sync_pdfs">PDF-Dateien</string>
-    <string name="sync_pdfs_text">PDFs in denselben Ordnern, Seite für Seite: Jede Seite wird ein Ergebnis, ihr Text wird gelesen. Die Datei bleibt auf dem Telefon.</string>
+    <string name="sync_pdfs_text">PDFs in denselben Ordnern, Seite für Seite: Jede Seite wird ein Ergebnis, ihr Text wird gelesen. Wo sie gelesen werden, steht unter Einstellungen, Datenverarbeitung.</string>
     <string name="sync_pdfs_access_title">Zugriff auf PDFs erlauben</string>
     <string name="sync_pdfs_access_text">Android zeigt einer App nur ihre eigenen PDFs. Um die von anderen Apps gespeicherten zu indexieren, etwa in Download oder WhatsApp, erlauben Sie den Zugriff auf alle Dateien. Die App liest nur PDFs in den Ordnern, die Sie synchronisieren.</string>
     <string name="sync_pdfs_access_allow">Zugriff auf alle Dateien erlauben</string>

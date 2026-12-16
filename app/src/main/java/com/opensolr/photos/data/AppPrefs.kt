@@ -291,9 +291,14 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_MOBILE_DATA, false)
         set(value) = prefs.edit().putBoolean(KEY_MOBILE_DATA, value).commit().let {}
 
+    /** PDFs read on this phone, page by page (true), or sent whole and read by Opensolr (false). */
+    var pdfOnPhone: Boolean
+        get() = prefs.getBoolean(KEY_PDF_ON_PHONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_PDF_ON_PHONE, value).commit().let {}
+
     /** The text printed in photos read on this phone, from the picture itself (true), or by Opensolr from the copy sent (false). */
     var ocrOnPhone: Boolean
-        get() = prefs.getBoolean(KEY_OCR_ON_PHONE, true)
+        get() = prefs.getBoolean(KEY_OCR_ON_PHONE, false)
         set(value) = prefs.edit().putBoolean(KEY_OCR_ON_PHONE, value).commit().let {}
 
     /** The backend of this index as the platform holds it, kept here sealed so a run needs no call first. */
@@ -339,7 +344,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean("originals_at_first", false)
         set(value) = prefs.edit().putBoolean("originals_at_first", value).commit().let {}
 
-    fun settleInstall(isNew: Boolean) { if (!prefs.contains("originals_at_first")) originalsAtFirst = isNew }
+    fun settleInstall(isNew: Boolean) {
+        // updated before it was ever opened is new all the same: nothing was kept here yet
+        if (!prefs.contains("originals_at_first")) originalsAtFirst = isNew || prefs.all.isEmpty()
+    }
 
     /** How many originals were to come down when the owner asked for all of them; kept after the last one is here. */
     var downloadTotal: Int
@@ -421,6 +429,7 @@ class AppPrefs(context: Context) {
         private const val KEY_NOTICE = "notice"
         private const val KEY_MOBILE_DATA = "use_mobile_data"
         private const val KEY_OCR_ON_PHONE = "ocr_on_phone"
+        private const val KEY_PDF_ON_PHONE = "pdf_on_phone"
         private const val KEY_VIDEOS = "include_videos"
         private const val KEY_PDFS = "include_pdfs"
         private const val KEY_PDF_MAX_PAGES = "pdf_max_pages"

@@ -34,6 +34,9 @@ data class AccountLimits(
     val maxPerHour: Int = 1200,
 
     val photosPerRequest: Int = 10,
+
+    /** The largest PDF the plan lets Opensolr read; 0 until the account said. */
+    val pdfMaxBytes: Long = 0L,
 ) {
 
     val planLabel: String get() {
@@ -71,6 +74,7 @@ data class AccountLimits(
         .put("bandwidth_used_mb", bandwidthUsedMb)
         .put("indexed_docs", indexedDocs)
         .put("refreshed_at", refreshedAt)
+        .put("photos_pdf_max_bytes", pdfMaxBytes)
         .toString()
 
     companion object {
@@ -95,6 +99,7 @@ data class AccountLimits(
             maxPerHour = if (json.has("max_per_hour")) json.optInt("max_per_hour").coerceAtLeast(1) else previous?.maxPerHour ?: 1200,
 
             photosPerRequest = if (json.has("photos_per_request")) json.optInt("photos_per_request").coerceAtLeast(1) else previous?.photosPerRequest ?: 10,
+            pdfMaxBytes = if (json.has("photos_pdf_max_bytes")) json.optLong("photos_pdf_max_bytes") else previous?.pdfMaxBytes ?: 0L,
         )
     }
 }

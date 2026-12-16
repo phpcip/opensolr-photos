@@ -4,7 +4,7 @@
     <string name="sync_videos">Vídeos</string>
     <string name="sync_videos_text">Los vídeos de las mismas carpetas. A tu índice van solo su primer fotograma y sus detalles; el vídeo se queda en el teléfono y solo se respalda si tienes un backend de almacenamiento.</string>
     <string name="sync_pdfs">Archivos PDF</string>
-    <string name="sync_pdfs_text">Los PDF de las mismas carpetas, página a página: cada página es un resultado, con su texto leído. El archivo se queda en el teléfono.</string>
+    <string name="sync_pdfs_text">Los PDF de las mismas carpetas, página a página: cada página es un resultado, con su texto leído. Dónde se leen se elige en Ajustes, Procesamiento de datos.</string>
     <string name="sync_pdfs_access_title">Permitir el acceso a los PDF</string>
     <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. La aplicación solo lee los PDF de las carpetas que sincronizas.</string>
     <string name="sync_pdfs_access_allow">Permitir el acceso a todos los archivos</string>

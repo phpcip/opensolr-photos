@@ -3851,7 +3851,7 @@ private fun PhotoMarks(hasPlace: Boolean, hasPeople: Boolean, hasTags: Boolean, 
     if (!hasPlace && !hasPeople && !hasTags && !cloud && label == null) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (label != null) {
-            Row(Modifier.height(18.dp).background(Color(0x99000000), Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.heightIn(min = 18.dp).background(Color(0x99000000), Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 labelIcon?.let { Icon(painterResource(it), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp)) }
                 Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
             }
