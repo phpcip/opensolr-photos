@@ -36,6 +36,7 @@ object SyncScheduler {
 
     private const val TAG = "opensolr-sync"
     private const val NOW = "opensolr-sync-now"
+    private const val ASKED = "opensolr-sync-now-asked"
     private const val PERIODIC = "opensolr-sync-periodic"
     private const val MEDIA = "opensolr-sync-media"
     private const val LATER = "opensolr-sync-later"
@@ -133,6 +134,9 @@ object SyncScheduler {
 
     fun isWatchRun(tags: Set<String>): Boolean = MEDIA in tags
 
+    /** Started by a button: it says what it did when it is done, even when there was nothing to do. */
+    fun isAsked(tags: Set<String>): Boolean = ASKED in tags
+
     fun applySchedule(context: Context, schedule: SyncSchedule) {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(schedule.days, TimeUnit.DAYS)
             .setConstraints(
@@ -161,6 +165,7 @@ object SyncScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag(TAG)
             .addTag(NOW)
+            .addTag(ASKED)
             .build()
         manager.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
         watchMedia(context)

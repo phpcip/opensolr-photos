@@ -91,6 +91,9 @@ data class UiState(
     val schedule: SyncSchedule = SyncSchedule.WEEKLY,
     val includeVideos: Boolean = true,
     val includePdfs: Boolean = true,
+    /** Android lets the app see the PDFs other apps saved; false: they are hidden from it. */
+    val pdfAccess: Boolean = true,
+    val askPdfAccess: Boolean = false,
     val pdfMaxPages: Int = AppPrefs.DEFAULT_PDF_MAX_PAGES,
     val lastReport: SyncReport? = null,
     /** Photos in the indexed folders right now, in the index right now, and kept from removed folders; null until read. */
@@ -1498,6 +1501,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             schedule = prefs.schedule,
             includeVideos = prefs.includeVideos,
             includePdfs = prefs.includePdfs,
+            pdfAccess = Actions.hasAllFilesAccess(),
             pdfMaxPages = prefs.pdfMaxPages,
             lastReport = prefs.lastReport,
             indexName = prefs.connection?.indexName,
@@ -2528,9 +2532,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 false
             }
             SyncScheduler.resume(context)
-            if (go) SyncScheduler.restartNow(context)
+            if (go) {
+                syncAsked = true
+                SyncScheduler.restartNow(context)
+            }
         }
     }
+
+    private var syncAsked = false
 
     fun syncNow() = afterStoppingEverything { true }
 
@@ -3008,6 +3017,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    /** PDFs are to be read and Android hides them: asked once by itself, then it stays written on the Sync screen. */
+    fun askPdfAccessOnce() {
+        val s = _state.value
+        val sp = context.getSharedPreferences("opensolr_photos", Context.MODE_PRIVATE)
+        if (!s.includePdfs || s.pdfAccess || sp.getBoolean("pdf_access_asked", false)) return
+        sp.edit().putBoolean("pdf_access_asked", true).apply()
+        _state.update { it.copy(askPdfAccess = true) }
+    }
+
+    fun answerPdfAccess(allow: Boolean) {
+        _state.update { it.copy(askPdfAccess = false) }
+        if (allow) Actions.openAllFilesAccess(context)
+    }
+
+    /** Back on screen: the access may have been given in the system settings, and the PDFs seen now are read at once. */
+    fun pdfAccessSeen() {
+        val now = Actions.hasAllFilesAccess()
+        val sp = context.getSharedPreferences("opensolr_photos", Context.MODE_PRIVATE)
+        // Android may have ended the app as the access changed: what it was is kept, not remembered
+        val before = sp.getBoolean("pdf_access", now)
+        if (before != now || !sp.contains("pdf_access")) sp.edit().putBoolean("pdf_access", now).apply()
+        _state.update { it.copy(pdfAccess = now, askPdfAccess = it.askPdfAccess && !now) }
+        if (now && !before && prefs.includePdfs && prefs.session != null && prefs.folders.isNotEmpty()) forceResync()
+    }
+
     /** Videos (their first frame) join the index, or leave it at the next sync. */
     fun setIncludeVideos(on: Boolean) {
         prefs.includeVideos = on
@@ -3018,7 +3052,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** PDFs, page by page, join the index, or leave it at the next sync. */
     fun setIncludePdfs(on: Boolean) {
         prefs.includePdfs = on
-        _state.update { it.copy(includePdfs = on) }
+        _state.update { it.copy(includePdfs = on, askPdfAccess = on && !it.pdfAccess) }
         afterStoppingEverything { true }
     }
 
@@ -3151,6 +3185,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             signedOut(prefs.pendingNotice ?: AppText.s(R.string.vm_signed_out))
             prefs.pendingNotice = null
             return
+        }
+        if (syncAsked && report != null) {
+            syncAsked = false
+            if (report.status == "ok") flash(report.outcome())
         }
         if (report?.status == "rebuild_required") _state.update { it.copy(rebuildRequired = true) }
         if (report?.status == "update_app") _state.update { it.copy(notice = report.message) }

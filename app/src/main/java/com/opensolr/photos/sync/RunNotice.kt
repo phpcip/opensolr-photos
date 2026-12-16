@@ -19,6 +19,7 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
     private var begun = false
     private var posted = false
     private var after: String? = null
+    private var afterMs = 0L
     private var phase = ""
     @Volatile private var movedAt = System.currentTimeMillis()
 
@@ -68,8 +69,9 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
         begun = false
         RunBoard.end(context, title)
         if (posted && !RunBoard.busy) Notifier.clearRun(context)
-        after?.let { Notifier.state(context, title, it) }
+        after?.let { Notifier.state(context, title, it, forMs = afterMs) }
         after = null
+        afterMs = 0L
     }
 
     private fun leave(text: String) {
@@ -80,6 +82,12 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
     fun stopped() {
         val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) worker.stopReason else WorkInfo.STOP_REASON_UNKNOWN
         leave(AppText.s(R.string.run_stopped, reasonText(reason), phase.ifBlank { title }))
+    }
+
+    /** Done, and what it did: gone by itself after [forMs], or kept until read when it is 0. */
+    fun done(text: String, forMs: Long) {
+        after = text
+        afterMs = forMs
     }
 
     /** It could not finish and comes back by itself. */

@@ -69,7 +69,7 @@ object Notifier {
     fun clearRun(context: Context) = NotificationManagerCompat.from(context).cancel(RUN_ID)
 
     /** Nothing runs: why it waits, why it was stopped, or that it was left alone. While something runs it is a line among the steps. */
-    fun state(context: Context, title: String, text: String, destination: String = MainActivity.DESTINATION_SYNC) {
+    fun state(context: Context, title: String, text: String, destination: String = MainActivity.DESTINATION_SYNC, forMs: Long = 0L) {
         if (RunBoard.busy) { RunBoard.note("$title: $text"); return }
         post(
             context, STATE_ID,
@@ -82,6 +82,7 @@ object Notifier {
                 .setSilent(true)
                 .setAutoCancel(true)
                 .setContentIntent(openApp(context, destination))
+                .apply { if (forMs > 0) setTimeoutAfter(forMs) }
                 .build()
         )
     }

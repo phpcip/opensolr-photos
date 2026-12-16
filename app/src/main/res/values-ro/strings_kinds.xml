@@ -7,6 +7,7 @@
     <string name="sync_pdfs_text">PDF-urile din aceleași foldere, pagină cu pagină: fiecare pagină devine un rezultat, cu textul ei citit. Unde sunt citite alegi în Setări, Procesarea datelor.</string>
     <string name="sync_pdfs_access_title">Permite accesul la PDF-uri</string>
     <string name="sync_pdfs_access_text">Android îi arată unei aplicații doar PDF-urile ei. Ca să le indexezi pe cele salvate de alte aplicații, în Download sau WhatsApp, permite accesul la toate fișierele. Aplicația citește doar PDF-urile din folderele sincronizate.</string>
+    <string name="sync_pdfs_hidden">PDF-urile salvate de alte aplicații nu sunt citite: accesul la toate fișierele nu e permis.</string>
     <string name="sync_pdfs_access_allow">Permite accesul la toate fișierele</string>
     <string name="sync_pdf_pages">Până la %1$s pagini pe fișier</string>
     <string name="filter_type">Tip</string>

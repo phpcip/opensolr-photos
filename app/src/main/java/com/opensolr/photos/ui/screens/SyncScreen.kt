@@ -102,12 +102,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
             }
             // what the last run did, not while another one runs above it
             if (showOutcome && report.status == "ok" && !sync.running) {
-                val parts = buildList {
-                    if (report.added > 0) add(stringResource(R.string.sync_n_synced, Actions.formatCount(report.added.toLong())))
-                    if (report.deleted > 0) add(stringResource(R.string.sync_n_removed, Actions.formatCount(report.deleted.toLong())))
-                    if (report.failed > 0) add(stringResource(R.string.sync_n_skipped, Actions.formatCount(report.failed.toLong())))
-                }
-                Text(if (parts.isEmpty()) stringResource(R.string.sync_nothing) else parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = p.accent)
+                Text(report.outcome(), style = MaterialTheme.typography.bodyMedium, color = p.accent)
                 Spacer(Modifier.height(14.dp))
             }
             if (report.message.isNotBlank()) {
@@ -124,6 +119,14 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 Notice(stringResource(R.string.sync_recreated_text), title = stringResource(R.string.sync_recreated_title))
             }
             if (report.message.isNotBlank() || state.missingHeld > 0 || report.recreated) Spacer(Modifier.height(14.dp))
+        }
+
+        // always in sight, never inside a folded zone: without it not one PDF of another app is seen
+        if (state.includePdfs && !state.pdfAccess) {
+            Notice(stringResource(R.string.sync_pdfs_access_text), title = stringResource(R.string.sync_pdfs_access_title))
+            Spacer(Modifier.height(8.dp))
+            GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { viewModel.answerPdfAccess(true) }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(14.dp))
         }
 
         com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
@@ -187,26 +190,6 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 HorizontalDivider(color = p.hairline)
                 KindSwitch(stringResource(R.string.sync_pdfs), stringResource(R.string.sync_pdfs_text), state.includePdfs) { viewModel.setIncludePdfs(it) }
                 if (state.includePdfs) {
-                    // GitHub build, Android 11+: PDFs of other apps need All files access, granted in the system settings
-                    var allFiles by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Actions.hasAllFilesAccess()) }
-                    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-                    androidx.compose.runtime.DisposableEffect(owner) {
-                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                                val now = Actions.hasAllFilesAccess()
-                                if (now && !allFiles) viewModel.forceResync()
-                                allFiles = now
-                            }
-                        }
-                        owner.lifecycle.addObserver(observer)
-                        onDispose { owner.lifecycle.removeObserver(observer) }
-                    }
-                    if (!allFiles) {
-                        Spacer(Modifier.height(8.dp))
-                        com.opensolr.photos.ui.Notice(stringResource(R.string.sync_pdfs_access_text), title = stringResource(R.string.sync_pdfs_access_title))
-                        Spacer(Modifier.height(8.dp))
-                        GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { Actions.openAllFilesAccess(videoContext) }, modifier = Modifier.fillMaxWidth())
-                    }
                     Text(stringResource(R.string.sync_pdf_pages, Actions.formatCount(state.pdfMaxPages.toLong())), style = MaterialTheme.typography.bodyMedium, color = p.ink, modifier = Modifier.padding(top = 10.dp))
                     androidx.compose.material3.Slider(
                         value = state.pdfMaxPages.toFloat(),

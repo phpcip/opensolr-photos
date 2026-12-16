@@ -7,6 +7,7 @@
     <string name="sync_pdfs_text">Les PDF des mêmes dossiers, page par page : chaque page devient un résultat, avec son texte lu. Le lieu de lecture se choisit dans Réglages, Traitement des données.</string>
     <string name="sync_pdfs_access_title">Autoriser l\'accès aux PDF</string>
     <string name="sync_pdfs_access_text">Android ne montre à une application que ses propres PDF. Pour indexer ceux que d\'autres ont enregistrés, dans Download ou WhatsApp, autorisez l\'accès à tous les fichiers. L\'application ne lit que les PDF des dossiers que vous synchronisez.</string>
+    <string name="sync_pdfs_hidden">Les PDF enregistrés par d\'autres applications sont laissés de côté : l\'accès à tous les fichiers n\'est pas autorisé.</string>
     <string name="sync_pdfs_access_allow">Autoriser l\'accès à tous les fichiers</string>
     <string name="sync_pdf_pages">Jusqu\'à %1$s pages par fichier</string>
     <string name="filter_type">Type</string>

@@ -123,6 +123,13 @@ data class SyncReport(
     val indexAfter: Int = 0,
 ) {
 
+    /** What the run did, in a line. */
+    fun outcome(): String = buildList {
+        if (added > 0) add(com.opensolr.photos.AppText.s(com.opensolr.photos.R.string.sync_n_synced, com.opensolr.photos.ui.Actions.formatCount(added.toLong())))
+        if (deleted > 0) add(com.opensolr.photos.AppText.s(com.opensolr.photos.R.string.sync_n_removed, com.opensolr.photos.ui.Actions.formatCount(deleted.toLong())))
+        if (failed > 0) add(com.opensolr.photos.AppText.s(com.opensolr.photos.R.string.sync_n_skipped, com.opensolr.photos.ui.Actions.formatCount(failed.toLong())))
+    }.joinToString(" · ").ifEmpty { com.opensolr.photos.AppText.s(com.opensolr.photos.R.string.sync_nothing) }
+
     fun toJson(): String = JSONObject()
         .put("finished_at", finishedAt)
         .put("status", status)

@@ -7,6 +7,7 @@
     <string name="sync_pdfs_text">PDFs in the same folders, page by page: every page becomes a result, with its text read. Where they are read is under Settings, Data processing.</string>
     <string name="sync_pdfs_access_title">Allow access to PDFs</string>
     <string name="sync_pdfs_access_text">Android shows an app only its own PDFs. To index the ones other apps saved, in Download or WhatsApp, allow All files access. The app only reads PDFs in the folders you sync.</string>
+    <string name="sync_pdfs_hidden">PDFs saved by other apps are left out: All files access is not allowed.</string>
     <string name="sync_pdfs_access_allow">Allow All files access</string>
     <string name="sync_pdf_pages">Up to %1$s pages per file</string>
     <string name="filter_type">Type</string>

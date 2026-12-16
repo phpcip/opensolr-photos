@@ -63,6 +63,17 @@ fun AppRoot(viewModel: AppViewModel) {
         ) videoAsk.launch(android.Manifest.permission.READ_MEDIA_VIDEO)
     }
 
+    // PDFs on (the default): Android hides those of other apps until All files access is given, in the system settings
+    androidx.compose.runtime.LaunchedEffect(state.screen, state.includePdfs, state.pdfAccess) {
+        if (state.screen == Screen.Search) viewModel.askPdfAccessOnce()
+    }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event -> if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.pdfAccessSeen() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -102,6 +113,16 @@ fun AppRoot(viewModel: AppViewModel) {
             title = stringResource(R.string.rt_reset_title), text = stringResource(R.string.rt_reset_text), count = (state.liveIndexCount ?: 0).toInt(),
             onDismiss = { viewModel.postponeRebuild() }, okLabel = stringResource(R.string.rt_reset_confirm), noLabel = stringResource(R.string.rt_later),
         ) { viewModel.approveRebuild() }
+    }
+
+    if (state.askPdfAccess) {
+        AlertDialog(
+            onDismissRequest = { viewModel.answerPdfAccess(false) },
+            title = { Text(stringResource(R.string.sync_pdfs_access_title)) },
+            text = { Text(stringResource(R.string.sync_pdfs_access_text)) },
+            confirmButton = { TextButton(onClick = { viewModel.answerPdfAccess(true) }) { Text(stringResource(R.string.sync_pdfs_access_allow)) } },
+            dismissButton = { TextButton(onClick = { viewModel.answerPdfAccess(false) }) { Text(stringResource(R.string.rt_later)) } },
+        )
     }
 
     if (state.showBusyDialog) {

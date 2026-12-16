@@ -82,6 +82,12 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 notice.retryingIn(report.message, engine.retryAfterMs)
             }
 
+            // a button was pressed: what came of it is said, also when there was nothing to do
+            if (report.status == "ok" && SyncScheduler.isAsked(tags)) {
+                val hidden = prefs.includePdfs && !com.opensolr.photos.ui.Actions.hasAllFilesAccess()
+                notice.done(report.outcome() + if (hidden) "\n" + AppText.s(R.string.sync_pdfs_hidden) else "", if (hidden) 0L else DONE_SHOWN_MS)
+            }
+
             if (report.status == "waiting_battery") SyncScheduler.runLater(applicationContext, SyncScheduler.BATTERY_RETRY_MS)
             return Result.success(workDataOf(KEY_STATUS to report.status))
         } finally {
@@ -119,6 +125,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_STATUS = "status"
+        private const val DONE_SHOWN_MS = 20_000L
 
         val running = AtomicBoolean(false)
 

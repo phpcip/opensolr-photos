@@ -7,6 +7,7 @@
     <string name="sync_pdfs_text">Los PDF de las mismas carpetas, página a página: cada página es un resultado, con su texto leído. Dónde se leen se elige en Ajustes, Procesamiento de datos.</string>
     <string name="sync_pdfs_access_title">Permitir el acceso a los PDF</string>
     <string name="sync_pdfs_access_text">Android muestra a una aplicación solo sus propios PDF. Para indexar los que guardaron otras, en Download o WhatsApp, permite el acceso a todos los archivos. La aplicación solo lee los PDF de las carpetas que sincronizas.</string>
+    <string name="sync_pdfs_hidden">Los PDF guardados por otras aplicaciones quedan fuera: falta permitir el acceso a todos los archivos.</string>
     <string name="sync_pdfs_access_allow">Permitir el acceso a todos los archivos</string>
     <string name="sync_pdf_pages">Hasta %1$s páginas por archivo</string>
     <string name="filter_type">Tipo</string>
