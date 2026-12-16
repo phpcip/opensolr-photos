@@ -1721,14 +1721,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         com.opensolr.photos.storage.StorageScheduler.runNow(context)
     }
 
-    /** Stop: the run ends, and the originals asked for in bulk are not asked for any more. What came down stays. */
     fun stopStorage() {
-        prefs.downloadAllOriginals = false
-        _state.update { it.copy(downloadingAll = false, storageCount = null) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { com.opensolr.photos.storage.StorageScheduler.stopAndWait(context, pause = true) }
-            refreshStorageStats()
-        }
+        viewModelScope.launch { withContext(Dispatchers.IO) { com.opensolr.photos.storage.StorageScheduler.stopAndWait(context, pause = true) } }
     }
 
     fun rereadBackend() {

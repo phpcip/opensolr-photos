@@ -102,9 +102,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)
-                // then the storage backend, only when it has something to do: restore what is missing, send what is new.
-                // Not after Stop: nothing begins by itself then.
-                if (!AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)) {
+                // then the storage backend, only when it has something to do: restore what is missing, send what is new
+                if (runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)) {
                     com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
                 }
             }

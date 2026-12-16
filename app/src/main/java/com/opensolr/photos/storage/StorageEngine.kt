@@ -172,7 +172,7 @@ class StorageEngine(private val context: Context) {
                     }
                     if (batch.size < BATCH) break
                 }
-                // a run cut short (Wi-Fi, battery) leaves the request on, Stop takes it off: the next run carries on. It is over only
+                // a run cut short (Wi-Fi, battery, stop) leaves the request on: the next run carries on. It is over only
                 // when every one of them is here, but for those the backend turned out not to have.
                 val stillOut = cache.cloudOnlyTotals().first.toInt()
                 prefs.downloadDone = total - minOf(stillOut, total)
