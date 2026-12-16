@@ -20,8 +20,9 @@ All your phones share one index, and the account has no room for it. Remove an i
 larger plan on [opensolr.com/pricing](https://opensolr.com/pricing)), then tap **Try again**.
 
 **"An index named photos_…__dense already exists in another Opensolr account."**
-This phone's index belongs to a different Opensolr account. Sign in with that account, or delete that
-index from it first.
+This phone's index belongs to a different Opensolr account. Sign in with that account. Delete that index from
+it only if you do not need the library it holds:
+[what deleting the index means](sync.md#keep-the-index-what-deleting-it-means).
 
 ## Updates
 
@@ -103,7 +104,8 @@ The index is over a limit of the plan and Opensolr closes it until it is back un
 The phone's index had disappeared from the account and was created again. It is refilled automatically from
 the copy the phone holds of every document in the index. Photos read before do not use AI requests again:
 the file is recognised by its md5 and the words and printed text already read out of it are put back as
-they were.
+they were. If you had a backup, set it up again: its settings went with the old index, while the files are still
+in your storage. See [what deleting the index means](sync.md#keep-the-index-what-deleting-it-means).
 
 **"Your index will be reset."**
 This version of the app comes with a new index configuration. **Reset and re-sync** empties the index,

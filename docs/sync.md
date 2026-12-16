@@ -148,11 +148,46 @@ Consequences worth knowing:
   The app takes the flagged one (or, from a platform that does not flag one, the first region on 9.6 or
   newer), creates the index and uploads the configuration. No region name is in the app.
 - **Not found, but this phone had one** (deleted from the control panel, removed as unused, anything):
-  created again the same way and filled from the phone's copy; the Sync screen says *Index recreated*.
+  created again the same way and filled from the phone's copy; the Sync screen says *Index recreated*. The
+  settings of the backup do not come back with it: see
+  [what deleting the index means](#keep-the-index-what-deleting-it-means).
 
 An index is only ever created after the account's index list was **read successfully** and did not contain
 it. A network error, a server error or a refused key never lead to a create; they end the run, and the next
 sync simply tries again.
+
+### Keep the index: what deleting it means
+
+The Opensolr Index is the library, so do not delete it. Phones may come and go: sell one, uninstall the app
+everywhere, sign in on a new phone, and the library comes back from the index, with the small copies and the
+originals from your backup. All of that hangs on the index.
+
+When the index is deleted from the control panel:
+
+- **Everything in it goes:** descriptions, printed text, people, tags, your own wording and places. Backups of
+  the index made in the control panel go with it.
+- **The backup settings go too.** The bucket or folder and its access details are kept in the account together
+  with the index. At its next backup run every phone forgets its backup.
+- **The files stay.** Photos on the phones are not touched, and neither are the files in your backup: they stay
+  in your bucket or folder, inside a folder named after the index. The app does not know them any more and does
+  not bring them back by itself, because it reads from the index what to bring down.
+
+What can still be done:
+
+- **A phone or tablet still has the app signed in, with the whole library in it.** Keep the app installed and
+  signed in there: its copy goes when you uninstall or sign out. At its next sync the index is made again and
+  filled from that copy, with descriptions, people, tags and places, and no photo is sent again. The backup has
+  to be set up again by hand, with the same bucket or folder. The new index takes the name of the device that
+  makes it. The device that made the first index gives it the same name, so the backup has the same folder and
+  the files already there are found again; if you still have that device, open the app on it first. Another
+  device, or the same one after a factory reset, gives it another name, so the backup starts in a new, empty folder: what is on the phones goes up
+  again, and the older files stay in the old folder, outside the app.
+- **No device has the library any more.** Nothing comes back by itself. Take the files from your bucket or
+  folder by hand, from `photos_…__dense/o/`, where they keep the folders of the phone, and put them on a phone in
+  the same folders, for example `DCIM/Camera`. The app makes a new index and reads them as new photos.
+  Descriptions, printed text, dates and the places saved in the files are made again, which uses
+  [AI requests of your plan](plan-limits.md). The names of people, your tags and albums, your own wording and the
+  places you set on the map do not come back.
 
 ## The phone's copy of the index
 
