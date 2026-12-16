@@ -21,6 +21,14 @@ class Excerpt(val text: String, val marks: List<IntRange>) {
             return out.toString()
         }
 
+        private val SPACES = Regex("\\s+")
+
+        /** Whether [meaning] is nothing but a piece of [text]. */
+        fun isFrom(meaning: String, text: String): Boolean {
+            val m = meaning.replace(SPACES, " ").trim().trimEnd('…', '.', ' ')
+            return m.isNotEmpty() && text.replace(SPACES, " ").contains(m)
+        }
+
         /** Null when none of [words] is in [text]: the page was found by its meaning. */
         fun of(text: String, words: List<String>): Excerpt? {
             if (words.isEmpty() || text.isBlank()) return null

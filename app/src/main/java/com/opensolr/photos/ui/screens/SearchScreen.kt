@@ -3824,8 +3824,12 @@ internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -
                 Spacer(Modifier.height(16.dp))
             }
 
-            SectionLabel(stringResource(R.string.sec_shows))
-            Text(hit.meaning.ifBlank { stringResource(R.string.no_words_yet) }, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = p.ink, modifier = Modifier.padding(vertical = 12.dp))
+            // a page of text is described by its own first words: they are right below, not said twice
+            val said = remember(hit.id, hit.meaning, hit.ocrText) { com.opensolr.photos.search.Excerpt.isFrom(hit.meaning, hit.ocrText) }
+            if (!said) {
+                SectionLabel(stringResource(R.string.sec_shows))
+                Text(hit.meaning.ifBlank { stringResource(R.string.no_words_yet) }, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = p.ink, modifier = Modifier.padding(vertical = 12.dp))
+            }
 
             if (hit.ocrText.isNotBlank()) {
                 SectionLabel(stringResource(R.string.sec_printed))
