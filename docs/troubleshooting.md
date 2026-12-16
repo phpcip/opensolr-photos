@@ -116,6 +116,11 @@ They could not be opened on the phone (damaged files, unusual formats). The red 
 duplicates icon on the Photos screen lists them, with the file name and the reason. They are not tried again
 until the file changes or you pick them for Re-sync.
 
+**"The full photo is not on this phone: re-sync it on the phone that has it."**
+A photo is read again from its full file, and none of the photos you ticked has its file on this phone: they came
+from another phone or are kept here only as 720 px copies. Open the app on the phone that has them and tap **Re-sync**
+there.
+
 ## Search
 
 **Search matches words only.**
@@ -131,8 +136,8 @@ each.
 
 **Photos indexed long ago have shorter descriptions than new ones.**
 New photos are described in one or two detailed sentences; those indexed earlier keep the words they have until they are
-read again. Tick them and tap **Re-sync**, or use **Re-read** on the Sync screen for all of them. Your tags, names and
-wording are kept. Reading them again counts as new photos on your plan.
+read again. Tick them and tap **Re-sync**, or use **Re-read** on the Sync screen for all of them, on the phone that has
+their files. Your tags, names and wording are kept. Reading them again counts as new photos on your plan.
 
 **A filter group looks missing.**
 Every filter group is folded when you open the Filters screen, and each one remembers whether you left it

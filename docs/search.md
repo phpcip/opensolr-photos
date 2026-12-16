@@ -311,10 +311,12 @@ once. Every value is listed (`facet.limit=-1`), alphabetically (years oldest fir
 500. A field shows its first 10 values with *Show all (N)*; a field with more than 50 values, and *People*,
 get a search box over the list, and *People* an X beside each name to take it off the whole library. Every
 group carries the same heading the grid gives it, folds away with a tap, and shows a badge with how many of
-its own filters are on. All groups are folded when the sheet is first opened, and
+its own filters are on. All groups are folded when the screen is first opened, and
 what you unfold is remembered between visits. Small **Clear all** and **Done (N)** buttons, where N is the
-number of photos shown with the current filters, sit both at the top and at the bottom of the sheet. Active
-filters show as removable pills on one horizontally scrolling row.
+number of photos shown with the current filters, sit both at the top and at the bottom of the screen; they and the
+title stay in place while the groups scroll between them. The window takes the whole screen, and what is in it keeps
+clear of the camera cut-out and of the system's bars on every phone, also where the phone reports none (`Bars.kt`).
+Active filters show as removable pills on one horizontally scrolling row.
 
 | Filter | Parameters |
 |---|---|
@@ -404,7 +406,9 @@ downloaded to draw the grid.
   before the press is recognised, so an ordinary tap and an ordinary scroll are untouched. The action is
   still declared in the photo's semantics, for the accessibility services. The bar at the bottom
   works on the ticked photos: **Tag**, **Share**, **Delete**, and **Re-sync N** to have them read again by
-  Opensolr. That is also how photos indexed earlier get the longer descriptions of today.
+  Opensolr. That is also how photos indexed earlier get the longer descriptions of today. Each photo asked for
+  carries the sync mark in its corner, the one a new photo has, until its own answer comes, then shows its new words
+  at once. Only photos whose full file is on this phone are read again here ([sync](sync.md)).
 - **A tap you can feel** answers picking photos, crossing a year or a month on the scroll bar, a filter going
   on (firmer) or off (lighter), *Done*, and the next page arriving. `Haptics.tick` plays it through the view
   (`performHapticFeedback`), so it needs no VIBRATE permission and obeys the phone's own setting; one switch
