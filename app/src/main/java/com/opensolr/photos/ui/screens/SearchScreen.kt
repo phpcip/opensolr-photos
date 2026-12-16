@@ -439,11 +439,11 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             HeaderItem(stringResource(R.string.nav_me), onClick = { viewModel.open(Screen.Account) }) {
                 Icon(Icons.Filled.AccountCircle, contentDescription = stringResource(R.string.cd_account), tint = p.ink, modifier = Modifier.size(20.dp))
             }
-            HeaderItem(stringResource(R.string.nav_scan), onClick = { scanning = true }) {
-                Icon(painterResource(R.drawable.ic_scan), contentDescription = stringResource(R.string.nav_scan), tint = p.ink, modifier = Modifier.size(20.dp))
-            }
             HeaderItem(stringResource(R.string.nav_sync), active = state.sync.busy, onClick = { viewModel.open(Screen.Sync) }) {
                 SyncIcon(running = state.sync.busy)
+            }
+            HeaderItem(stringResource(R.string.nav_scan), onClick = { scanning = true }) {
+                Icon(painterResource(R.drawable.ic_scan), contentDescription = stringResource(R.string.nav_scan), tint = p.ink, modifier = Modifier.size(20.dp))
             }
             HeaderItem(stringResource(R.string.nav_stats), onClick = { viewModel.openStats() }) {
                 Icon(painterResource(R.drawable.ic_stats), contentDescription = stringResource(R.string.nav_stats), tint = p.ink, modifier = Modifier.size(20.dp))

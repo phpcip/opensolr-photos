@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">通知</string>
     <string name="ob_p_notifications_why">显示同步进度和套餐提醒</string>
     <string name="ob_p_location">你的位置</string>
-    <string name="ob_p_location_why">现在不会请求；仅当你在“我”的“设置”的“地点”中开启“定位新照片”时才会请求</string>
+    <string name="ob_p_location_why">现在不会请求；仅当你在“我”的“设置”的“定位照片”中开启“定位新照片”时才会请求</string>
     <string name="ob_allow">允许</string>
     <string name="ob_folders">照片文件夹</string>
     <string name="ob_folders_lead">打开文件夹可查看其中内容。勾选一个文件夹会包含其中的所有照片、视频和 PDF，包括子文件夹。</string>

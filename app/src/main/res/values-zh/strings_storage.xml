@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">照片备份</string>
-    <string name="stg_zone">备份</string>
+    <string name="stg_zone">备份配置</string>
     <string name="stg_mobile_data">使用移动数据</string>
     <string name="stg_mobile_data_text">同步、备份和恢复可在任何网络上运行。关闭时仅使用 Wi-Fi。</string>
     <string name="stg_quality">备份质量</string>
     <string name="stg_quality_original">原件</string>
     <string name="stg_open">存储后端</string>
     <string name="stg_open_text">将照片备份到你自己的 S3 存储桶或 WebDAV 文件夹，并可在新手机上取回。</string>
-    <string name="stg_open_set">备份和后端</string>
+    <string name="stg_open_set">管理备份后端</string>
     <string name="stg_open_set_text">打开可查看备份，或更换为其他 S3 存储桶或 WebDAV 文件夹。</string>
     <string name="stg_wait_wifi">正在等待 Wi-Fi 以同步</string>
     <string name="stg_wait_wifi_text">“使用移动数据”已关闭。手机连接 Wi-Fi 后会同步你的新照片。</string>

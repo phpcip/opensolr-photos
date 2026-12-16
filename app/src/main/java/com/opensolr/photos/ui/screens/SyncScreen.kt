@@ -251,7 +251,11 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
         }
         FilterGroup(stringResource(R.string.sync_buttons_zone), 0, "sync_buttons" in state.meZonesOpen, { viewModel.toggleMeZone("sync_buttons") }) {
             Column {
-                Text(stringResource(R.string.sync_buttons_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                ButtonDoes(R.drawable.ic_sync, stringResource(R.string.sync_btn_resync), androidx.compose.ui.res.stringArrayResource(R.array.sync_does_resync))
+                ButtonDoes(R.drawable.ic_stop, stringResource(R.string.sync_btn_stop), androidx.compose.ui.res.stringArrayResource(R.array.sync_does_stop))
+                ButtonDoes(R.drawable.ic_reload, stringResource(R.string.sync_btn_reread), androidx.compose.ui.res.stringArrayResource(R.array.sync_does_reread))
+                ButtonDoes(R.drawable.ic_rebuild, stringResource(R.string.sync_btn_documents), androidx.compose.ui.res.stringArrayResource(R.array.sync_does_documents))
+                ButtonDoes(R.drawable.ic_reset, stringResource(R.string.sync_btn_reset), androidx.compose.ui.res.stringArrayResource(R.array.sync_does_reset), last = true)
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -387,4 +391,25 @@ private fun FolderRow(relative: String, onOpen: () -> Unit) {
         }
         HorizontalDivider(color = p.hairline, thickness = 1.dp)
     }
+}
+
+/** One button of the Sync screen explained: its icon and name, then what it does, a point at a time. */
+@Composable
+private fun ButtonDoes(icon: Int, name: String, points: Array<String>, last: Boolean = false) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), contentDescription = null, tint = p.accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = p.ink)
+        }
+        points.forEach { point ->
+            Row(Modifier.padding(start = 30.dp, top = 6.dp)) {
+                Text("\u2022", style = MaterialTheme.typography.bodyMedium, color = p.accent)
+                Spacer(Modifier.width(8.dp))
+                Text(point, style = MaterialTheme.typography.bodyMedium, color = p.muted)
+            }
+        }
+    }
+    if (!last) HorizontalDivider(color = p.hairline)
 }

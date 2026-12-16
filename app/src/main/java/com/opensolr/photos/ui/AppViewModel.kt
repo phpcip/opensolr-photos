@@ -3166,10 +3166,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (screen == Screen.Sync) refreshFolderCounts()
     }
 
-    /** Me › Settings › Backup, opened and brought into view: where "Use mobile data" is. */
+    /** Me › Backup Configuration, opened and brought into view: where "Use mobile data" is. */
     fun openBackupSettings() {
         if (prefs.session == null || prefs.connection == null) return
-        val zones = _state.value.meZonesOpen + "settings" + "set_backup"
+        val zones = _state.value.meZonesOpen + "set_backup"
         prefs.meZonesOpen = zones
         _state.update { it.copy(meZonesOpen = zones, meFocus = "set_backup") }
         open(Screen.Account)

@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">書類</string>
     <string name="sync_btn_reset">リセット</string>
     <string name="sync_buttons_zone">各ボタンの働き</string>
-    <string name="sync_buttons_text">再同期：新規、変更、削除されたものだけ。停止：現在の実行を終了。再読込：何も空にせず、すべての写真と PDF を再度 Opensolr に送信。書類：印刷テキストを再読み込み。リセット：インデックスを空にして、この端末上のコピーから再び満たします。</string>
+    <string-array name="sync_does_resync">
+        <item>フォルダー内で新しく追加、変更、削除されたものだけ</item>
+        <item>すでにインデックスにあるものは再送しません</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>実行中の同期と顔の読み取りを終了</item>
+        <item>実行中の「再読込」は取り消され、後に残りません</item>
+        <item>ボタンを押すまで何も再開しません</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>この端末のすべての写真と PDF を再度 Opensolr に送信</item>
+        <item>何も空にしません。タグ、人物、説明はそのまま残ります</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>印刷された文字をもう一度読み取り</item>
+        <item>以前に文字が見つかったものだけ</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>インデックスを空にする</item>
+        <item>この端末上のコピーから再び満たします。写真は再送しません</item>
+    </string-array>
     <string name="sync_auto">自動再同期</string>
     <string name="sync_daily">毎日</string>
     <string name="sync_weekly">毎週</string>

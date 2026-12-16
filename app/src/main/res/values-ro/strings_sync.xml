@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">Documente</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">Ce face fiecare buton</string>
-    <string name="sync_buttons_text">Re-Sync: doar ce e nou, schimbat sau șters. Stop: oprește rularea curentă. Recitește: trimite fiecare poză și fiecare PDF din nou prin Opensolr, fără să golească nimic. Documente: citește din nou textul tipărit. Reset: golește indexul și îl umple la loc din copia de pe acest telefon.</string>
+    <string-array name="sync_does_resync">
+        <item>Doar ce e nou, schimbat sau șters în folderele tale</item>
+        <item>Ce e deja în index nu se trimite din nou</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>Oprește sync-ul în curs și citirea fețelor</item>
+        <item>O „Recitește” în curs se anulează, nu rămâne pentru mai târziu</item>
+        <item>Nimic nu mai pornește până nu apeși un buton</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>Trimite din nou prin Opensolr fiecare poză și fiecare PDF de pe acest telefon</item>
+        <item>Nu golește nimic: etichetele, persoanele și descrierile tale rămân</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>Citește din nou textul tipărit</item>
+        <item>Doar unde s-a găsit text și înainte</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>Golește indexul</item>
+        <item>Îl umple la loc din copia de pe acest telefon; nicio poză nu se retrimite</item>
+    </string-array>
     <string name="sync_auto">Re-Sync automat</string>
     <string name="sync_daily">Zilnic</string>
     <string name="sync_weekly">Săptămânal</string>

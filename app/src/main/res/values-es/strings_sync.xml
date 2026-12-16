@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">Documentos</string>
     <string name="sync_btn_reset">Reinicio</string>
     <string name="sync_buttons_zone">Qué hace cada botón</string>
-    <string name="sync_buttons_text">Resinc.: solo lo nuevo, lo cambiado y lo borrado. Parar: termina la ejecución actual. Releer: vuelve a enviar cada foto y cada PDF por Opensolr sin vaciar nada. Documentos: vuelve a leer el texto impreso. Reinicio: vacía el índice y lo vuelve a llenar desde la copia de este teléfono.</string>
+    <string-array name="sync_does_resync">
+        <item>Solo lo nuevo, lo cambiado y lo borrado en tus carpetas</item>
+        <item>Lo que ya está en el índice no se vuelve a enviar</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>Termina la sincronización en curso y la lectura de caras</item>
+        <item>Un «Releer» en curso se descarta, no se guarda para después</item>
+        <item>Nada vuelve a empezar hasta que pulses un botón</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>Vuelve a enviar por Opensolr cada foto y cada PDF de este teléfono</item>
+        <item>No vacía nada: tus etiquetas, personas y descripciones se quedan</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>Vuelve a leer el texto impreso</item>
+        <item>Solo donde ya se encontró texto</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>Vacía el índice</item>
+        <item>Lo vuelve a llenar desde la copia de este teléfono; no se reenvía ninguna foto</item>
+    </string-array>
     <string name="sync_auto">Resinc. automática</string>
     <string name="sync_daily">Cada día</string>
     <string name="sync_weekly">Cada semana</string>

@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">通知</string>
     <string name="ob_p_notifications_why">同期の進行状況とプランの通知を表示するため</string>
     <string name="ob_p_location">現在地</string>
-    <string name="ob_p_location_why">今は求めません。「マイ」の「設定」にある「場所」で「新しい写真の位置を特定」をオンにしたときだけです</string>
+    <string name="ob_p_location_why">今は求めません。「マイ」の「設定」にある「写真の位置を特定」で「新しい写真の位置を特定」をオンにしたときだけです</string>
     <string name="ob_allow">許可</string>
     <string name="ob_folders">写真フォルダー</string>
     <string name="ob_folders_lead">フォルダーを開くと中身が見られます。チェックすると、その中の写真、動画、PDFすべて（サブフォルダーを含む）が対象になります。</string>

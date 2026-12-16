@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">文档</string>
     <string name="sync_btn_reset">重置</string>
     <string name="sync_buttons_zone">各按钮的作用</string>
-    <string name="sync_buttons_text">重新同步：仅处理新增、更改和已删除的内容。停止：结束当前运行。重新读取：将每张照片和每个 PDF 重新发送给 Opensolr，不清空任何内容。文档：重新读取印刷文字。重置：清空索引并从本机副本重新填充。</string>
+    <string-array name="sync_does_resync">
+        <item>仅处理文件夹中新增、更改或已删除的内容</item>
+        <item>已在索引中的内容不会再次发送</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>结束正在进行的同步和人脸读取</item>
+        <item>正在进行的“重新读取”会被取消，不会留到以后</item>
+        <item>在你按下按钮之前，不会再启动任何任务</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>将本机上的每张照片和每个 PDF 重新发送给 Opensolr</item>
+        <item>不清空任何内容：你的标签、人物和描述都会保留</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>重新读取印刷文字</item>
+        <item>仅限之前已找到文字的内容</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>清空索引</item>
+        <item>从本机副本重新填充；不会重新发送照片</item>
+    </string-array>
     <string name="sync_auto">自动重新同步</string>
     <string name="sync_daily">每天</string>
     <string name="sync_weekly">每周</string>

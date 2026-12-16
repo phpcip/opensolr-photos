@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">Notifications</string>
     <string name="ob_p_notifications_why">Pour afficher la synchro et les alertes du forfait</string>
     <string name="ob_p_location">Votre position</string>
-    <string name="ob_p_location_why">Pas demandée maintenant ; seulement si vous activez Localiser les nouvelles photos, dans Moi, Réglages, Lieux</string>
+    <string name="ob_p_location_why">Pas demandée maintenant ; seulement si vous activez Localiser les nouvelles photos, dans Moi, Réglages, Localiser les photos</string>
     <string name="ob_allow">Autoriser</string>
     <string name="ob_folders">Dossiers photo</string>
     <string name="ob_folders_lead">Ouvrez un dossier pour voir son contenu. En cocher un prend toutes ses photos, vidéos et PDF, sous-dossiers compris.</string>

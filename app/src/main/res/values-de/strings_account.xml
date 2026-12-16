@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="acc_zone_updates">App-Updates</string>
-    <string name="acc_zone_info">Kontoinfo</string>
-    <string name="acc_zone_stats">Kontostatistik</string>
+    <string name="acc_zone_info">Konto</string>
+    <string name="acc_sec_usage">Nutzung</string>
+    <string name="acc_sec_index">Index</string>
+    <string name="acc_manage_index">Index in Opensolr verwalten</string>
     <string name="acc_zone_settings">Einstellungen</string>
     <string name="acc_title">Opensolr-Konto</string>
     <string name="acc_signed_in">Angemeldet</string>
     <string name="acc_email">E-Mail</string>
     <string name="acc_plan">Tarif</string>
-    <string name="acc_index">Index dieses Telefons</string>
     <string name="acc_privacy">Datenschutzerklärung</string>
     <string name="acc_delete_account">Konto und Daten löschen</string>
     <string name="acc_app_version">App-Version</string>
@@ -45,13 +46,12 @@
     <string name="acc_could_not_refresh">Aktualisierung fehlgeschlagen</string>
     <string name="acc_refreshing">Wird aktualisiert…</string>
     <string name="acc_refresh">Aktualisieren</string>
-    <string name="acc_feedback">Rückmeldung</string>
-    <string name="acc_haptics">Haptisches Feedback</string>
+    <string name="acc_feedback">Haptisches Feedback</string>
     <string name="acc_haptics_text">Ein spürbares Tippen beim Auswählen von Fotos, beim Überqueren eines Monats in der Scrollleiste oder beim Ändern eines Filters.</string>
     <string name="acc_language">Sprache</string>
     <string name="acc_language_phone">Sprache des Telefons</string>
     <string name="acc_language_text">Die App folgt der Sprache Ihres Telefons, wenn sie diese spricht, sonst Englisch.</string>
-    <string name="acc_places">Orte</string>
+    <string name="acc_places">Fotos verorten</string>
     <string name="acc_place_new">Neue Fotos verorten</string>
     <string name="acc_place_new_text">Ein neues Foto ohne Position übernimmt den Ort des zeitlich nächsten Handyfotos (innerhalb von 30 Minuten) oder, wenn in den letzten 2 Stunden aufgenommen und bei geöffneter App synchronisiert, die Position des Handys. Fotos mit Position bleiben unberührt.</string>
     <string name="acc_place_no_location">Ohne Standortzugriff werden nur die eigenen Fotos des Telefons genutzt. Erlauben Sie den Standort, damit auch die Position des Telefons genutzt wird.</string>

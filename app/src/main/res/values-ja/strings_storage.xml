@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">写真のバックアップ</string>
-    <string name="stg_zone">バックアップ</string>
+    <string name="stg_zone">バックアップの設定</string>
     <string name="stg_mobile_data">モバイルデータを使う</string>
     <string name="stg_mobile_data_text">同期、バックアップ、復元をどのネットワークでも行います。オフ: Wi-Fi のみ。</string>
     <string name="stg_quality">バックアップの画質</string>
     <string name="stg_quality_original">オリジナル</string>
     <string name="stg_open">ストレージのバックエンド</string>
     <string name="stg_open_text">写真を自分の S3 バケットまたは WebDAV フォルダーにバックアップし、新しい端末に戻せます。</string>
-    <string name="stg_open_set">バックアップとバックエンド</string>
+    <string name="stg_open_set">バックアップのバックエンドを管理</string>
     <string name="stg_open_set_text">バックアップの確認や、別の S3 バケットまたは WebDAV フォルダーへの変更はここから。</string>
     <string name="stg_wait_wifi">同期のため Wi-Fi を待っています</string>
     <string name="stg_wait_wifi_text">「モバイルデータを使う」はオフです。新しい写真は、この端末が Wi-Fi につながると同期されます。</string>

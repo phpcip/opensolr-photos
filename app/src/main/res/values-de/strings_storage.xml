@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">Foto-Backup</string>
-    <string name="stg_zone">Backup</string>
+    <string name="stg_zone">Backup-Konfiguration</string>
     <string name="stg_mobile_data">Mobile Daten verwenden</string>
     <string name="stg_mobile_data_text">Sync, Backup und Wiederherstellung laufen in jedem Netz. Aus: nur im WLAN.</string>
     <string name="stg_quality">Backup-Qualität</string>
     <string name="stg_quality_original">Originale</string>
     <string name="stg_open">Speicher-Backend</string>
     <string name="stg_open_text">Ihre Fotos, gesichert in Ihrem eigenen S3-Bucket oder WebDAV-Ordner und auf ein neues Telefon zurückgeholt.</string>
-    <string name="stg_open_set">Backup und Backend</string>
+    <string name="stg_open_set">Backup-Backend verwalten</string>
     <string name="stg_open_set_text">Öffnen Sie es, um das Backup zu sehen oder zu einem anderen S3-Bucket oder WebDAV-Ordner zu wechseln.</string>
     <string name="stg_wait_wifi">Wartet auf WLAN für den Sync</string>
     <string name="stg_wait_wifi_text">Mobile Daten verwenden ist aus. Ihre neuen Fotos werden synchronisiert, sobald das Telefon im WLAN ist.</string>

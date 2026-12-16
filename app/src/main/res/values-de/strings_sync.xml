@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">Dokumente</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">Was jede Taste tut</string>
-    <string name="sync_buttons_text">Neu-Sync: nur Neues, Geändertes und Gelöschtes. Stopp: beendet den laufenden Durchgang. Neu lesen: schickt jedes Foto und PDF erneut durch Opensolr, ohne etwas zu leeren. Dokumente: liest gedruckten Text erneut. Reset: leert den Index und füllt ihn aus der Kopie auf diesem Telefon neu.</string>
+    <string-array name="sync_does_resync">
+        <item>Nur was in Ihren Ordnern neu, geändert oder gelöscht ist</item>
+        <item>Was schon im Index ist, wird nicht erneut gesendet</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>Beendet den laufenden Sync und das Lesen der Gesichter</item>
+        <item>Ein laufendes „Neu lesen“ wird verworfen, nicht für später aufgehoben</item>
+        <item>Nichts startet wieder, bis Sie eine Taste drücken</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>Schickt jedes Foto und PDF auf diesem Telefon erneut durch Opensolr</item>
+        <item>Leert nichts: Ihre Tags, Personen und Beschreibungen bleiben</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>Liest den gedruckten Text erneut</item>
+        <item>Nur dort, wo schon Text gefunden wurde</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>Leert den Index</item>
+        <item>Füllt ihn aus der Kopie auf diesem Telefon neu; kein Foto wird erneut gesendet</item>
+    </string-array>
     <string name="sync_auto">Automatischer Neu-Sync</string>
     <string name="sync_daily">Täglich</string>
     <string name="sync_weekly">Wöchentlich</string>

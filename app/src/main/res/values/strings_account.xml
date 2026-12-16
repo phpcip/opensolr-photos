@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="acc_zone_updates">App updates</string>
-    <string name="acc_zone_info">Account info</string>
-    <string name="acc_zone_stats">Account stats</string>
+    <string name="acc_zone_info">Account</string>
+    <string name="acc_sec_usage">Usage</string>
+    <string name="acc_sec_index">Index</string>
+    <string name="acc_manage_index">Manage Index in Opensolr</string>
     <string name="acc_zone_settings">Settings</string>
     <string name="acc_title">Opensolr account</string>
     <string name="acc_signed_in">Signed in</string>
     <string name="acc_email">Email</string>
     <string name="acc_plan">Plan</string>
-    <string name="acc_index">This phone\'s index</string>
     <string name="acc_privacy">Privacy policy</string>
     <string name="acc_delete_account">Delete account and data</string>
     <string name="acc_app_version">App version</string>
@@ -45,13 +46,12 @@
     <string name="acc_could_not_refresh">Could not refresh</string>
     <string name="acc_refreshing">Refreshing…</string>
     <string name="acc_refresh">Refresh</string>
-    <string name="acc_feedback">Feedback</string>
-    <string name="acc_haptics">Haptic feedback</string>
+    <string name="acc_feedback">Haptic Feedback</string>
     <string name="acc_haptics_text">A tap you can feel when you pick photos, cross a month on the scroll bar, or change a filter.</string>
     <string name="acc_language">Language</string>
     <string name="acc_language_phone">Phone\'s language</string>
     <string name="acc_language_text">The app follows your phone\'s language when it speaks it, and English otherwise.</string>
-    <string name="acc_places">Places</string>
+    <string name="acc_places">Locate Photos</string>
     <string name="acc_place_new">Locate new photos</string>
     <string name="acc_place_new_text">A new photo without a position takes the place of the phone photo closest to it in time (within 30 minutes), or, if taken in the last 2 hours and synced while the app is open, the phone\'s own position. Photos that already have one are never touched.</string>
     <string name="acc_place_no_location">Without location access only the phone\'s own photos are used. Allow location for the app to use the phone\'s position as well.</string>

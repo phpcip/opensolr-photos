@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">Copia de seguridad de fotos</string>
-    <string name="stg_zone">Copia de seguridad</string>
+    <string name="stg_zone">Configuración de la copia de seguridad</string>
     <string name="stg_mobile_data">Usar datos móviles</string>
     <string name="stg_mobile_data_text">La sincronización, la copia y la restauración funcionan en cualquier red. Desactivado: solo con Wi-Fi.</string>
     <string name="stg_quality">Calidad de la copia</string>
     <string name="stg_quality_original">Originales</string>
     <string name="stg_open">Backend de almacenamiento</string>
     <string name="stg_open_text">Tus fotos respaldadas en tu propio bucket S3 o carpeta WebDAV, y recuperadas en un teléfono nuevo.</string>
-    <string name="stg_open_set">Copia de seguridad y backend</string>
+    <string name="stg_open_set">Gestionar el backend de la copia</string>
     <string name="stg_open_set_text">Ábrelo para ver la copia o para cambiar a otro bucket S3 o carpeta WebDAV.</string>
     <string name="stg_wait_wifi">Esperando Wi-Fi para sincronizar</string>
     <string name="stg_wait_wifi_text">Usar datos móviles está desactivado. Tus fotos nuevas se sincronizan cuando el teléfono está en Wi-Fi.</string>

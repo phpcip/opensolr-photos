@@ -68,6 +68,9 @@ enum class GroupBy(val key: String, val labelRes: Int) {
 object Actions {
 
     const val DASHBOARD_URL = "https://opensolr.com/admin/solr_manager/dashboard"
+    /** The index's own page in the Opensolr control panel. */
+    fun indexUrl(indexName: String): String = "https://opensolr.com/admin/solr_manager/tools/" + Uri.encode(indexName)
+
     const val PROJECT_URL = "https://opensolr.com/opensolr-photos"
     const val PRIVACY_URL = "https://opensolr.com/opensolr-photos-docs/privacy"
     const val DELETE_ACCOUNT_URL = "https://opensolr.com/delete-account"

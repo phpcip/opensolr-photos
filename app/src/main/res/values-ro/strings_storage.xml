@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">Backup poze</string>
-    <string name="stg_zone">Backup</string>
+    <string name="stg_zone">Configurare backup</string>
     <string name="stg_mobile_data">Folosește datele mobile</string>
     <string name="stg_mobile_data_text">Sync-ul, backup-ul și aducerea înapoi merg pe orice rețea. Oprit: doar pe Wi-Fi.</string>
     <string name="stg_quality">Calitatea backup-ului</string>
     <string name="stg_quality_original">Originale</string>
     <string name="stg_open">Backend de stocare</string>
     <string name="stg_open_text">Pozele tale salvate în bucket-ul tău S3 sau în folderul tău WebDAV și aduse înapoi pe un telefon nou.</string>
-    <string name="stg_open_set">Backup și backend</string>
+    <string name="stg_open_set">Administrează backend-ul de backup</string>
     <string name="stg_open_set_text">Deschide ca să vezi backup-ul sau ca să treci pe alt bucket S3 ori pe alt folder WebDAV.</string>
     <string name="stg_wait_wifi">Se așteaptă Wi-Fi pentru sync</string>
     <string name="stg_wait_wifi_text">Folosește datele mobile e oprit. Pozele tale noi se sincronizează când telefonul e pe Wi-Fi.</string>

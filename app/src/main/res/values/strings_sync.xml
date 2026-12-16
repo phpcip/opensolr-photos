@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">Documents</string>
     <string name="sync_btn_reset">Reset</string>
     <string name="sync_buttons_zone">What each button does</string>
-    <string name="sync_buttons_text">Re-Sync: only what is new, changed or deleted. Stop: ends the current run. Re-read: sends every photo and PDF through Opensolr again, without emptying anything. Documents: reads printed text again. Reset: empties the index and fills it again from the copy on this phone.</string>
+    <string-array name="sync_does_resync">
+        <item>Only what is new, changed or deleted in your folders</item>
+        <item>What is already in the index is not sent again</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>Ends the sync at work, and the reading of faces</item>
+        <item>A Re-read in progress is dropped, not kept for later</item>
+        <item>Nothing starts again until you press a button</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>Sends every photo and PDF on this phone through Opensolr again</item>
+        <item>Empties nothing: your tags, people and wording stay</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>Reads the printed text again</item>
+        <item>Only where text was found before</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>Empties the index</item>
+        <item>Fills it again from the copy on this phone; no photo is sent again</item>
+    </string-array>
     <string name="sync_auto">Automatic Re-Sync</string>
     <string name="sync_daily">Every day</string>
     <string name="sync_weekly">Every week</string>

@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">Notifications</string>
     <string name="ob_p_notifications_why">To show sync progress and plan alerts</string>
     <string name="ob_p_location">Your location</string>
-    <string name="ob_p_location_why">Not asked for now; only if you turn on Locate new photos, under Me, Settings, Places</string>
+    <string name="ob_p_location_why">Not asked for now; only if you turn on Locate new photos, under Me, Settings, Locate Photos</string>
     <string name="ob_allow">Allow</string>
     <string name="ob_folders">Photo folders</string>
     <string name="ob_folders_lead">Open a folder to see what is inside it. Ticking one takes every photo, video and PDF in it, including the folders below it.</string>

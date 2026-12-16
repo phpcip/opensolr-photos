@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="acc_zone_updates">Mises à jour de l\'app</string>
-    <string name="acc_zone_info">Infos du compte</string>
-    <string name="acc_zone_stats">Statistiques du compte</string>
+    <string name="acc_zone_info">Compte</string>
+    <string name="acc_sec_usage">Utilisation</string>
+    <string name="acc_sec_index">Index</string>
+    <string name="acc_manage_index">Gérer l\'index dans Opensolr</string>
     <string name="acc_zone_settings">Réglages</string>
     <string name="acc_title">Compte Opensolr</string>
     <string name="acc_signed_in">Connecté</string>
     <string name="acc_email">E-mail</string>
     <string name="acc_plan">Forfait</string>
-    <string name="acc_index">Index de ce téléphone</string>
     <string name="acc_privacy">Politique de confidentialité</string>
     <string name="acc_delete_account">Supprimer le compte et les données</string>
     <string name="acc_app_version">Version de l\'app</string>
@@ -45,13 +46,12 @@
     <string name="acc_could_not_refresh">Actualisation impossible</string>
     <string name="acc_refreshing">Actualisation…</string>
     <string name="acc_refresh">Actualiser</string>
-    <string name="acc_feedback">Retour</string>
-    <string name="acc_haptics">Retour haptique</string>
+    <string name="acc_feedback">Retour haptique</string>
     <string name="acc_haptics_text">Une petite vibration quand vous choisissez des photos, passez un mois dans la barre de défilement ou changez un filtre.</string>
     <string name="acc_language">Langue</string>
     <string name="acc_language_phone">Langue du téléphone</string>
     <string name="acc_language_text">L\'app suit la langue de votre téléphone quand elle la parle, sinon l\'anglais.</string>
-    <string name="acc_places">Lieux</string>
+    <string name="acc_places">Localiser les photos</string>
     <string name="acc_place_new">Localiser les nouvelles photos</string>
     <string name="acc_place_new_text">Une nouvelle photo sans position prend le lieu de la photo du téléphone la plus proche dans le temps (30 minutes), ou, si elle date de moins de 2 heures et est synchronisée app ouverte, la position du téléphone. Celles qui en ont une ne sont jamais touchées.</string>
     <string name="acc_place_no_location">Sans accès à la position, seules les photos du téléphone sont utilisées. Autorisez la position pour utiliser aussi celle du téléphone.</string>

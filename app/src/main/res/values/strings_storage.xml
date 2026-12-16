@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">Photo backup</string>
-    <string name="stg_zone">Backup</string>
+    <string name="stg_zone">Backup Configuration</string>
     <string name="stg_mobile_data">Use mobile data</string>
     <string name="stg_mobile_data_text">Sync, backup and restore run on any network. Off: only on Wi-Fi.</string>
     <string name="stg_quality">Backup quality</string>
@@ -9,7 +9,7 @@
     <string name="stg_quality_1080">1080p</string>
     <string name="stg_open">Storage backend</string>
     <string name="stg_open_text">Your photos backed up to your own S3 bucket or WebDAV folder, and brought back on a new phone.</string>
-    <string name="stg_open_set">Backup and backend</string>
+    <string name="stg_open_set">Manage Backup Backend</string>
     <string name="stg_open_set_text">Open it to see the backup, or to change to another S3 bucket or WebDAV folder.</string>
     <string name="stg_wait_wifi">Waiting for Wi-Fi to sync</string>
     <string name="stg_wait_wifi_text">Use mobile data is off. Your new photos sync when this phone is on Wi-Fi.</string>

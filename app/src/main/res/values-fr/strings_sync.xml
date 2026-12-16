@@ -22,7 +22,27 @@
     <string name="sync_btn_documents">Documents</string>
     <string name="sync_btn_reset">Réinit.</string>
     <string name="sync_buttons_zone">Ce que fait chaque bouton</string>
-    <string name="sync_buttons_text">Resync : seulement ce qui est nouveau, modifié ou supprimé. Arrêt : arrête l\'exécution en cours. Relire : renvoie chaque photo et chaque PDF par Opensolr, sans rien vider. Documents : relit le texte imprimé. Réinit. : vide l\'index et le remplit à nouveau depuis la copie sur ce téléphone.</string>
+    <string-array name="sync_does_resync">
+        <item>Seulement ce qui est nouveau, modifié ou supprimé dans vos dossiers</item>
+        <item>Ce qui est déjà dans l\'index n\'est pas renvoyé</item>
+    </string-array>
+    <string-array name="sync_does_stop">
+        <item>Arrête la synchronisation en cours et la lecture des visages</item>
+        <item>Un « Relire » en cours est abandonné, pas gardé pour plus tard</item>
+        <item>Rien ne redémarre tant que vous n\'appuyez pas sur un bouton</item>
+    </string-array>
+    <string-array name="sync_does_reread">
+        <item>Renvoie par Opensolr chaque photo et chaque PDF de ce téléphone</item>
+        <item>Ne vide rien : vos tags, personnes et descriptions restent</item>
+    </string-array>
+    <string-array name="sync_does_documents">
+        <item>Relit le texte imprimé</item>
+        <item>Seulement là où du texte a déjà été trouvé</item>
+    </string-array>
+    <string-array name="sync_does_reset">
+        <item>Vide l\'index</item>
+        <item>Le remplit à nouveau depuis la copie sur ce téléphone ; aucune photo n\'est renvoyée</item>
+    </string-array>
     <string name="sync_auto">Resync automatique</string>
     <string name="sync_daily">Chaque jour</string>
     <string name="sync_weekly">Chaque semaine</string>

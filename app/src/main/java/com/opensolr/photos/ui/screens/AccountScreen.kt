@@ -48,6 +48,7 @@ import com.opensolr.photos.ui.GhostButton
 import com.opensolr.photos.ui.InfoRow
 import com.opensolr.photos.ui.Notice
 import com.opensolr.photos.ui.ScreenHeader
+import com.opensolr.photos.ui.SectionLabel
 import com.opensolr.photos.ui.SubZone
 import com.opensolr.photos.ui.UiState
 import com.opensolr.photos.ui.UsageRow
@@ -110,34 +111,25 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 Spacer(Modifier.height(18.dp))
             }
         }
-        FilterGroup(stringResource(R.string.acc_zone_info), 0, "info" in state.meZonesOpen, { viewModel.toggleMeZone("info") }) {
+        // who, what is used of the plan, the index, and what can be done with the account: one zone, a part at a time
+        FilterGroup(stringResource(R.string.acc_zone_info), state.planWarnings.size, "info" in state.meZonesOpen, { viewModel.toggleMeZone("info") }) {
             Column {
+                state.planWarnings.forEach { warning ->
+                    Notice(warning.text, title = warning.title)
+                    Spacer(Modifier.height(10.dp))
+                }
                 InfoRow(stringResource(R.string.acc_email), state.email ?: "")
                 account?.let { InfoRow(stringResource(R.string.acc_plan), it.planLabel, onOpen = { Actions.openUrl(context, Actions.DASHBOARD_URL) }) }
-                state.indexName?.let { InfoRow(stringResource(R.string.acc_index), it) }
-                Spacer(Modifier.height(14.dp))
-                GhostButton(stringResource(R.string.acc_privacy), onClick = { Actions.openUrl(context, Actions.PRIVACY_URL) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(10.dp))
-                GhostButton(stringResource(R.string.acc_delete_account), onClick = { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(18.dp))
-            }
-        }
-        FilterGroup(stringResource(R.string.acc_zone_stats), state.planWarnings.size, "stats" in state.meZonesOpen, { viewModel.toggleMeZone("stats") }) {
-            Column {
-                if (account != null) {
 
-                    state.planWarnings.forEach { warning ->
-                        Notice(warning.text, title = warning.title)
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    if (state.planWarnings.isNotEmpty()) Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(24.dp))
+                SectionLabel(stringResource(R.string.acc_sec_usage))
+                if (account != null) {
                     UsageRow(
                         stringResource(R.string.acc_disk),
                         Actions.formatMb(account.diskUsedMb), Actions.formatMb(account.diskLimitMb),
                         if (account.diskLimitMb > 0) (account.diskUsedMb / account.diskLimitMb).toFloat() else null,
                     )
                     UsageRow(
-
                         stringResource(R.string.acc_bw),
                         Actions.formatMb(account.bandwidthUsedMb), Actions.formatMb(account.bandwidthLimitMb),
                         if (account.bandwidthLimitMb > 0) (account.bandwidthUsedMb / account.bandwidthLimitMb).toFloat() else null,
@@ -153,26 +145,40 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                     }
                     InfoRow(stringResource(R.string.acc_photos_month), account.photosPerMonth?.let { stringResource(R.string.acc_about, Actions.formatCount(it.toLong())) } ?: stringResource(R.string.acc_no_cap))
                     account.photosLeftThisMonth?.let { InfoRow(stringResource(R.string.acc_photos_left), stringResource(R.string.acc_about, Actions.formatCount(it.toLong()))) }
-                    InfoRow(stringResource(R.string.acc_meaning_search), if (account.vectorAllowed) stringResource(R.string.acc_included) else stringResource(R.string.acc_not_included))
-                    InfoRow(stringResource(R.string.acc_indexes), stringResource(R.string.acc_x_of_y, account.indexesUsed.toString(), account.indexLimit.toString()))
-                    // the same number the Sync screen shows: a PDF once, whatever its pages
-                    (state.liveIndexCount?.toLong() ?: account.indexedDocs).let { if (it > 0) InfoRow(stringResource(R.string.acc_photos_index), Actions.formatCount(it)) }
                     InfoRow(stringResource(R.string.acc_updated), Actions.formatDate(account.refreshedAt))
-                    Spacer(Modifier.height(20.dp))
-
-                    Notice(
-                        stringResource(R.string.acc_limit_text),
-                        title = stringResource(R.string.acc_limit_title),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    GhostButton(stringResource(R.string.acc_open_account), onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }, modifier = Modifier.fillMaxWidth())
                 }
                 state.accountError?.let {
                     Spacer(Modifier.height(14.dp))
                     Notice(it, title = stringResource(R.string.acc_could_not_refresh))
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 GhostButton(if (state.accountRefreshing) stringResource(R.string.acc_refreshing) else stringResource(R.string.acc_refresh), onClick = { viewModel.refreshAccount() }, enabled = !state.accountRefreshing, modifier = Modifier.fillMaxWidth())
+                if (account != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Notice(stringResource(R.string.acc_limit_text), title = stringResource(R.string.acc_limit_title))
+                }
+
+                Spacer(Modifier.height(24.dp))
+                SectionLabel(stringResource(R.string.acc_sec_index))
+                if (account != null) {
+                    // the same number the Sync screen shows: a PDF once, whatever its pages
+                    (state.liveIndexCount?.toLong() ?: account.indexedDocs).let { if (it > 0) InfoRow(stringResource(R.string.acc_photos_index), Actions.formatCount(it)) }
+                    InfoRow(stringResource(R.string.acc_meaning_search), if (account.vectorAllowed) stringResource(R.string.acc_included) else stringResource(R.string.acc_not_included))
+                    InfoRow(stringResource(R.string.acc_indexes), stringResource(R.string.acc_x_of_y, account.indexesUsed.toString(), account.indexLimit.toString()))
+                }
+                state.indexName?.let { name ->
+                    Spacer(Modifier.height(14.dp))
+                    GhostButton(stringResource(R.string.acc_manage_index), onClick = { Actions.openUrl(context, Actions.indexUrl(name)) }, modifier = Modifier.fillMaxWidth())
+                }
+
+                Spacer(Modifier.height(24.dp))
+                SectionLabel(stringResource(R.string.acc_title))
+                Spacer(Modifier.height(14.dp))
+                GhostButton(stringResource(R.string.acc_open_account), onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                GhostButton(stringResource(R.string.acc_privacy), onClick = { Actions.openUrl(context, Actions.PRIVACY_URL) }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                GhostButton(stringResource(R.string.acc_delete_account), onClick = { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -180,6 +186,61 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
         if (state.storage != null) {
             FilterGroup(stringResource(R.string.sl_zone), 0, "links" in state.meZonesOpen, { viewModel.toggleMeZone("links") }) {
                 AlbumLinks(viewModel)
+            }
+        }
+        FilterGroup(stringResource(R.string.stg_zone), 0, "set_backup" in state.meZonesOpen, { viewModel.toggleMeZone("set_backup") }) {
+            val backupSpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            LaunchedEffect(state.meFocus) {
+                if (state.meFocus == "set_backup") {
+                    repeat(12) { androidx.compose.runtime.withFrameNanos { } }
+                    runCatching { backupSpot.bringIntoView() }
+                    viewModel.meFocusDone()
+                }
+            }
+            Column(Modifier.bringIntoViewRequester(backupSpot)) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.stg_mobile_data), style = MaterialTheme.typography.bodyLarge, color = p.ink)
+                        Text(stringResource(R.string.stg_mobile_data_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = state.useMobileData,
+                        onCheckedChange = { viewModel.setUseMobileData(it); Haptics.toggle(view, it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = p.accentFill, checkedThumbColor = p.onAccentFill, uncheckedTrackColor = p.chip, uncheckedBorderColor = p.hairline, uncheckedThumbColor = p.muted),
+                    )
+                }
+                state.storage?.let { storage ->
+                    Text(stringResource(R.string.stg_quality), style = MaterialTheme.typography.bodyLarge, color = p.ink)
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(com.opensolr.photos.data.StorageConfig.QUALITY_ORIGINAL to stringResource(R.string.stg_quality_original), com.opensolr.photos.data.StorageConfig.QUALITY_1080 to stringResource(R.string.stg_quality_1080)).forEach { (q, name) ->
+                            val on = storage.quality == q
+                            Text(
+                                name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (on) p.accent else p.ink,
+                                modifier = Modifier
+                                    .border(if (on) 1.5.dp else 1.dp, if (on) p.accent else p.hairline, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                                    .background(if (on) p.paper else p.chip, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                                    .clickable { Haptics.tap(view); viewModel.setBackupQuality(q) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                val backend = state.storage
+                if (backend != null) InfoRow(kindLabel(backend.kind), backend.label.ifBlank { backend.host })
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(if (backend != null) R.string.stg_open_set_text else R.string.stg_open_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                Spacer(Modifier.height(10.dp))
+                GhostButton(
+                    stringResource(if (backend != null) R.string.stg_open_set else R.string.stg_open),
+                    onClick = { viewModel.openStorage() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(18.dp))
             }
         }
         FilterGroup(stringResource(R.string.acc_zone_settings), 0, "settings" in state.meZonesOpen, { viewModel.toggleMeZone("settings") }) {
@@ -203,65 +264,10 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                         Spacer(Modifier.height(16.dp))
                     }
                 }
-                SubZone(stringResource(R.string.stg_zone), "set_backup" in state.meZonesOpen, { viewModel.toggleMeZone("set_backup") }) {
-                    val backupSpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                    LaunchedEffect(state.meFocus) {
-                        if (state.meFocus == "set_backup") {
-                            repeat(12) { androidx.compose.runtime.withFrameNanos { } }
-                            runCatching { backupSpot.bringIntoView() }
-                            viewModel.meFocusDone()
-                        }
-                    }
-                    Column(Modifier.bringIntoViewRequester(backupSpot)) {
-                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.stg_mobile_data), style = MaterialTheme.typography.bodyLarge, color = p.ink)
-                                Text(stringResource(R.string.stg_mobile_data_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Switch(
-                                checked = state.useMobileData,
-                                onCheckedChange = { viewModel.setUseMobileData(it); Haptics.toggle(view, it) },
-                                colors = SwitchDefaults.colors(checkedTrackColor = p.accentFill, checkedThumbColor = p.onAccentFill, uncheckedTrackColor = p.chip, uncheckedBorderColor = p.hairline, uncheckedThumbColor = p.muted),
-                            )
-                        }
-                        state.storage?.let { storage ->
-                            Text(stringResource(R.string.stg_quality), style = MaterialTheme.typography.bodyLarge, color = p.ink)
-                            Spacer(Modifier.height(4.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(com.opensolr.photos.data.StorageConfig.QUALITY_ORIGINAL to stringResource(R.string.stg_quality_original), com.opensolr.photos.data.StorageConfig.QUALITY_1080 to stringResource(R.string.stg_quality_1080)).forEach { (q, name) ->
-                                    val on = storage.quality == q
-                                    Text(
-                                        name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (on) p.accent else p.ink,
-                                        modifier = Modifier
-                                            .border(if (on) 1.5.dp else 1.dp, if (on) p.accent else p.hairline, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
-                                            .background(if (on) p.paper else p.chip, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
-                                            .clickable { Haptics.tap(view); viewModel.setBackupQuality(q) }
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                        }
-                        val backend = state.storage
-                        if (backend != null) InfoRow(kindLabel(backend.kind), backend.label.ifBlank { backend.host })
-                        Text(stringResource(if (backend != null) R.string.stg_open_set_text else R.string.stg_open_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
-                        Spacer(Modifier.height(10.dp))
-                        GhostButton(
-                            stringResource(if (backend != null) R.string.stg_open_set else R.string.stg_open),
-                            onClick = { viewModel.openStorage() },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
                 SubZone(stringResource(R.string.acc_feedback), "set_feedback" in state.meZonesOpen, { viewModel.toggleMeZone("set_feedback") }) {
                     Column {
                         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.acc_haptics), style = MaterialTheme.typography.bodyLarge, color = p.ink)
                                 Text(
                                     stringResource(R.string.acc_haptics_text),
                                     style = MaterialTheme.typography.bodySmall,

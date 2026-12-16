@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="stg_title">Sauvegarde des photos</string>
-    <string name="stg_zone">Sauvegarde</string>
+    <string name="stg_zone">Configuration de la sauvegarde</string>
     <string name="stg_mobile_data">Utiliser les données mobiles</string>
     <string name="stg_mobile_data_text">La synchro, la sauvegarde et la restauration fonctionnent sur tout réseau. Désactivé : en Wi-Fi seulement.</string>
     <string name="stg_quality">Qualité de la sauvegarde</string>
     <string name="stg_quality_original">Originaux</string>
     <string name="stg_open">Backend de stockage</string>
     <string name="stg_open_text">Vos photos sauvegardées dans votre propre bucket S3 ou dossier WebDAV, et ramenées sur un nouveau téléphone.</string>
-    <string name="stg_open_set">Sauvegarde et backend</string>
+    <string name="stg_open_set">Gérer le backend de sauvegarde</string>
     <string name="stg_open_set_text">Ouvrez pour voir la sauvegarde ou pour passer à un autre bucket S3 ou dossier WebDAV.</string>
     <string name="stg_wait_wifi">En attente du Wi-Fi pour la synchro</string>
     <string name="stg_wait_wifi_text">Utiliser les données mobiles est désactivé. Vos nouvelles photos se synchronisent quand le téléphone est en Wi-Fi.</string>

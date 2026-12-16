@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="acc_zone_updates">Actualizări aplicație</string>
-    <string name="acc_zone_info">Informații cont</string>
-    <string name="acc_zone_stats">Statistici cont</string>
+    <string name="acc_zone_info">Cont</string>
+    <string name="acc_sec_usage">Utilizare</string>
+    <string name="acc_sec_index">Index</string>
+    <string name="acc_manage_index">Administrează indexul în Opensolr</string>
     <string name="acc_zone_settings">Setări</string>
     <string name="acc_title">Contul Opensolr</string>
     <string name="acc_signed_in">Autentificat</string>
     <string name="acc_email">Email</string>
     <string name="acc_plan">Plan</string>
-    <string name="acc_index">Indexul acestui telefon</string>
     <string name="acc_privacy">Politica de confidențialitate</string>
     <string name="acc_delete_account">Șterge contul și datele</string>
     <string name="acc_app_version">Versiunea aplicației</string>
@@ -45,13 +46,12 @@
     <string name="acc_could_not_refresh">Nu s-a putut actualiza</string>
     <string name="acc_refreshing">Se actualizează…</string>
     <string name="acc_refresh">Actualizează</string>
-    <string name="acc_feedback">Reacție</string>
-    <string name="acc_haptics">Vibrație la atingere</string>
+    <string name="acc_feedback">Feedback haptic</string>
     <string name="acc_haptics_text">O atingere pe care o simți când alegi poze, treci peste o lună în bara de derulare sau schimbi un filtru.</string>
     <string name="acc_language">Limbă</string>
     <string name="acc_language_phone">Limba telefonului</string>
     <string name="acc_language_text">Aplicația folosește limba telefonului dacă o știe, altfel engleza.</string>
-    <string name="acc_places">Locuri</string>
+    <string name="acc_places">Localizează pozele</string>
     <string name="acc_place_new">Localizează pozele noi</string>
     <string name="acc_place_new_text">O poză nouă fără poziție ia locul pozei de telefon cea mai apropiată în timp (30 de minute) sau, dacă e din ultimele 2 ore și se sincronizează cu aplicația deschisă, poziția telefonului. Pozele care au deja loc nu se ating.</string>
     <string name="acc_place_no_location">Fără acces la locație se folosesc doar pozele telefonului. Permite locația ca să se folosească și poziția telefonului.</string>

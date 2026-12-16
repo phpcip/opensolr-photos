@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">Notificări</string>
     <string name="ob_p_notifications_why">Ca să arate progresul sync-ului și alertele planului</string>
     <string name="ob_p_location">Locația ta</string>
-    <string name="ob_p_location_why">Nu se cere acum; doar dacă pornești Localizează pozele noi, în Eu, Setări, Locuri</string>
+    <string name="ob_p_location_why">Nu se cere acum; doar dacă pornești Localizează pozele noi, în Eu, Setări, Localizează pozele</string>
     <string name="ob_allow">Permite</string>
     <string name="ob_folders">Foldere de poze</string>
     <string name="ob_folders_lead">Deschide un folder ca să vezi ce e în el. Bifarea unuia ia toate pozele, clipurile și PDF-urile din el, inclusiv din subfoldere.</string>

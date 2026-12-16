@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">Notificaciones</string>
     <string name="ob_p_notifications_why">Para mostrar el progreso y avisos del plan</string>
     <string name="ob_p_location">Tu ubicación</string>
-    <string name="ob_p_location_why">No se pide ahora; solo si activas Localizar fotos nuevas, en Yo, Ajustes, Lugares</string>
+    <string name="ob_p_location_why">No se pide ahora; solo si activas Localizar fotos nuevas, en Yo, Ajustes, Localizar fotos</string>
     <string name="ob_allow">Permitir</string>
     <string name="ob_folders">Carpetas de fotos</string>
     <string name="ob_folders_lead">Abre una carpeta para ver su contenido. Marcar una toma todas sus fotos, vídeos y PDF, incluidas las subcarpetas.</string>

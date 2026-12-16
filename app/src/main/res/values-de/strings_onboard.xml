@@ -39,7 +39,7 @@
     <string name="ob_p_notifications">Benachrichtigungen</string>
     <string name="ob_p_notifications_why">Um Sync-Fortschritt und Tarifhinweise zu zeigen</string>
     <string name="ob_p_location">Ihr Standort</string>
-    <string name="ob_p_location_why">Wird jetzt nicht abgefragt; nur wenn Sie Neue Fotos verorten einschalten, unter Ich, Einstellungen, Orte</string>
+    <string name="ob_p_location_why">Wird jetzt nicht abgefragt; nur wenn Sie Neue Fotos verorten einschalten, unter Ich, Einstellungen, Fotos verorten</string>
     <string name="ob_allow">Erlauben</string>
     <string name="ob_folders">Fotoordner</string>
     <string name="ob_folders_lead">Öffnen Sie einen Ordner, um den Inhalt zu sehen. Ein Häkchen nimmt jedes Foto, Video und PDF darin, samt Unterordnern.</string>
