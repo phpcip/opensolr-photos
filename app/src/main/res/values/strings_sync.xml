@@ -60,6 +60,7 @@
     <string name="rs_retry">Continues shortly</string>
     <string name="rs_failed">Did not finish</string>
     <string name="vm_resync_now">Reading %1$s now</string>
+    <string name="vm_resync_not_here">The full photo is not on this phone: re-sync it on the phone that has it.</string>
     <string name="sync_hidden">Kept from removed folders</string>
     <string name="fo_open_failed">No files app on this phone can open this folder.</string>
     <string name="sy_cannot_read">The photos on this phone could not be read. Nothing was changed.</string>

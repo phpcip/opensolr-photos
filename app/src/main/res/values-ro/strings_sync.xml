@@ -60,6 +60,7 @@
     <string name="rs_retry">Continuă în curând</string>
     <string name="rs_failed">Nu s-a terminat</string>
     <string name="vm_resync_now">Se citesc acum: %1$s</string>
+    <string name="vm_resync_not_here">Poza întreagă nu e pe acest telefon: resincronizeaz-o de pe telefonul care o are.</string>
     <string name="sync_hidden">Păstrate din foldere scoase</string>
     <string name="fo_open_failed">Nicio aplicație de fișiere de pe telefon nu poate deschide folderul.</string>
     <string name="sy_cannot_read">Pozele de pe telefon nu au putut fi citite. Nu s-a schimbat nimic.</string>

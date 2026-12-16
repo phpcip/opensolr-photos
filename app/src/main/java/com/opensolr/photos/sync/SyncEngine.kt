@@ -511,6 +511,7 @@ class SyncEngine(private val context: Context) {
                 }
                 // this phone's own from now on: a camera that writes its final picture a moment later changes this item, never makes another
                 cache.addSeen(stored)
+                Resyncing.done(prefs, stored)
             }
             suspend fun ingest(all: List<LocalPhoto>) {
                 val started = System.currentTimeMillis()
@@ -519,6 +520,7 @@ class SyncEngine(private val context: Context) {
                 val taken = takeFromIndex(solr, all)
                 // a file of this phone is known as this phone's from the moment its item is in the index
                 cache.addSeen(taken)
+                if (taken.isNotEmpty()) Resyncing.done(prefs, taken)
                 val batch = if (taken.isEmpty()) all else all.filter { it.id !in taken }
 
                 if (batteryPercent() < BATTERY_PAUSE_PERCENT) {
@@ -840,7 +842,10 @@ class SyncEngine(private val context: Context) {
             }
             if (rebuild) prefs.rebuildApproved = false
             // only what this run actually sent: anything asked for in the meantime stays queued
-            if (forced.isNotEmpty() || sent.isNotEmpty()) prefs.resyncIds = prefs.resyncIds - sent
+            // and what is not on this phone any more cannot be read here: it is not waited for without end
+            val here = com.opensolr.photos.storage.LocalFiles
+            val gone = if (here.ready.value) forced.filter { it !in sent && it !in local && !here.has(it) } else emptyList()
+            if (forced.isNotEmpty() || sent.isNotEmpty()) Resyncing.done(prefs, sent + gone)
             if (wordingReset.isNotEmpty()) prefs.wordingResetIds = prefs.wordingResetIds - wordingReset
             if (rereadSince > 0) prefs.rereadAllSince = 0L
             cache.removeAllExcept(local.keys)
@@ -989,7 +994,7 @@ class SyncEngine(private val context: Context) {
         // the app now reads such files itself
         if (!sp.getBoolean("noread_retry_3240", false)) {
             val unread = cache.docIdsWhere("json LIKE '%\"no_picture_b\":true%'")
-            if (unread.isNotEmpty()) prefs.resyncIds = prefs.resyncIds + unread
+            if (unread.isNotEmpty()) Resyncing.ask(prefs, unread)
             sp.edit().putBoolean("noread_retry_3240", true).apply()
         }
     }

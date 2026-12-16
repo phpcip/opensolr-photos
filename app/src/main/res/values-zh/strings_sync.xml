@@ -60,6 +60,7 @@
     <string name="rs_retry">稍后继续</string>
     <string name="rs_failed">未完成</string>
     <string name="vm_resync_now">正在立即读取 %1$s 张</string>
+    <string name="vm_resync_not_here">完整照片不在此手机上：请在存有该照片的手机上重新同步。</string>
     <string name="sync_hidden">从已移除文件夹保留</string>
     <string name="fo_open_failed">这台手机上没有可以打开此文件夹的文件应用。</string>
     <string name="sy_cannot_read">无法读取此手机上的照片。未做任何更改。</string>

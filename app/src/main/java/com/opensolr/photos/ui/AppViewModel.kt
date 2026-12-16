@@ -316,6 +316,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        showResynced()
         // what another device changed or deleted reached this phone: the list on screen is read again
         viewModelScope.launch {
             com.opensolr.photos.data.CloneChanges.tick.drop(1).collect { refreshLocalQuietly() }
@@ -991,7 +992,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     prefs.facetsJson = null
                     if (resetWording) {
                         prefs.wordingResetIds = prefs.wordingResetIds + hit.id
-                        prefs.resyncIds = prefs.resyncIds + hit.id
+                        com.opensolr.photos.sync.Resyncing.ask(prefs, listOf(hit.id))
                     }
 
                     Actions.contentUris(context, listOf(hit)).firstOrNull()?.let { uri ->
@@ -2989,14 +2990,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A photo saved by the editor: written over, it is read again first; a new copy comes in with the sync started now. */
     fun photoEdited(overwrittenId: String?) {
-        if (overwrittenId != null && _state.value.hits.none { it.id == overwrittenId && it.pending }) prefs.resyncIds = prefs.resyncIds + overwrittenId
+        if (overwrittenId != null && _state.value.hits.none { it.id == overwrittenId && it.pending }) com.opensolr.photos.sync.Resyncing.ask(prefs, listOf(overwrittenId))
         afterStoppingEverything { true }
     }
 
+    /** A photo read again shows its new words at once, wherever it stands in the list. */
+    private fun showResynced() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { com.opensolr.photos.sync.Resyncing.show(prefs) }
+            var before = emptySet<String>()
+            com.opensolr.photos.sync.Resyncing.ids.collect { now ->
+                val landed = before - now
+                before = now
+                if (landed.isEmpty() || _state.value.hits.none { it.id in landed }) return@collect
+                val fresh = withContext(Dispatchers.IO) {
+                    photoCache.docsByIds(_state.value.hits.map { it.id }.filter { it in landed }).map { searches.hitOf(org.json.JSONObject(it)) }.associateBy { it.id }
+                }
+                _state.update { s -> s.copy(hits = s.hits.map { h -> fresh[h.id]?.copy(score = h.score) ?: h }) }
+            }
+        }
+    }
+
     fun resyncSelected() {
-        val ids = photosSynced().mapTo(HashSet()) { it.id }
-        if (ids.isEmpty()) return
-        prefs.resyncIds = prefs.resyncIds + ids
+        val chosen = photosSynced()
+        // read again from the file itself: only the phone that has it can
+        val local = com.opensolr.photos.storage.LocalFiles
+        val ids = chosen.filter { !local.ready.value || it.isPdfPage || local.has(it.id) }.mapTo(HashSet()) { it.id }
+        if (ids.isEmpty()) {
+            if (chosen.isNotEmpty()) flash(AppText.s(R.string.vm_resync_not_here))
+            return
+        }
+        com.opensolr.photos.sync.Resyncing.ask(prefs, ids)
         _state.update { it.copy(selecting = false, selectedIds = emptySet()) }
 
         // A sync already running is no reason to refuse: the photos asked for here are read with

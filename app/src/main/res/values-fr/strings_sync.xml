@@ -60,6 +60,7 @@
     <string name="rs_retry">Reprend bientôt</string>
     <string name="rs_failed">Non terminée</string>
     <string name="vm_resync_now">Lecture en cours : %1$s</string>
+    <string name="vm_resync_not_here">La photo entière n\'est pas sur ce téléphone : resynchronisez-la sur le téléphone qui l\'a.</string>
     <string name="sync_hidden">Gardées des dossiers retirés</string>
     <string name="fo_open_failed">Aucune app de fichiers de ce téléphone ne peut ouvrir ce dossier.</string>
     <string name="sy_cannot_read">Les photos de ce téléphone n\'ont pas pu être lues. Rien n\'a été modifié.</string>

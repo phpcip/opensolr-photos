@@ -60,6 +60,7 @@
     <string name="rs_retry">まもなく再開</string>
     <string name="rs_failed">未完了</string>
     <string name="vm_resync_now">%1$s枚を今すぐ読み込みます</string>
+    <string name="vm_resync_not_here">元の写真はこの端末にありません。写真がある端末で再同期してください。</string>
     <string name="sync_hidden">外したフォルダから保持</string>
     <string name="fo_open_failed">このフォルダを開けるファイルアプリがありません。</string>
     <string name="sy_cannot_read">この端末の写真を読み取れませんでした。何も変更されていません。</string>

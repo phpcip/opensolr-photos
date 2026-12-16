@@ -286,6 +286,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     val selectLabel = stringResource(R.string.cd_select_photo)
     // what is shown was asked for: a PDF's cell says which of its pages answer
     val searched = state.searchedQuery.isNotBlank() || state.filters.count > 0
+    // asked to be read again and not answered yet: they turn as the new ones do
+    val resyncing by com.opensolr.photos.sync.Resyncing.ids.collectAsState()
     val rows = remember(state.hits, state.searchedQuery, state.duplicateGroups, state.collapsedHeadings, state.skeleton, state.duplicatesMode, state.skippedMode, state.resultGroups) {
         if (state.resultGroups.isNotEmpty() && (!state.duplicatesMode || state.similarToId != null) && !state.skippedMode) {
             buildResultGroupRows(state.resultGroups, state.hits, state.collapsedHeadings)
@@ -1034,7 +1036,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
                                     )
                                 }
-                                if (hit.pending && !state.skippedMode) {
+                                if ((hit.pending || (resyncing.isNotEmpty() && row.all.any { it.id in resyncing })) && !state.skippedMode) {
                                     if (netHeld) WaitingMark(Modifier.align(Alignment.TopEnd).padding(4.dp)) else SyncingMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
                                 } else if (!state.skippedMode) {
                                     // while picking, the marks stay, under the tick
