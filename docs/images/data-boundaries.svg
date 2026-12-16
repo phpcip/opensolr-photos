@@ -67,6 +67,6 @@
     <text x="600" y="276" font-size="16" fill="#4a4540" text-anchor="middle">read down once, at install or reinstall</text>
 
     <text x="30" y="538" font-size="16" fill="#4a4540">Browsing, the counts and the suggestions cross nothing: they are answered from the phone's own copy.</text>
-    <text x="30" y="570" font-size="16" fill="#4a4540">* Or read on the phone (Me, Settings, Data processing): then only a small picture and the text of each page are sent.</text>
+    <text x="30" y="570" font-size="16" fill="#4a4540">* Or read on the phone (Me, Settings, Data Enrichment Processing): then only a small picture and the text of each page are sent.</text>
   </g>
 </svg>

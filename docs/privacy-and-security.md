@@ -22,11 +22,11 @@
 | Account email and API key | opensolr.com and api.opensolr.com, with each API call | It is your account |
 | The phone's name, the identifier Android gives this app on it, and the app's version | opensolr.com, when you sign in and when the index is created; the identifier also with a change of settings and a deletion | Yes, in your account: in its list of devices, and beside the index of that phone |
 
-**Where the reading is chosen:** *Me > Settings > Data processing*. *PDF files* and *Printed text* each have two
-choices, *On Opensolr* (the default) and *On this phone*. The choice applies to what is read from then on, and
-is one for all the phones of the account. With PDFs on the phone, the phone draws and reads the pages itself and
-only a small picture and the text of each page are sent. With printed text on the phone, the words are read from
-the photo itself before its small copy is sent, and Opensolr reads no text in it.
+**Where the reading is chosen:** *Me > Settings > Data Enrichment Processing*, one choice for PDFs and for the text
+printed in photos: *Server-Side* (the default) or *On This Phone*. It applies to what is read from then on, and
+is one for all the phones of the account. With *On This Phone*, the phone draws and reads the pages of a PDF itself
+and only a small picture and the text of each page are sent; the words printed in a photo are read from the photo
+itself before its small copy is sent, and Opensolr reads no text in it.
 
 **What is remembered:** what was read out of a picture or a page, as words, so the same picture or page sent again
 is not read or counted twice; and the search vector of a typed search, so its next pages cost nothing more. The
@@ -128,7 +128,7 @@ What you type is only ever sent to Solr as a bound parameter (`v=$uq`), and ever
 | Videos (`READ_MEDIA_VIDEO`) | To find the clips in the same folders and read one frame of each | No, clips are then left out |
 | All files access (`MANAGE_EXTERNAL_STORAGE`), GitHub build only | Android shows an app only its own PDFs: with it the app sees the PDFs other apps saved (Download, WhatsApp) in the folders you sync. The app asks once, and the Sync screen says so at the top while it is missing. With it, files brought back from your backup go into their own folders, and items you deleted on another phone are removed here without a question for each. The Google Play build does not have it and cannot ask for it: there the app sees only its own PDFs and those Android shares with it | No |
 | Photo locations (`ACCESS_MEDIA_LOCATION`) | Android removes GPS from photos without it | No, photos are then indexed without a place |
-| Location (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`) | Asked only if you turn on *Locate new photos*, in *Me > Settings > Places*, so a new photo without a position takes the phone's when it is synced while the app is open | No |
+| Location (`ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`) | Asked only if you turn on *Locate new photos*, in *Me > Settings > Locate Photos*, so a new photo without a position takes the phone's when it is synced while the app is open | No |
 | Camera | Only for *Scan*, which photographs a page | No |
 | Notifications | Sync progress and plan alerts | No |
 | Install packages (`REQUEST_INSTALL_PACKAGES`), GitHub build only | So the app can update itself when you ask for it | No |

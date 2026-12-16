@@ -48,10 +48,10 @@ that *PDF files* is on, under **Videos and PDFs** on the Sync screen, and that t
 
 **Where are my PDFs read, and how do I keep them on the phone?**
 By default each PDF is sent once, whole, to Opensolr, which reads its pages and deletes the file right after. To have
-them read on the phone, open **Me**, **Settings**, **Data processing**, and under *PDF files* choose **On this phone**:
+them read on the phone, open **Me**, **Settings**, **Data Enrichment Processing**, and choose **On This Phone**:
 from then on only a small picture and the text of each page are sent. On a plan without AI, and for a PDF larger than
-your plan's file size limit, the phone reads them whatever is chosen. *Printed text*, in the same place, is the same
-choice for the words printed in photos.
+your plan's file size limit, the phone reads them whatever is chosen. The same choice holds for
+the words printed in photos.
 
 **A PDF shows fewer pages than it has.**
 At most 100 pages per file are indexed. Change it on the Sync screen, under **Videos and PDFs**. A PDF locked with a
@@ -82,7 +82,7 @@ on). Details per brand: https://dontkillmyapp.com
 **I pressed a button while a sync was running.**
 Only one sync runs at a time, and no button is refused as busy: Sync, Reset, Re-read, Documents and Re-sync
 stop what is running first, do their work, then start again. **Stop** halts every sync and face job and
-holds them until you press a button again.
+holds them until you press a button again; photos waiting to be read again are dropped.
 
 **"N indexed photos are not on this phone any more. Nothing was removed from the index."**
 More than half of the indexed photos went missing at once. That is almost always a phone that cannot see
@@ -210,7 +210,13 @@ index; they go up with the next sync that does run.
 **I cannot type a person's name in the tag sheet.**
 People go on a photo only by naming a face: open the photo, tap *Faces*, tap a face and give it a name. The
 app then finds that person in your other photos and offers the ones it is not sure about under *Is this
-Anna?*. In the editor a name can only be taken off a photo, and from the People filter off the whole library.
+Anna?*. In the editor a name can only be taken off a photo.
+
+**The same person has two names, or a wrong one, on many photos.**
+Open **Filters**, **People**, and tap the pencil beside the name: type the new one, or pick it from the list, and it
+changes on every photo that carries it, on the faces too. For some photos only, tick them, tap **Tag**, then the name
+under *Already on these photos*: there it can be replaced or removed. The X in the People filter takes a name off every
+photo.
 
 **My tags and the names of people are not in the photo file.**
 Expected. The app no longer writes them there: tags, people and wording live on the phone and in your

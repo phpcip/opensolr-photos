@@ -84,15 +84,15 @@ photos deleted — is also what throws away the held search answers and the cach
 ## PDF files
 
 Every page of a PDF is a document of its own in the index, and a search shows the file once
-([search](search.md#pdfs-in-the-results)). Where the pages are read is set in *Me > Settings > Data processing >
-PDF files*, one choice for all the phones of the account:
+([search](search.md#pdfs-in-the-results)). Where the pages are read is set in *Me > Settings > Data Enrichment
+Processing*, one choice for PDFs and for the text printed in photos, the same on all the phones of the account:
 
-- **On Opensolr**, the default: each PDF is sent once, whole, up to ten files in a request (`photos_pdfs`), small
+- **Server-Side**, the default: each PDF is sent once, whole, up to ten files in a request (`photos_pdfs`), small
   ones together and a heavy one by itself. Opensolr reads the pages and deletes the file right after. A page that
   carries text is read from the file itself, a scanned page is read from its picture, and a page with no text
   gets a description of what it shows. The pages come back as they are done; what a cut connection left out is
   asked for again, a few times, and then read on the phone.
-- **On this phone**: the phone draws each page, reads its text, and sends a 1024 px picture and the text of each
+- **On This Phone**: the phone draws each page, reads its text, and sends a 1024 px picture and the text of each
   page through `photos_ingest`, ten pages per call. The file itself is not sent.
 
 The reading is done on the phone whatever the setting on a plan without AI, for a file larger than the plan's file
@@ -185,15 +185,15 @@ carries it up through `photos_words`. Nothing is ever written into the photo fil
 | Changing folders | Saving a new folder choice starts a sync |
 | *All files access* given | In the GitHub build, the PDFs that can now be seen are read at once |
 | **Re-Sync** | The *Re-Sync* button on the Sync screen |
-| **Stop** | Halts every sync and face job and holds them until the owner presses a button again (*Sync stopped. Nothing runs until you press Sync, Reset or another action.*). `SyncWorker.stopRequested` is checked between batches, because WorkManager cancellation cannot interrupt a batch already uploading. Sync, Reset, Re-read, Documents, Re-sync and the rebuild all stop everything first, do their work, then start the machinery again: none of them is ever refused as busy |
-| **Re-read** | Button on the Sync screen, with a confirmation that says what it does. Sets `AppPrefs.rereadAllSince` (now minus 10 minutes); every photo, clip and PDF whose `indexed_at` is older goes to Opensolr again as if picked for Re-sync. Nothing is emptied and no file is touched. Only what is on this phone is read; the rest keeps its words. Words, place, people and vector are made again, and the owner's tags, names and wording are kept (from the phone or the index). It is also how photos indexed earlier get the longer descriptions of today. Which photos those are, and how many, the phone works out from its own copy of the index (`PhotoCache.docsIndexedBefore`); a run that stops carries on where it was, since photos already rewritten are newer than the mark. Cleared when a run finishes |
+| **Stop** | Halts every sync and face job and holds them until the owner presses a button again (*Sync stopped. Nothing runs until you press Sync, Reset or another action.*). `SyncWorker.stopRequested` is checked between batches, because WorkManager cancellation cannot interrupt a batch already uploading. Sync, Reset, Re-read, Documents, Re-sync and the rebuild all stop everything first, do their work, then start the machinery again: none of them is ever refused as busy. What waited only to be read again (Re-read, Documents, Re-sync) is dropped (`AppViewModel.dropRereads`, `Resyncing.forget`, `PhotoCache.dropRereads`); new photos, edits not sent yet and photos whose wording was reset stay in the queue. The backup that follows a sync does not start after Stop |
+| **Re-read** | Button on the Sync screen, with a confirmation that says what it does. Sets `AppPrefs.rereadAllSince` (now minus 10 minutes); every photo, clip and PDF whose `indexed_at` is older goes to Opensolr again as if picked for Re-sync. Nothing is emptied and no file is touched. Only what is on this phone is read; the rest keeps its words. Words, place, people and vector are made again, and the owner's tags, names and wording are kept (from the phone or the index). It is also how photos indexed earlier get the longer descriptions of today. Which photos those are, and how many, the phone works out from its own copy of the index (`PhotoCache.docsIndexedBefore`); a run cut short by the battery or the network carries on where it was, since photos already rewritten are newer than the mark. Cleared when a run finishes, and by *Stop*: what was read again keeps its new words, the rest keeps the ones it has |
 | **Documents** | The *Documents* button on the Sync screen, with a confirmation. The phone picks out of its own copy of the index every photo and PDF page that has printed text in it (`PhotoCache.docsWithText`: what was really read, not a word in the description), queues them and starts a sync, which reads the text afresh. Nothing is removed from the index meanwhile |
 | **Photos changed** | While the app is alive, a `ContentObserver` on MediaStore images (`AppViewModel.mediaObserver`): 1.5 s after the changes settle, a sync starts if one of them is in your folders. When the app is not running, `SyncScheduler.watchMedia`: a WorkManager content-URI trigger, 60 s after the first change and at most 5 min later; one-shot by design, re-armed after every run and at every app start. A change that cannot be placed in a folder (a deleted photo) is checked against `MediaScanner.folderStamp`: the count of photos in your folders and the latest MediaStore write among them, one query, compared with the stamp of the last finished sync |
 | **Back to the app** | `MainActivity.onResume` compares the same folder stamp; a sync starts only if it differs, so an edit made while Android had closed the app is still picked up |
 | **Re-sync selected** | Only the chosen photos whose full file is on this phone (`LocalFiles.has`) are asked for; when none is, the app says *The full photo is not on this phone: re-sync it on the phone that has it.* and starts nothing. Their ids go to `AppPrefs.resyncIds`, through `Resyncing`, and a sync starts; those photos are read and written again whatever the phone's copy of the index says about them, and their word pauses and *could not be read* marks are cleared. Each one carries the sync mark in the grid until its own answer comes, also after the app was closed, and shows its new words at once, from the phone's copy. A photo that has left the phone meanwhile is not waited for: the end of the run takes it out |
 | **Pull the photo grid down** | Reloads the grid and starts a sync as well; a sync that is running is stopped first and started again |
 | **Kind to the battery** | The watch only starts a sync when a changed file is in one of your folders; a screenshot or a chat picture elsewhere is ignored without a single request. Two watch-started syncs stay at least 15 minutes apart (the change waits, it is not lost). The app paces its calls under your account's API rate limits, and if Opensolr still asks it to slow down, the run stops and is started again a little later instead of waiting with the phone awake. |
-| **Scheduled** | Every day, week or month, your choice on the Sync screen (every week by default); the safety net for what the watcher cannot see (words after the allowance resets or a pause ends, an index changed on the server). On Wi-Fi only, unless *Use mobile data* is on, in *Me > Settings > Backup*; any sync pauses under 10% battery and goes on by itself |
+| **Scheduled** | Every day, week or month, your choice on the Sync screen (every week by default); the safety net for what the watcher cannot see (words after the allowance resets or a pause ends, an index changed on the server). On Wi-Fi only, unless *Use mobile data* is on, in *Me > Backup Configuration*; any sync pauses under 10% battery and goes on by itself |
 
 **Only one sync runs at a time.** Both kinds are unique WorkManager jobs, and the worker also refuses to
 start while another sync runs in the same process. Pressing a button while a sync runs stops that sync
@@ -245,8 +245,8 @@ Under them, sections that fold and stay the way you left them:
   folders*. What is in a folder taken out stays in the index and in your backup, and is hidden on this phone alone
   (*Kept from removed folders* counts it); put the folder back and it is there again, with nothing read twice.
 - **Videos and PDFs**: a switch for each, and how many pages of a PDF are indexed at most. Where PDFs are read is in
-  *Me > Settings > Data processing*.
+  *Me > Settings > Data Enrichment Processing*.
 - **Automatic Re-Sync**: every day, every week or every month.
 - **Faces**: *Find faces in all photos* reads, once, the faces of photos indexed before faces existed, pausing under
   10% battery, stoppable. Faces already read are kept in the index and never read again.
-- **What each button does**: the five buttons in words.
+- **What each button does**: the five buttons, each with its icon and a short list of what it does.

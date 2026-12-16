@@ -30,9 +30,9 @@ The top of the photos screen is one row of small bordered buttons, each an icon 
 
 | Button | What it does |
 |---|---|
-| **Me** | Updates, the account and its usage, the album links, and every setting: data processing, backup, language, places, search tuning, the search cache |
-| **Scan** | Photographs a page and saves it straight, in a folder you sync |
+| **Me** | Updates, the account with its usage and its index, the album links, the backup configuration, and every setting: data enrichment processing, haptic feedback, language, locating photos, search tuning, the search cache |
 | **Sync** | The Sync screen ([sync](sync.md)) |
+| **Scan** | Photographs a page and saves it straight, in a folder you sync |
 | **Stats** | Your library in numbers ([stats](stats.md)) |
 | **Map** | The [map](map.md) of the current search |
 | **Search** | Opens the search line |
@@ -161,7 +161,7 @@ On screen a PDF is **one result**, at the place of its best page, whatever the n
 - counts, ticks and deletes take a PDF as one item. Deleting one removes the file and every page of it.
 
 https://photos.opensolr.com shows PDFs the same way. Where the pages are read, on Opensolr or on the phone, is set in
-*Me > Settings > Data processing* ([sync](sync.md#pdf-files)).
+*Me > Settings > Data Enrichment Processing* ([sync](sync.md#pdf-files)).
 
 ## The people in a photo
 
@@ -197,10 +197,20 @@ People go on a photo **only by naming faces**: the tag dialogs take no typed nam
 guesses a person from a photo's tags. In **Edit** a name can only be taken off a photo; a photo with one face
 and one name binds them (`FaceMatcher.nameOnlyFace`, `bindTagged`). A person the owner already put on a photo
 is put on the face that looks most like them, and the matcher only names a photo the owner put nobody on.
-A name comes off the whole library from the People filter: an X beside each name, confirmed first, off every
-photo and face (`unnameFaces`), sent with the usual sync. Two spellings of one name (case, diacritics,
-spaces: `Words.fold` on the phone, the same rule at Opensolr) are kept once. The names go
-into `persons_t` and `persons_ss` in the index and into the phone's copy; nothing is written into the file.
+
+A name already on photos can be **replaced** by another, or **taken off**:
+
+- on **every photo that carries it**, from the People filter: a pencil and an X beside each name;
+- on **the ticked photos**, from *Tag*: a tap on the name under *Already on these photos*.
+
+The number of photos is typed to confirm (`CountedDelete`). The people and the faces change together
+(`EditRepository.renamePerson`, `removePerson`; `PhotoCache.renameFaces`, `unnameFaces`), everyone else stays, and
+the change goes up with the usual sync: words and faces only, no photo is read or sent again. On the ticked photos the
+old name is kept in `face_rejects` for those faces, so recognition does not put it back. Another phone that has the
+library takes the names over from the index (`PhotoCache.takeFaceNames`) and refuses them the same way.
+
+Two spellings of one name (case, diacritics, spaces: `Words.fold` on the phone, the same rule at Opensolr) are kept
+once. The names go into `persons_t` and `persons_ss` in the index and into the phone's copy; nothing is written into the file.
 
 Names another app wrote into a file are read on the phone rather than carried on the 1024 px copy:
 `ExifInterface` converts the XMP packet to a `String` as ASCII, which turns a name with diacritics into
@@ -224,7 +234,8 @@ for photos with a wrong position or none):
 
 Under the form is what the ticked photos already carry — the names and the tags, each with the number of
 ticked photos it is on — so you can see what you are about to add to or replace. That list is read from the
-phone's copy of the index and costs no request.
+phone's copy of the index and costs no request. A tap on a name replaces it on the ticked photos, or takes it off
+them ([the people in a photo](#the-people-in-a-photo)); the sheet stays open, with the names as they are then.
 
 The owner's own wording of what a photo shows is kept the same way, in `meaning`, capped at
 `PhotoReader.MEANING_MAX_CHARS` (2,000, the same ceiling `photos_ingest` applies). Only a wording the owner
@@ -247,12 +258,12 @@ name, the total or its number, an invoice by the company on it, a shelf label by
 screenshot by what it says, a business card by the person's name. Nothing new to type and nothing to turn
 on: *chevron*, *invoice 4417* or *oak door* answer straight away.
 
-Where the text is read is *Printed text*, in *Me > Settings > Data processing*:
+Where the text is read is set in *Me > Settings > Data Enrichment Processing*, one choice for photos and PDFs:
 
-- **On Opensolr**, the default: from the 1024 px copy the phone sends anyway, which is deleted right after. It is
+- **Server-Side**, the default: from the 1024 px copy the phone sends anyway, which is deleted right after. It is
   lighter for the phone, and small print reads less well. Every photo is looked at, and only a reading with enough
   real words in it is kept.
-- **On this phone**: from the photo itself, before its small copy is sent, by a reader bundled with the app. Small
+- **On This Phone**: from the photo itself, before its small copy is sent, by a reader bundled with the app. Small
   print reads best; syncing takes a little longer on slower phones. Opensolr then reads no text in that photo.
 
 On a plan without vector search the text is always read on the phone, so receipts and documents are found by their
@@ -308,7 +319,8 @@ parameters, so no value can change the query. Each field's facet excludes that f
 The filters are a screen of their own, closed with *Done* or Back, never by a swipe. Every tap applies at
 once. Every value is listed (`facet.limit=-1`), alphabetically (years newest first); only *Meaning* stops at
 500. A field shows its first 10 values with *Show all (N)*; a field with more than 500 values, and *People*,
-get a search box over the list, and *People* an X beside each name to take it off the whole library. Every
+get a search box over the list, and *People* a pencil and an X beside each name, to replace it or take it off
+every photo that carries it. Every
 group carries the same heading the grid gives it, folds away with a tap, and shows a badge with how many of
 its own filters are on. All groups are folded when the screen is first opened, and
 what you unfold is remembered between visits. Small **Clear all** and **Done (N)** buttons, where N is the

@@ -18,10 +18,10 @@ Opensolr platform, and the phone's Opensolr Index. The app talks to each remote 
   copy is re-encoded from pixels and then given the few EXIF values the index uses: date, camera, lens,
   exposure, position. Without vector search on the plan nothing is read in it but those.
 - Sends each PDF whole, once, to be read by Opensolr, or draws and reads its pages on the phone and sends a small
-  picture and the text of each page: *Me > Settings > Data processing > PDF files*, on Opensolr by default. A
+  picture and the text of each page: *Me > Settings > Data Enrichment Processing*, *Server-Side* by default. A
   plan without AI, and a file larger than the plan's file size limit, are always read on the phone.
-- Reads the text printed in a photo on the phone, with a reader bundled with the app, when *Printed text* is set
-  to *On this phone* in the same place, or when the plan has no AI.
+- Reads the text printed in a photo on the phone, with a reader bundled with the app, when the same
+  choice is *On This Phone*, or when the plan has no AI.
 - Reads the photo's own facts from the file: its EXIF, and the names of the people in it when another app
   has already written them there (`PersonInImage` in XMP). It never writes any of this into a photo file.
 - Finds and fingerprints the faces in each photo on the phone (`FaceEngine`) and matches them to the people the
@@ -34,7 +34,8 @@ Opensolr platform, and the phone's Opensolr Index. The app talks to each remote 
 - Runs sync in the background with WorkManager, one sync at a time, and watches MediaStore so a sync runs
   on its own when photos change. Pulling the grid down also reloads and starts a sync. Every button that
   starts work (Sync, Reset, Re-read, Documents, Re-sync) stops whatever runs first, then starts; nothing is
-  refused as busy. **Stop** halts every sync and face job and holds them until the owner presses a button.
+  refused as busy. **Stop** halts every sync and face job and holds them until the owner presses a button; what
+  waited only to be read again is dropped, what is new or not sent yet stays in the queue.
   Whatever runs by itself is written on one notification, and a run started by a button says what it did.
 - Backs up to the owner's own S3 bucket or WebDAV folder, when one is set, straight from the phone.
 - Draws the map with osmdroid on OpenStreetMap tiles. Besides Opensolr, those tiles, your own storage when you

@@ -72,7 +72,7 @@
     <rect x="40" y="460" width="3" height="140" fill="#c05520"/>
     <text x="64" y="500" font-size="18" font-weight="700" fill="#111111">PDF files are sent whole, once, by default</text>
     <text x="64" y="532" font-size="17" fill="#4a4540">Opensolr reads the pages (the text in the file, and the text of scanned pages) and deletes the file right after.</text>
-    <text x="64" y="558" font-size="17" fill="#4a4540">Me, Settings, Data processing keeps the reading on the phone: then only a small picture and the text of each page</text>
-    <text x="64" y="584" font-size="17" fill="#4a4540">are sent. The phone always reads them itself on a plan without AI, or when a file is over the plan's size limit.</text>
+    <text x="64" y="558" font-size="17" fill="#4a4540">On This Phone, in Me, Settings, Data Enrichment Processing, keeps the reading on the phone: then only a small</text>
+    <text x="64" y="584" font-size="17" fill="#4a4540">picture and the text of each page are sent. Always so on a plan without AI, or for a file over the size limit.</text>
   </g>
 </svg>

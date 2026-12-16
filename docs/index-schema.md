@@ -30,7 +30,7 @@ APK, so the app always uploads exactly what is in the repository.
 | `city`, `region`, `province`, `community`, `country`, `country_code`, `street_s`, `postal_code_s` | string | The nearest named place of the position, and the street when it is known |
 | `altitude` | float | EXIF, metres |
 | `meaning` | text | What Opensolr's AI wrote about the photo, one or two detailed sentences (who or what, colours, clothes, what happens, the place, the light), or the owner's own wording (kept here and on the phone; never written into the file). For a page of text, the words it opens with |
-| `ocr_t` | text | The text printed **in** the photo, read by Opensolr or on the phone (*Me > Settings > Data processing*): a gas receipt, an invoice, a shelf label, a screenshot. For a page of a PDF, its text: the one in the file, or the one read from a scan. Separate from `meaning`, which is what the photo *shows* |
+| `ocr_t` | text | The text printed **in** the photo, read by Opensolr or on the phone (*Me > Settings > Data Enrichment Processing*): a gas receipt, an invoice, a shelf label, a screenshot. For a page of a PDF, its text: the one in the file, or the one read from a scan. Separate from `meaning`, which is what the photo *shows* |
 | `page_text_l` | long | For a page of a PDF: how many characters at the start of `ocr_t` are the page's own text, the text its vector is made of. Not there for a page that is a picture |
 | `kind_s` | string | `video` for a clip, `pdf_page` for a page of a PDF; not there for a photo |
 | `duration_l` | long | The length of a clip, in milliseconds |
