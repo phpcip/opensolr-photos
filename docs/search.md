@@ -62,7 +62,7 @@ list less than the handle, to land on one day. The handle stays two seconds afte
 grid stops, then fades; only the handle answers the finger, the rest of the edge belongs to the grid.
 
 The bar is a map of the grid's **height**, not of its row count. The map is packed the
-way the grid packs — photos fill a line of as many columns as the screen holds, a heading takes a line of
+way the grid packs — photos fill a line of as many columns as the chosen [size](#results) gives on this screen, a heading takes a line of
 its own and closes the one before it, and a group whose last line is half empty still costs a whole line.
 The row heights are learned once, the first time each kind of row is drawn, and held still while a finger
 is on the bar; the grid's own top and bottom padding counts towards the travel, so the bar reaches the last
@@ -387,8 +387,10 @@ tap away.
 
 ## Results
 
-Pages of 60, loaded as you scroll. Thumbnails are decoded from the photos on the phone; nothing is
-downloaded to draw the grid.
+Pages of 60, loaded as you scroll. Thumbnails are small pictures kept on the phone, made from its photos or, for a
+photo only the backup holds, from its 720 px copy as that comes down (`Thumbs`); nothing is downloaded to draw the
+grid. `GridPictures` reads them at the size of the cells and keeps many screens of them in memory, and `SteadyGrid`
+builds the next rows before they come in.
 
 - **The buttons above the grid**, left to right: the AI switch (with a query), the grouping, Filters, Similar photos, the red
   *!* for photos the phone could not read (when there are some), Reload, the album link of what is shown (with a
@@ -413,6 +415,10 @@ downloaded to draw the grid.
     `transformable` or `detectTransformGestures`: both answer a *one*-finger drag as a pan and consume it,
     and the swipe to the next photo dies with them.
   - **Tag** opens the tags over the photo; leaving them puts the photo's details back.
+- **The size of the pictures**: two fingers apart make them larger, together smaller, in three sizes (`GridZoom`). The
+  smallest fits as many as the screen holds, three side by side on a phone held upright; the next ones give two and one
+  there, and more on a wider screen. The list follows the fingers and the photo under them stays under them. It works
+  while selecting too. The size is kept on the device (`AppPrefs.gridLevel`) and is not shared with the others.
 - **Selecting photos**: there is no *Select* button and no *Check all*. A long press on a photo starts
   selection, as every gallery does, and it ends by itself when the last tick goes, or at once with a tap on the ✓ count above the grid, which clears every tick.
   **Keep the finger down after the long press and drag**: every photo between the one it started on and the

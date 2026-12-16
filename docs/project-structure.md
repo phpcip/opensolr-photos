@@ -95,6 +95,7 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - `FaceWorker.kt` — names the newest faces from the people known so far after each sync, and, on request, reads the faces of every photo once (`SCAN_ALL`), in short runs, pausing under 10% battery.
 - `SyncScheduler.kt` — starts a sync now, sets the daily, weekly or monthly schedule, and exposes the live status the screens show.
 - `Notifier.kt`, `RunBoard.kt`, `RunNotice.kt` — every notification the app posts. All the work the app does by itself is on one: the step, the file in hand, and why it waits or stopped.
+- `AllDone.kt` — what a sync the owner asked for and the backup after it did, said once, when nothing of it is left.
 - `PlanWatch.kt` — the warnings at 90% and at a plan limit, each posted once.
 
 ### `search/` — finding photos
@@ -118,6 +119,9 @@ Everything below lives under `app/src/main/java/com/opensolr/photos/`. The packa
 - `AppRoot.kt` — picks which screen to draw from `UiState.screen`.
 - `screens/` — the screens: sign-in, welcome, permissions, folders and setup in `OnboardingScreens.kt`; `SearchScreen.kt` with the header, the filter and details sheets, the duplicates view and the selection bar; `EditSheet.kt` for one photo; `BulkTagSheet.kt` for many at once (My tags with its Add or Replace switch, a place, and the people and tags the ticked photos already carry underneath, where a name can be replaced or taken off); `FaceViews.kt` (the faces of a photo in the viewer, naming them, and the *Is this X?* review); `ViewerSharpLayer.kt` (the full-resolution layer of a magnified photo); `AlbumsScreen.kt` (no longer on the header); `StatsScreen.kt` (the charts, drawn with Compose's own Canvas, and their tables); `MapScreen.kt`; `SyncScreen.kt`; `AccountScreen.kt`.
 - `map/PhotoClusterOverlay.kt` — groups the map's photos into thumbnail markers.
+- `GridPictures.kt`, `Images.kt` — the pictures of the list, read at the size of its cells from the small pictures kept on the phone (`Thumbs`).
+- `GridZoom.kt` — two fingers on the list: the three sizes of its pictures.
+- `SteadyGrid.kt` — the rows of the list built ahead, a few cells after each drawn frame.
 - `RenamePerson.kt` — one person's name replaced by another: the new name, typed or picked, then the number of photos.
 - `Components.kt` — the shared building blocks: buttons, notices, labelled rows, usage bars, headers.
 - `Bars.kt` — `clearOfNavBar()` and `clearOfStatusBar()`, the room kept for the system's bars, never less than a fixed height, since some phones tell a dialog's window there are none; `WholeScreenWindow()`, which puts a dialog's window on the whole screen, behind the camera cut-out too.

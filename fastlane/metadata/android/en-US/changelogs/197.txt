@@ -1,0 +1,6 @@
+- Two fingers on the grid make the pictures larger or smaller, in three sizes.
+- The grid scrolls smoothly on tablets too.
+- A person's name can be replaced or taken off on many photos at once.
+- A name you took off a face or a photo stays off, on every phone, new ones too.
+- A phone sends only what you changed on it.
+- A new phone gets small copies first; the originals come down when you ask.

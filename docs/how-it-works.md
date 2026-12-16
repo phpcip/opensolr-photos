@@ -36,7 +36,8 @@ Opensolr platform, and the phone's Opensolr Index. The app talks to each remote 
   starts work (Sync, Reset, Re-read, Documents, Re-sync) stops whatever runs first, then starts; nothing is
   refused as busy. **Stop** halts every sync and face job and holds them until the owner presses a button; what
   waited only to be read again is dropped, what is new or not sent yet stays in the queue.
-  Whatever runs by itself is written on one notification, and a run started by a button says what it did.
+  Whatever runs by itself is written on one notification, and a run started by a button says what it did, once, when
+  the backup that follows it is done too.
 - Backs up to the owner's own S3 bucket or WebDAV folder, when one is set, straight from the phone.
 - Draws the map with osmdroid on OpenStreetMap tiles. Besides Opensolr, those tiles, your own storage when you
   set one, and GitHub (the update check and the update itself, only in a copy installed from GitHub) are the

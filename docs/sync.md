@@ -206,8 +206,9 @@ first and then does what was asked.
 
 While a sync runs it is a foreground data-sync job with a progress notification. Everything the app does by itself,
 a sync, the faces, the backup, shares that one notification: the step at work, the file in hand, how far it is, why
-it waits or stopped. A sync you started yourself says what it did when it is done, also when there was nothing to
-do. The top bar of the photo grid shows a turning sync icon; tapping it opens the Sync screen with the phase and the
+it waits or stopped. It keeps its place and its height while the counts and the bar change. A sync you started
+yourself says what it did when it is done, also when there was nothing to do. When the backup has work to do after it,
+this is said once, when the backup is done too, for both (*1 synced · 1 backed up*, `AllDone`). The top bar of the photo grid shows a turning sync icon; tapping it opens the Sync screen with the phase and the
 count.
 
 ## When a run stops early
