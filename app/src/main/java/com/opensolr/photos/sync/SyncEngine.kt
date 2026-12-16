@@ -1325,7 +1325,9 @@ class SyncEngine(private val context: Context) {
             val tried = HashSet<String>()
             for ((rowId, path) in rows) {
                 val name = path.substringAfterLast('/')
-                if (name !in names || !tried.add(path)) continue
+                // the name a restore gives it here when another item has its own
+                val marked = !isPdf && photo.fileName == com.opensolr.photos.storage.StorageEngine.markedName(name, rowId)
+                if ((name !in names && !marked) || !tried.add(path)) continue
                 val folder = MediaScanner.folderKey(path.removePrefix(root).substringBeforeLast('/', ""))
                 // the item's own id: a page's file is known by the id of its first page
                 val fileId = if (isPdf) MediaScanner.photoId(folder + name) else rowId

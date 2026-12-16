@@ -115,7 +115,7 @@ object LocalFiles {
                 // a photo or a clip is known by its own path; the pages of a PDF are settled by the sync
                 val ownId = MediaScanner.photoId(MediaScanner.folderKey(own.substringBeforeLast('/', "")) + own.substringAfterLast('/'))
                 val size = files[path]?.second ?: 0L
-                if (ownId == id && fileId != id && fileId !in all && size > 0 && size == all[id]?.remoteBytes) runCatching { cache.putAlias(fileId, id) }
+                if ((ownId == id || StorageEngine.isMarkedFor(own.substringAfterLast('/'), id)) && fileId != id && fileId !in all && size > 0 && size == all[id]?.remoteBytes) runCatching { cache.putAlias(fileId, id) }
             }
             fixes.forEach { (id, mid, path) -> if (runCatching { cache.relocateDoc(id, mid, path) }.isFailure) fixed = false }
             // only what changed, added in one write: a write per file into the screen's state costs seconds on a big library

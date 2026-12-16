@@ -53,6 +53,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     private fun createStorageTables(db: SQLiteDatabase) {
         db.execSQL(REMOTE_TABLE)
         db.execSQL(REMOTE_DEVICE_INDEX)
+        db.execSQL(REMOTE_PATH_INDEX)
         db.execSQL(CLOUD_TABLE)
         db.execSQL(ALIASES_TABLE)
         db.execSQL(PDF_PAGES_TABLE)
@@ -210,6 +211,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         if (oldVersion < 36) {
             db.execSQL(PLACED_TABLE)
         }
+        if (oldVersion < 39) db.execSQL(REMOTE_PATH_INDEX)
         // the file's own date, for the phones it comes down on
         if (oldVersion < 38) db.execSQL(DOCS_PDF_INDEX)
         if (oldVersion < 37) addColumnIfMissing(db, "remote", "modified", "INTEGER NOT NULL DEFAULT 0")
@@ -1847,6 +1849,27 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out
     }
 
+    /** What the backend holds at [path], as the manifests say. */
+    fun remoteAt(path: String): List<Remote> {
+        val out = ArrayList<Remote>()
+        readableDatabase.query("remote", REMOTE_COLUMNS, "path = ?", arrayOf(path), null, null, null).use { c -> while (c.moveToNext()) out += readRemote(c) }
+        return out
+    }
+
+    /** Photos and clips of different phones listed at one path of the backend with different sizes: one of them was written over. */
+    fun remoteOverwritten(): List<Remote> {
+        val out = ArrayList<Remote>()
+        readableDatabase.rawQuery(
+            "SELECT ${REMOTE_COLUMNS.joinToString(", ")} FROM remote WHERE path IN (SELECT path FROM remote WHERE path <> '' AND path NOT LIKE '%.pdf' " +
+                "GROUP BY path HAVING COUNT(DISTINCT device) > 1 AND COUNT(DISTINCT bytes) > 1) AND id NOT IN (SELECT id FROM deleted)", null,
+        ).use { c -> while (c.moveToNext()) out += readRemote(c) }
+        return out
+    }
+
+    /** Whether the library has an item, or the first page of a document, of the file [fileId]. */
+    fun hasItemOf(fileId: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM docs WHERE id IN (?, ?) LIMIT 1", arrayOf(fileId, com.opensolr.photos.media.MediaScanner.pageId(fileId, 1))).use { it.moveToFirst() }
+
     fun remotePathInUse(path: String): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM remote WHERE path = ? AND id NOT IN (SELECT id FROM deleted) LIMIT 1", arrayOf(path)).use { it.moveToFirst() }
 
@@ -2443,7 +2466,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
 
     companion object {
         private const val NAME = "photo_cache.db"
-        private const val VERSION = 38
+        private const val VERSION = 39
 
         @Volatile private var shared: PhotoCache? = null
 
@@ -2539,6 +2562,7 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         private const val WORD_RETRIES_TABLE = "CREATE TABLE IF NOT EXISTS word_retries (id TEXT PRIMARY KEY NOT NULL, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL)"
         private const val REMOTE_TABLE = "CREATE TABLE IF NOT EXISTS remote (id TEXT PRIMARY KEY NOT NULL, device TEXT NOT NULL, kind TEXT NOT NULL, bytes INTEGER NOT NULL, path TEXT NOT NULL, md5 TEXT, at INTEGER NOT NULL, modified INTEGER NOT NULL DEFAULT 0)"
         private const val REMOTE_DEVICE_INDEX = "CREATE INDEX IF NOT EXISTS remote_device ON remote (device, at)"
+        private const val REMOTE_PATH_INDEX = "CREATE INDEX IF NOT EXISTS remote_path ON remote (path)"
         private val REMOTE_COLUMNS = arrayOf("id", "device", "kind", "bytes", "path", "md5", "at", "modified")
         private const val CLOUD_TABLE = "CREATE TABLE IF NOT EXISTS cloud (id TEXT PRIMARY KEY NOT NULL, bytes INTEGER NOT NULL, at INTEGER NOT NULL)"
         private const val ALIASES_TABLE = "CREATE TABLE IF NOT EXISTS aliases (alias_id TEXT PRIMARY KEY NOT NULL, id TEXT NOT NULL)"

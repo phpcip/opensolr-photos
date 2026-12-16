@@ -161,7 +161,7 @@ class StorageEngine(private val context: Context) {
                     }
                     if (batch.size < BATCH) break
                 }
-                // a run cut short (Wi-Fi, battery, stop) leaves the request on: the next run carries on. It is over only
+                // a run cut short (Wi-Fi, battery) leaves the request on, Stop takes it off: the next run carries on. It is over only
                 // when every one of them is here, but for those the backend turned out not to have.
                 val stillOut = cache.cloudOnlyTotals().first.toInt()
                 prefs.downloadDone = total - minOf(stillOut, total)
@@ -266,6 +266,8 @@ class StorageEngine(private val context: Context) {
                 }
             }
 
+            resendOverwritten(backend, layout, localIds)
+
             // backup: what is indexed and on this phone but not in the backend yet
             val quality = config.quality
             var toSend = -1
@@ -281,12 +283,13 @@ class StorageEngine(private val context: Context) {
                     onProgress(Progress(AppText.s(R.string.stg_backing_up), uploaded + failed, maxOf(toSend, uploaded + failed), item.fileName))
                     val ok = try {
                         val changed = Changed.has(context, item.id)
-                        val sent = upload(backend, layout, photo, quality, changed)
+                        val place = backendPath(photo, item)
+                        val sent = upload(backend, layout, photo, place, quality, changed)
                         if (changed) {
                             runCatching { backend.delete(layout.webThumb(item.id)) }
                             Changed.done(context, item.id)
                         }
-                        cache.putRemote(listOf(PhotoCache.Remote(item.id, device, sent.first, sent.second, item.folder.trim('/') + "/" + item.fileName, sent.third, System.currentTimeMillis(), photo.modifiedSec)))
+                        cache.putRemote(listOf(PhotoCache.Remote(item.id, device, sent.first, sent.second, place, sent.third, System.currentTimeMillis(), photo.modifiedSec)))
                         Changed.manifestOwed(context, true)
                         true
                     } catch (e: UnreadableException) {
@@ -520,8 +523,55 @@ class StorageEngine(private val context: Context) {
     // the files sent up in this run: the pages of one PDF share their file, which goes up once
     private val sentFiles = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
 
-    private fun upload(backend: Backend, layout: Layout, photo: LocalPhoto, quality: String, changed: Boolean): Triple<String, Long, String?> {
-        val mainPath = layout.main(photo.folder, photo.fileName)
+    private val placeOf = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Where a file goes in the backend: its own folder and name. When another item of the library already has them
+     * (two phones, two different photos, one name) its name gets the start of its id, so neither is written over the other.
+     */
+    private fun backendPath(photo: LocalPhoto, item: PhotoCache.ToBackup): String {
+        val fileId = photo.parentId ?: photo.id
+        return placeOf.getOrPut(fileId) {
+            val folder = item.folder.trim('/')
+            val own = "$folder/${item.fileName}"
+            val named = MediaScanner.photoId(MediaScanner.folderKey(folder) + item.fileName)
+            if ((named != fileId && cache.hasItemOf(named)) || heldByAnother(own, photo, fileId)) "$folder/${markedName(item.fileName, fileId)}" else own
+        }
+    }
+
+    /** Whether the backend keeps at [path] a file that is not [photo]'s: another item, with other bytes. */
+    private fun heldByAnother(path: String, photo: LocalPhoto, fileId: String): Boolean {
+        var others = cache.remoteAt(path).filter { it.id != photo.id }
+        if (others.isEmpty()) return false
+        if (photo.kind == com.opensolr.photos.media.Kind.PDF) {
+            // the pages of one PDF share its file, the ones it has no more too
+            val pages = HashSet<String>()
+            for (n in 1..maxOf(photo.pages, PDF_PAGES_LOOKED)) pages += MediaScanner.pageId(fileId, n)
+            others = others.filter { it.id !in pages }
+            if (others.isEmpty()) return false
+        }
+        if (others.any { it.bytes != photo.sizeBytes || it.md5 == null }) return true
+        val mine = if (photo.kind == com.opensolr.photos.media.Kind.PDF) PhotoReader.fileMd5(context, photo) else PhotoReader.fileMd5(context, photo.uri)
+        return others.any { it.md5 != mine }
+    }
+
+    /**
+     * Two photos an earlier version sent under one name: the backend holds one of them. The other, when its file is on
+     * this phone, is taken off the list, so this run sends it again, under a name of its own.
+     */
+    private fun resendOverwritten(backend: Backend, layout: Layout, localIds: Set<String>) {
+        val rows = cache.remoteOverwritten()
+        if (rows.isEmpty()) return
+        for ((path, held) in rows.groupBy { it.path }) {
+            if (held.none { it.id in localIds }) continue
+            guard()
+            val there = backend.stat(layout.main(path.substringBeforeLast('/', ""), path.substringAfterLast('/'))) ?: 0L
+            cache.removeRemote(held.filter { it.bytes != there && it.id in localIds }.map { it.id })
+        }
+    }
+
+    private fun upload(backend: Backend, layout: Layout, photo: LocalPhoto, place: String, quality: String, changed: Boolean): Triple<String, Long, String?> {
+        val mainPath = layout.main(place.substringBeforeLast('/', ""), place.substringAfterLast('/'))
         val resolver = context.contentResolver
         val small = File.createTempFile("restore", ".jpg", context.cacheDir)
         val big = File.createTempFile("main", ".jpg", context.cacheDir)
@@ -618,7 +668,9 @@ class StorageEngine(private val context: Context) {
             written.fetched && digest != null -> digest.digest().joinToString("") { "%02x".format(it) }
             else -> PhotoReader.fileMd5(context, written.uri)
         }
-        val fileId = MediaScanner.photoId(MediaScanner.folderKey(folder) + name)
+        val doc = cache.doc(id)?.json?.let { runCatching { JSONObject(it) }.getOrNull() }
+        // the item this file is: a page's document, the photo itself; by its name only when the index no longer lists it
+        val fileId = doc?.let { it.optString("parent_s").ifBlank { id } } ?: MediaScanner.photoId(MediaScanner.folderKey(folder) + name)
         val newFileId = MediaScanner.photoId(MediaScanner.folderKey(written.folder) + written.name)
         // a PDF: every page of it is back with the file; a photo or clip: the one document
         val pages = if (id != fileId) cache.docIdsOfParent(fileId).ifEmpty { listOf(id) } else listOf(id)
@@ -925,6 +977,15 @@ class StorageEngine(private val context: Context) {
 
     companion object {
 
+        /** The name a file has in the backend when another item has its own: the start of its id is added. */
+        fun markedName(name: String, fileId: String): String {
+            val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+            return name.removeSuffix(ext) + "-" + fileId.take(8) + ext
+        }
+
+        /** Whether [name] is one [markedName] gave to the item [fileId]. */
+        fun isMarkedFor(name: String, fileId: String): Boolean = name.substringBeforeLast('.').endsWith("-" + fileId.take(8))
+
         fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
             "png" -> "image/png"
             "webp" -> "image/webp"
@@ -1020,13 +1081,14 @@ class StorageEngine(private val context: Context) {
             if (mimeOf(name).startsWith("video/") && !name.endsWith(".mp4", ignoreCase = true)) listOf("$name.mp4") else emptyList()
 
         const val RESTORE_EDGE = 1280
-        /** Left free on the phone after every original came down. */
         const val FULL_HD_EDGE = 1920
         const val BATTERY_PAUSE_PERCENT = 10
         private const val BATCH = 200
 
         // files moved at once: enough to fill the line on small files, few enough not to crowd the phone
         private const val LANES = 4
+        // how many pages of a PDF are looked for among the files the backend lists at its path
+        private const val PDF_PAGES_LOOKED = 2000
         private const val GUARD_EVERY_MS = 3_000L
         private const val MANIFEST_EVERY = 200
         private const val MANIFEST_MAX_AGE_MS = 24 * 60 * 60 * 1000L
