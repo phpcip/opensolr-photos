@@ -37,4 +37,6 @@
         <item quantity="many">%1$s a %2$s pages. La suppression retire le fichier et toutes ses pages, partout.</item>
         <item quantity="other">%1$s a %2$s pages. La suppression retire le fichier et toutes ses pages, partout.</item>
     </plurals>
+    <string name="mark_found_pages">p. %1$s</string>
+    <string name="found_on">Trouvé en page</string>
 </resources>

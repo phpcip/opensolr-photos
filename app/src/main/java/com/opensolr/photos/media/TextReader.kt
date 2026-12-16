@@ -27,17 +27,20 @@ class TextReader(context: Context) {
     private val input by lazy { MagicEraser.direct(3 * HEIGHT * WIDTH) }
     private val output by lazy { MagicEraser.direct(STEPS * CLASSES) }
 
-    /** The lines read in [photo], top to bottom and left to right, one per line; "" when none was read with confidence. */
-    fun read(photo: Bitmap): String {
+    /** What was read: the lines, top to bottom and left to right, and how much of all that was seen is in them. */
+    class Reading(val text: String, val sure: Float)
+
+    /** The text is "" when nothing was read with confidence. */
+    fun read(photo: Bitmap): Reading {
         val boxes = finder.findText(photo, reading = true).filter { it.width() >= MIN_SIDE && it.height() >= MIN_SIDE }
-        if (boxes.isEmpty()) return ""
+        if (boxes.isEmpty()) return Reading("", 0f)
         val net = reader ?: Interpreter(MagicEraser.model(app, MODEL), MagicEraser.options(THREADS)).also { reader = it }
         val read = ArrayList<Pair<RectF, String>>(boxes.size)
         for (box in boxes.take(MAX_BOXES)) {
             val text = readLine(net, photo, box)
             if (text.isNotBlank()) read += box to text
         }
-        return inLines(read)
+        return Reading(inLines(read), read.size.toFloat() / minOf(boxes.size, MAX_BOXES))
     }
 
     /** One box read: cropped from the picture, upright when it stands on its side, scaled to the reader's height. */

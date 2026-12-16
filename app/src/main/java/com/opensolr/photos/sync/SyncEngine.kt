@@ -575,7 +575,8 @@ class SyncEngine(private val context: Context) {
                     val ocrPhone = (prefs.ocrOnPhone || !vectorAllowed) && !read.noRead && read.upright != null
                     // a page that carries its own text is not read from its picture: the text is taken as written
                     val written = if (photo.kind == com.opensolr.photos.media.Kind.PDF && !read.noRead) com.opensolr.photos.media.PdfPages.text(context, photo.uri, photo.page) else null
-                    val ocrText = if (written != null) written else if (ocrPhone) try { textDoor.withLock { textReader().read(read.upright!!) } } catch (e: CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("SyncEngine", "text not read", e); null } else null
+                    var sure = 0f
+                    val ocrText = if (written != null) written else if (ocrPhone) try { textDoor.withLock { textReader().read(read.upright!!) }.let { sure = it.sure; it.text } } catch (e: CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("SyncEngine", "text not read", e); null } else null
                     val faces = try { if (photo.kind == com.opensolr.photos.media.Kind.PDF) null else readFaces(photo, people, read.upright) } finally { read.upright?.recycle() }
                     if (faces != null && edits == null && names.isEmpty()) {
                         names = cache.facesOf(photo.id).mapNotNull { it.person }.distinctBy { it.lowercase() }
@@ -589,7 +590,7 @@ class SyncEngine(private val context: Context) {
                         ownerTags = edits != null, ownerPersons = edits?.persons != null, ownerMeaning = !edits?.meaning.isNullOrEmpty(),
                         faces = faces, pixelHash = read.pixelHash, noRead = read.noRead,
                         // a reading that failed on the phone leaves the photo to the server, as before
-                        ocrPhone = ocrText != null, ocrText = ocrText.orEmpty(),
+                        ocrPhone = ocrText != null, ocrText = ocrText.orEmpty(), textLayer = written != null, ocrSure = sure,
                     )
                 }
                 val items = kotlinx.coroutines.coroutineScope {
@@ -631,6 +632,7 @@ class SyncEngine(private val context: Context) {
             suspend fun sendWhole(files: List<List<LocalPhoto>>): List<LocalPhoto> {
                 var left = files
                 var here = ArrayList<LocalPhoto>()
+                var silent = 0
                 repeat(PDF_ROUNDS) {
                     if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
                     val pages = HashMap<String, LinkedHashMap<String, LocalPhoto>>()
@@ -661,8 +663,9 @@ class SyncEngine(private val context: Context) {
                     progress(phase, items[0].file.fileName)
                     val asked = System.currentTimeMillis()
                     var answered = 0
+                    var cutShort = false
                     try {
-                        retrying {
+                        retrying(again = false) {
                             api.photosPdfs(session, connection.indexName, items, onPages = { item, results ->
                                 val waiting = pages[item.parentId] ?: HashMap()
                                 val got = results.mapNotNull { r -> r?.doc?.optString("id")?.let { id -> waiting.remove(id)?.let { it to r } } }
@@ -680,13 +683,18 @@ class SyncEngine(private val context: Context) {
                         return here
                     } catch (e: ServiceException) {
                         // cut short: the pages already answered are kept, the rest is asked again
+                        cutShort = true
+                        android.util.Log.w("OpensolrSync", "PDFs cut short: ${e.message}")
                     } catch (e: java.io.IOException) {
                         if (answered == 0) throw e
                     }
                     android.util.Log.i("OpensolrSync", "${items.size} PDFs sent whole: $answered pages in ${System.currentTimeMillis() - asked} ms")
                     left = pages.values.map { it.values.toList() }.filter { it.isNotEmpty() }
                     if (left.isEmpty()) return here
-                    if (answered == 0) { here += left.flatten(); return here }
+                    if (answered == 0) {
+                        if (!cutShort || silent >= ASK_AGAIN_MS.size) { here += left.flatten(); return here }
+                        delay(ASK_AGAIN_MS[silent++])
+                    }
                 }
                 here += left.flatten()
                 return here
@@ -1178,13 +1186,23 @@ class SyncEngine(private val context: Context) {
         return if (low) 1 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
     }
 
-    private suspend fun <T> retrying(block: suspend () -> T): T {
-        paceDoor.withLock { pace() }
-        try {
-            return block()
-        } catch (e: RateLimitedException) {
+    @Volatile private var serviceDown = false
 
-            throw RetryLaterException(e.retryAfterSeconds)
+    /** A failed answer is asked for [again], a few times with a pause between: a restart of the service takes a second or two. */
+    private suspend fun <T> retrying(again: Boolean = true, block: suspend () -> T): T {
+        var asked = 0
+        while (true) {
+            paceDoor.withLock { pace() }
+            try {
+                return block().also { serviceDown = false }
+            } catch (e: RateLimitedException) {
+                throw RetryLaterException(e.retryAfterSeconds)
+            } catch (e: ServiceException) {
+                // still failing after every pause: the next ones are asked once, until one is answered
+                if (!again || serviceDown || asked >= ASK_AGAIN_MS.size) { if (again) serviceDown = true; throw e }
+                android.util.Log.w("OpensolrSync", "asked again: ${e.message}")
+                delay(ASK_AGAIN_MS[asked++])
+            }
         }
     }
 
@@ -1596,6 +1614,7 @@ class SyncEngine(private val context: Context) {
         private const val PDF_REQUEST_BYTES = 32L * 1024 * 1024
         private const val PDF_REQUEST_PAGES = 300
         private const val PDF_ROUNDS = 4
+        private val ASK_AGAIN_MS = longArrayOf(2_000, 8_000)
 
         private const val QUICK_CHECK_MS = 24 * 60 * 60 * 1000L
 

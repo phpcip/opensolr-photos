@@ -750,7 +750,8 @@ class SearchRepository(private val context: Context) {
 
     private fun collation(page: SearchPage, typed: String): String? {
         val suggestion = page.didYouMean ?: return null
-        return suggestion.takeIf { it.isNotBlank() && !it.equals(typed, ignoreCase = true) }
+        // another year or another number is another question, never a spelling
+        return suggestion.takeIf { it.isNotBlank() && !it.equals(typed, ignoreCase = true) && it.filter(Char::isDigit) == typed.filter(Char::isDigit) }
     }
 
     /** The piece of the world the map is showing, as its corners. */

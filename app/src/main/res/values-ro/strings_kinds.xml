@@ -37,4 +37,6 @@
         <item quantity="few">%1$s are %2$s pagini. Ștergerea scoate fișierul și toate paginile lui de peste tot.</item>
         <item quantity="other">%1$s are %2$s de pagini. Ștergerea scoate fișierul și toate paginile lui de peste tot.</item>
     </plurals>
+    <string name="mark_found_pages">pag. %1$s</string>
+    <string name="found_on">Găsit la pagina</string>
 </resources>

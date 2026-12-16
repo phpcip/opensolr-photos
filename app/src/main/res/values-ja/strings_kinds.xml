@@ -35,4 +35,6 @@
     <plurals name="pdf_delete_text">
         <item quantity="other">%1$s は %2$s ページあります。削除すると、ファイルとすべてのページがすべての場所から消えます。</item>
     </plurals>
+    <string name="mark_found_pages">%1$s ページ</string>
+    <string name="found_on">見つかったページ</string>
 </resources>

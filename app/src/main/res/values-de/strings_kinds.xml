@@ -36,4 +36,6 @@
         <item quantity="one">%1$s hat %2$s Seite. Löschen entfernt die Datei überall.</item>
         <item quantity="other">%1$s hat %2$s Seiten. Löschen entfernt die Datei und jede ihrer Seiten überall.</item>
     </plurals>
+    <string name="mark_found_pages">S. %1$s</string>
+    <string name="found_on">Gefunden auf</string>
 </resources>

@@ -37,4 +37,6 @@
         <item quantity="many">%1$s tiene %2$s páginas. Al eliminarlo, el archivo y todas sus páginas se quitan de todas partes.</item>
         <item quantity="other">%1$s tiene %2$s páginas. Al eliminarlo, el archivo y todas sus páginas se quitan de todas partes.</item>
     </plurals>
+    <string name="mark_found_pages">pág. %1$s</string>
+    <string name="found_on">Encontrado en</string>
 </resources>

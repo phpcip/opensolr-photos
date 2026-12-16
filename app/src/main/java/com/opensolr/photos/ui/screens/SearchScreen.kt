@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -282,6 +283,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
     val gridWords = GridWords(stringResource(R.string.best_matches), stringResource(R.string.also_similar), stringResource(R.string.of_the_same))
 
     val selectLabel = stringResource(R.string.cd_select_photo)
+    // what is shown was asked for: a PDF's cell says which of its pages answer
+    val searched = state.searchedQuery.isNotBlank() || state.filters.count > 0
     val rows = remember(state.hits, state.searchedQuery, state.duplicateGroups, state.collapsedHeadings, state.skeleton, state.duplicatesMode, state.skippedMode, state.resultGroups) {
         if (state.resultGroups.isNotEmpty() && (!state.duplicatesMode || state.similarToId != null) && !state.skippedMode) {
             buildResultGroupRows(state.resultGroups, state.hits, state.collapsedHeadings)
@@ -1040,8 +1043,10 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                         hasTags = hit.customTags.isNotEmpty(),
                                         cloud = com.opensolr.photos.storage.CloudFiles.has(hit.id) || absentHere(hit),
                                         label = when {
-                                            row.extra.isNotEmpty() -> stringResource(R.string.mark_pages, Actions.formatCount((row.extra.size + 1).toLong()))
-                                            hit.isPdfPage -> "${hit.page}/${hit.pages}"
+                                            // in a search, the pages it found; otherwise how many there are
+                                            hit.isPdfPage && searched && hit.pages > 1 && row.extra.size + 1 < hit.pages -> stringResource(R.string.mark_found_pages, pagesFound(row.all))
+                                            hit.isPdfPage && hit.pages > 1 -> stringResource(R.string.mark_pages, Actions.formatCount(hit.pages.toLong()))
+                                            hit.isPdfPage -> "PDF"
                                             hit.isVideo -> com.opensolr.photos.ui.Images.duration(hit.durationMs)
                                             else -> null
                                         },
@@ -1194,6 +1199,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             bottomInset = bottomInset,
             onNeedMore = { if (!state.endReached && !state.searching) viewModel.search(reset = false) },
             viewModel = viewModel,
+            foundBy = remember(state.searchedQuery, searched) { if (searched) com.opensolr.photos.search.Excerpt.wordsOf(state.searchedQuery) else null },
             onDelete = { one ->
                 val sender = Actions.deleteRequest(context, Actions.contentUris(context, listOf(one)))
                 pendingDelete = setOf(one.id)
@@ -1441,19 +1447,24 @@ private sealed interface GridRow {
     }
 }
 
-/** Photos as cells; consecutive pages of one PDF become one cell. */
+/** Photos as cells; the pages of one PDF are one cell, where the first of them stands: in a search, the best one. */
 private fun MutableList<GridRow>.addPhotos(photos: List<PhotoHit>, group: String? = null) {
-    var i = 0
-    while (i < photos.size) {
-        val first = photos[i]
-        var j = i + 1
-        if (first.isPdfPage && first.parentId != null) {
-            while (j < photos.size && photos[j].parentId == first.parentId) j++
-        }
-        this += GridRow.Photo(first, group, if (j - i > 1) photos.subList(i + 1, j).toList() else emptyList())
-        i = j
+    val pages = photos.filter { it.isPdfPage && it.parentId != null }.groupBy { it.parentId!! }
+    val placed = HashSet<String>()
+    photos.forEach { hit ->
+        val mine = if (hit.isPdfPage) pages[hit.parentId] else null
+        if (mine == null) this += GridRow.Photo(hit, group)
+        else if (placed.add(hit.parentId!!)) this += GridRow.Photo(hit, group, mine.filter { it.id != hit.id }.sortedBy { it.page })
     }
 }
+
+/** Which pages of a PDF a search found, as its cell says it: "2, 5, 7 / 8", or the page shown, the best one, and how many more: "52 +24". */
+private fun pagesFound(all: List<PhotoHit>): String {
+    val numbers = all.map { it.page }.distinct()
+    return if (numbers.size > PAGES_NAMED) "${all[0].page} +${Actions.formatCount((numbers.size - 1).toLong())}" else numbers.sorted().joinToString(", ") + " / " + Actions.formatCount(all[0].pages.toLong())
+}
+
+private const val PAGES_NAMED = 3
 
 private fun buildSkeletonRows(
     skeleton: List<com.opensolr.photos.ui.DateGroup>,
@@ -1608,8 +1619,11 @@ private fun buildRows(
         // there. A list with no scores (browsing, nothing typed) has no ranking to group.
         val cut = scoreCut(hits) ?: if (hits.first().score > 0.0) hits.size else return ArrayList<GridRow>(hits.size).apply { addPhotos(hits) }
         val rows = ArrayList<GridRow>(hits.size + 2)
-        rows.addGroup("Best matches", hits.take(cut), text = words.best)
-        if (cut < hits.size) rows.addGroup("Also similar", hits.drop(cut), text = words.similar)
+        // a PDF with a page among the best keeps all its pages there
+        val here = hits.take(cut).mapNotNullTo(HashSet()) { if (it.isPdfPage) it.parentId else null }
+        val (more, rest) = hits.drop(cut).partition { it.isPdfPage && it.parentId in here }
+        rows.addGroup("Best matches", hits.take(cut) + more, text = words.best)
+        if (rest.isNotEmpty()) rows.addGroup("Also similar", rest, text = words.similar)
         return rows
     }
 
@@ -2803,6 +2817,8 @@ internal fun PhotoViewer(
     onDelete: (PhotoHit) -> Unit,
 
     viewModel: AppViewModel,
+    /** The words of the search that found these, empty for one by filters alone; null when nothing was searched. */
+    foundBy: List<String>? = null,
 ) {
     val context = LocalContext.current
     // one swipe = one item: the pages of a PDF are one item, turned only by the page arrows of the toolbar
@@ -2819,6 +2835,8 @@ internal fun PhotoViewer(
         more.forEach { (parent, pages) -> pages.indexOfFirst { it.id == shown[parent] }.takeIf { it >= 0 }?.let { pageOf[parent] = it } }
         allPages = allPages + more
     }
+    // of each PDF, the pages the search found: the others are there only to be turned to
+    val foundPages = remember(hits) { hits.filter { it.isPdfPage && it.parentId != null }.groupBy({ it.parentId!! }, { it.page }).mapValues { (_, pages) -> pages.distinct().sorted() } }
     fun hitAt(i: Int): PhotoHit? = items.getOrNull(i)?.let { item -> item[(item[0].parentId?.let { pageOf[it] } ?: 0).coerceIn(0, item.size - 1)] }
     fun itemOf(id: String?): Int = if (id == null) -1 else items.indexOfFirst { item -> item.any { it.id == id } }
     // the item opened, on the page that was tapped
@@ -3140,20 +3158,23 @@ internal fun PhotoViewer(
                 Column(
                     // clear of the front camera: under the cutout, with room to spare
                     Modifier.align(Alignment.TopCenter).padding(top = maxOf(topInset, WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(), 24.dp) + 28.dp, start = 24.dp + sideLeft, end = 24.dp + sideRight)
-                        .background(Color(0x99000000), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        .background(Color(0xE0000000), androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // a tap on the number: a box to jump to a page
-                    com.opensolr.photos.ui.PageJump(hit.page, hit.pages.coerceAtLeast(hit.page), Color.White.copy(alpha = 0.9f)) { n ->
+                    fun goTo(n: Int) {
                         val item = items.getOrNull(pager.currentPage).orEmpty()
                         val to = item.indexOfFirst { it.page >= n }.let { if (it < 0) item.size - 1 else it }
                         val parent = hit.parentId
                         if (parent != null && to >= 0) { pageOf[parent] = to; shownId = item[to].id }
                     }
+                    com.opensolr.photos.ui.PageJump(hit.page, hit.pages.coerceAtLeast(hit.page), Color.White.copy(alpha = 0.9f)) { n -> goTo(n) }
                     Text(
                         hit.fileName, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
                     )
+                    val found = foundPages[hit.parentId].orEmpty()
+                    if (foundBy != null && found.size in 1 until hit.pages) FoundOnPages(found, hit, foundBy) { goTo(it) }
                 }
             }
             if (showActions && hit != null && !clipFull) {
@@ -3326,6 +3347,44 @@ internal fun PhotoViewer(
         }
         }
     }
+}
+
+/** The pages of the PDF on screen the search found, a tap going to each, and on a found page the words searched for where they stand. */
+@Composable
+private fun FoundOnPages(pages: List<Int>, hit: PhotoHit, words: List<String>, onPage: (Int) -> Unit) {
+    val view = LocalView.current
+    val accent = LocalPalette.current.accentFill
+    // the page on screen is always among those seen
+    val chips = rememberLazyListState(pages.indexOf(hit.page).coerceAtLeast(0))
+    LaunchedEffect(hit.id) {
+        val at = pages.indexOf(hit.page)
+        if (at >= 0 && chips.layoutInfo.visibleItemsInfo.none { it.index == at && it.offset >= 0 && it.offset + it.size <= chips.layoutInfo.viewportEndOffset }) chips.animateScrollToItem(at)
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.found_on), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
+        LazyRow(Modifier.weight(1f, fill = false), state = chips, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(pages, key = { it }) { n ->
+                val on = n == hit.page
+                Text(
+                    n.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White,
+                    modifier = Modifier
+                        .background(if (on) accent else Color.Transparent, Corner)
+                        .border(1.dp, if (on) accent else Color.White.copy(alpha = 0.55f), Corner)
+                        .clickable { Haptics.tap(view); onPage(n) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+    val piece = remember(hit.id, hit.ocrText, words) { if (hit.page in pages) com.opensolr.photos.search.Excerpt.of(hit.ocrText, words) else null } ?: return
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            append(piece.text)
+            piece.marks.forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFC9A8), fontWeight = FontWeight.Bold), it.first, it.last + 1) }
+        },
+        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f), maxLines = 3, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable

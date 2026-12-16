@@ -35,4 +35,6 @@
     <plurals name="pdf_delete_text">
         <item quantity="other">%1$s 有 %2$s 页。删除会从所有位置移除该文件及其每一页。</item>
     </plurals>
+    <string name="mark_found_pages">第 %1$s 页</string>
+    <string name="found_on">找到的页</string>
 </resources>

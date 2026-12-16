@@ -269,6 +269,6 @@ class EditRepository(private val context: Context) {
             "camera_make,camera_model,lens,iso,exposure,f_number,focal_length,flash," +
             "has_location,location,altitude,city,region,province,community,country,country_code,street_s,postal_code_s," +
             "labels,meaning,ocr_t,persons_t,persons_ss,custom_tags,clip_model,embed_model,faces_json,pixel_hash," +
-            "kind_s,duration_l,page_i,pages_i,parent_s,no_picture_b"
+            "kind_s,duration_l,page_i,pages_i,parent_s,no_picture_b,page_text_l,taken_own_b"
     }
 }

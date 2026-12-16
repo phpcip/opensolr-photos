@@ -37,6 +37,8 @@ data class IngestItem(
     val noRead: Boolean = false,
     /** The printed text was read on this phone ([ocrText], "" when there was none): the server does not read it again. */
     val ocrPhone: Boolean = false, val ocrText: String = "",
+    /** Of a PDF page read here: the text is the file's own, or how much of what was seen on it was read. */
+    val textLayer: Boolean = false, val ocrSure: Float = 0f,
 )
 
 /** What the owner put on a page by hand, as [IngestItem] carries it for a photo. */
@@ -398,7 +400,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             classify(response.code, text, response.header("Retry-After"))
-            if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_photo_refused, platformMessage(text)))
+            if (response.code in 400..499) throw refusal(response.code, text, R.string.err_photo_refused)
             if (response.code >= 500) throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
             val json = parseObject(text)
             if (!json.optBoolean("status")) throw ServiceException(platformMessage(text))
@@ -419,7 +421,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             classify(response.code, text, response.header("Retry-After"))
-            if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_photos_refused, platformMessage(text)))
+            if (response.code in 400..499) throw refusal(response.code, text, R.string.err_photos_refused)
             if (response.code >= 500) throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
             val json = parseObject(text)
             if (!json.optBoolean("status")) throw ServiceException(platformMessage(text))
@@ -466,7 +468,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
                     else -> Unit
                 }
                 if (item.noRead) put("no_read", true)
-                if (item.ocrPhone) { put("ocr_phone", true); put("ocr_text", item.ocrText) }
+                if (item.ocrPhone) { put("ocr_phone", true); put("ocr_text", item.ocrText); if (item.textLayer) put("text_layer", true) else put("ocr_sure", item.ocrSure.toDouble()) }
                 put("image", Base64.encodeToString(item.jpeg, Base64.NO_WRAP))
 
                 item.tags?.let { put("tags", JSONArray(it)) }
@@ -484,7 +486,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             classify(response.code, text, response.header("Retry-After"))
-            if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_photos_refused, platformMessage(text)))
+            if (response.code in 400..499) throw refusal(response.code, text, R.string.err_photos_refused)
             if (response.code >= 500) throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
             val json = parseObject(text)
             if (!json.optBoolean("status")) throw ServiceException(platformMessage(text))
@@ -554,7 +556,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
             if (response.code != 200) {
                 val text = response.body?.string().orEmpty()
                 classify(response.code, text, response.header("Retry-After"))
-                if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_photos_refused, platformMessage(text)))
+                if (response.code in 400..499) throw refusal(response.code, text, R.string.err_photos_refused)
                 throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
             }
             val lines = response.body?.source() ?: throw ServiceException("The Opensolr AI service answered without results")
@@ -623,7 +625,7 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             classify(response.code, text, response.header("Retry-After"))
-            if (response.code in 400..499) throw PhotoRejectedException(AppText.s(R.string.err_words_refused, platformMessage(text)))
+            if (response.code in 400..499) throw refusal(response.code, text, R.string.err_words_refused)
             if (response.code >= 500) throw ServiceException("The Opensolr AI service answered HTTP ${response.code}")
             val json = parseObject(text)
             if (!json.optBoolean("status")) throw ServiceException(platformMessage(text))
@@ -777,6 +779,11 @@ class OpensolrApi(private val http: OkHttpClient = Http.client) {
             throw RateLimitedException(retryAfter?.toLongOrNull() ?: 60L)
         }
     }
+
+    /** A 4xx the service itself gave is a refusal. One from the web server in front of it, as it restarts, is a failure: asked again. */
+    private fun refusal(code: Int, text: String, message: Int): OpensolrException =
+        if (parseObject(text).has("status")) PhotoRejectedException(AppText.s(message, platformMessage(text)))
+        else ServiceException("The Opensolr AI service answered HTTP $code")
 
     private fun form(session: Session, extra: FormBody.Builder.() -> Unit = {}): FormBody =
         FormBody.Builder().add("email", session.email).add("api_key", session.apiKey).apply(extra).build()
