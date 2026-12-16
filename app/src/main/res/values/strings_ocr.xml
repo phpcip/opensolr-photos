@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">Printed text</string>
-    <string name="ocr_text">The text printed in your photos (receipts, labels, documents, screenshots) is what makes them findable by their words. Choose where it is read.</string>
-    <string name="ocr_on_phone">On this phone</string>
-    <string name="ocr_on_server">On Opensolr</string>
-    <string name="ocr_on_phone_text">Read here, from the photo itself, before its smaller copy is sent: small print reads best. Syncing takes a little longer on slower phones. Photos already indexed keep the text they have.</string>
-    <string name="ocr_on_server_text">Read by Opensolr from the smaller copy the phone sends: syncing is lighter on the phone, small print reads less well. Photos already indexed keep the text they have.</string>
+    <string name="ocr_zone">OCR</string>
+    <string name="ocr_on_phone">On This Phone</string>
+    <string name="ocr_on_server">Server-Side</string>
     <string name="dp_zone">Data processing</string>
-    <string name="dp_pdf_text">Every page of a PDF is read and can be searched. A search shows the PDF once, with the pages it was found on.</string>
-    <string name="dp_pdf_on_server_text">Each PDF is sent once, as it is, and Opensolr reads its pages: the text in the file, and the text of scanned pages. The file is deleted there right after. The least work and the fewest requests for the phone.</string>
-    <string name="dp_pdf_on_phone_text">Pages are drawn and read here, and only a small picture and the text of each page are sent: the file itself is never sent to Opensolr. More work for the phone, and more requests.</string>
-    <string name="dp_plan_text">On a plan without AI, and for PDFs over the plan\'s file size, the reading is done on this phone.</string>
+    <string name="dp_pdf">PDF Processing</string>
 </resources>

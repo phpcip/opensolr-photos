@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">Gedruckter Text</string>
-    <string name="ocr_text">Der Text in Ihren Fotos (Belege, Etiketten, Dokumente, Screenshots) macht sie über ihre Wörter auffindbar. Wählen Sie, wo er gelesen wird.</string>
+    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">Auf diesem Telefon</string>
-    <string name="ocr_on_server">Bei Opensolr</string>
-    <string name="ocr_on_phone_text">Hier gelesen, aus dem Foto selbst, bevor die kleinere Kopie gesendet wird: Kleingedrucktes wird so am besten gelesen. Der Sync dauert auf langsameren Telefonen etwas länger. Bereits indexierte Fotos behalten ihren Text.</string>
-    <string name="ocr_on_server_text">Von Opensolr aus der kleineren Kopie gelesen, die das Telefon sendet: Der Sync belastet das Telefon weniger, Kleingedrucktes wird schlechter gelesen. Bereits indexierte Fotos behalten ihren Text.</string>
+    <string name="ocr_on_server">Serverseitig</string>
     <string name="dp_zone">Datenverarbeitung</string>
-    <string name="dp_pdf_text">Jede Seite eines PDFs wird gelesen und ist durchsuchbar. Eine Suche zeigt das PDF einmal, mit den gefundenen Seiten.</string>
-    <string name="dp_pdf_on_server_text">Jedes PDF wird einmal gesendet, so wie es ist, und Opensolr liest seine Seiten: den Text in der Datei und den Text gescannter Seiten. Die Datei wird dort gleich danach gelöscht. Am wenigsten Arbeit und am wenigsten Anfragen für das Telefon.</string>
-    <string name="dp_pdf_on_phone_text">Die Seiten werden hier gezeichnet und gelesen, gesendet werden nur ein kleines Bild und der Text jeder Seite: Die Datei selbst wird nie an Opensolr gesendet. Mehr Arbeit für das Telefon und mehr Anfragen.</string>
-    <string name="dp_plan_text">Bei einem Plan ohne KI und bei PDFs über der Dateigröße des Plans wird auf diesem Telefon gelesen.</string>
+    <string name="dp_pdf">PDF-Verarbeitung</string>
 </resources>

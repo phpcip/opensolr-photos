@@ -255,17 +255,9 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 SubZone(stringResource(R.string.dp_zone), "set_data" in state.meZonesOpen, { viewModel.toggleMeZone("set_data") }) {
                     Column {
                         Spacer(Modifier.height(10.dp))
-                        WhereRead(
-                            stringResource(R.string.ocr_zone), stringResource(R.string.ocr_text), state.ocrOnPhone,
-                            stringResource(R.string.ocr_on_server_text), stringResource(R.string.ocr_on_phone_text),
-                        ) { viewModel.setOcrOnPhone(it) }
+                        WhereRead(stringResource(R.string.ocr_zone), state.ocrOnPhone) { viewModel.setOcrOnPhone(it) }
                         Spacer(Modifier.height(20.dp))
-                        WhereRead(
-                            stringResource(R.string.sync_pdfs), stringResource(R.string.dp_pdf_text), state.pdfOnPhone,
-                            stringResource(R.string.dp_pdf_on_server_text), stringResource(R.string.dp_pdf_on_phone_text),
-                        ) { viewModel.setPdfOnPhone(it) }
-                        Spacer(Modifier.height(14.dp))
-                        Text(stringResource(R.string.dp_plan_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
+                        WhereRead(stringResource(R.string.dp_pdf), state.pdfOnPhone) { viewModel.setPdfOnPhone(it) }
                         Spacer(Modifier.height(16.dp))
                     }
                 }
@@ -646,15 +638,13 @@ private fun AlbumLinks(viewModel: AppViewModel) {
     }
 }
 
-/** One kind of reading and where it is done: Opensolr or this phone, with what each choice means. */
+/** One kind of reading and where it is done: Opensolr or this phone. */
 @Composable
-private fun WhereRead(title: String, what: String, onPhone: Boolean, serverText: String, phoneText: String, onChange: (Boolean) -> Unit) {
+private fun WhereRead(title: String, onPhone: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     val view = androidx.compose.ui.platform.LocalView.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
     Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = p.ink)
-    Spacer(Modifier.height(4.dp))
-    Text(what, style = MaterialTheme.typography.bodySmall, color = p.muted)
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to stringResource(R.string.ocr_on_server), true to stringResource(R.string.ocr_on_phone)).forEach { (phone, name) ->
@@ -671,8 +661,6 @@ private fun WhereRead(title: String, what: String, onPhone: Boolean, serverText:
             )
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Text(if (onPhone) phoneText else serverText, style = MaterialTheme.typography.bodySmall, color = p.muted)
 }
 
 @Composable

@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ocr_zone">Texto impreso</string>
-    <string name="ocr_text">El texto impreso en tus fotos (recibos, etiquetas, documentos, capturas) permite encontrarlas por sus palabras. Elige dónde se lee.</string>
+    <string name="ocr_zone">OCR</string>
     <string name="ocr_on_phone">En este teléfono</string>
-    <string name="ocr_on_server">En Opensolr</string>
-    <string name="ocr_on_phone_text">Se lee aquí, de la propia foto, antes de enviar su copia más pequeña: la letra pequeña se lee mejor. La sincronización tarda un poco más en teléfonos lentos. Las fotos ya indexadas conservan el texto que tienen.</string>
-    <string name="ocr_on_server_text">Lo lee Opensolr de la copia más pequeña que envía el teléfono: la sincronización es más ligera para el teléfono, la letra pequeña se lee peor. Las fotos ya indexadas conservan el texto que tienen.</string>
+    <string name="ocr_on_server">En el servidor</string>
     <string name="dp_zone">Procesamiento de datos</string>
-    <string name="dp_pdf_text">Cada página de un PDF se lee y se puede buscar. Una búsqueda muestra el PDF una sola vez, con las páginas en que se encontró.</string>
-    <string name="dp_pdf_on_server_text">Cada PDF se envía una sola vez, tal como es, y Opensolr lee sus páginas: el texto del archivo y el de las páginas escaneadas. El archivo se borra allí justo después. El menor trabajo y las menos solicitudes para el teléfono.</string>
-    <string name="dp_pdf_on_phone_text">Las páginas se dibujan y se leen aquí, y solo se envían una imagen pequeña y el texto de cada página: el archivo en sí nunca se envía a Opensolr. Más trabajo para el teléfono y más solicitudes.</string>
-    <string name="dp_plan_text">Con un plan sin IA, y con los PDF que superan el tamaño de archivo del plan, la lectura se hace en este teléfono.</string>
+    <string name="dp_pdf">Procesamiento de PDF</string>
 </resources>
