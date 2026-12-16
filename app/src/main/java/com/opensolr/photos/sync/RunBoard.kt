@@ -32,6 +32,7 @@ object RunBoard {
     private val runs = LinkedHashMap<String, Run>()
     private var quiet: Line? = null
     private var shownAt = 0L
+    private var since = System.currentTimeMillis()
 
     val busy: Boolean @Synchronized get() = runs.isNotEmpty()
 
@@ -39,6 +40,7 @@ object RunBoard {
     fun begin(context: Context, title: String) {
         val now = System.currentTimeMillis()
         if (runs.isEmpty()) {
+            since = now
             if (lines.isNotEmpty() && now - lines.last().at > FORGET_MS) lines.clear()
             val left = now(context)
             runCatching { if (left.exists()) { add(AppText.s(R.string.run_cut, left.readText())); left.delete() } }
@@ -109,8 +111,8 @@ object RunBoard {
         val done = minOf(run?.done ?: 0, total)
         // the count first: it is what a narrow line keeps
         val line = if (total > 0) count(done, total) + " · " + (done * 100L / total) + "%  " + name else name
-        val steps = lines.takeLast(SHOWN).reversed().joinToString("\n") { clock.format(Date(it.at)) + "  " + it.text }
-        return Notifier.board(context, run?.title ?: AppText.s(R.string.app_name), line, if (total > 0) (done * 1000L / total).toInt() else 0, run?.detail.orEmpty(), steps, destination)
+        val steps = lines.takeLast(SHOWN).reversed().map { clock.format(Date(it.at)) + "  " + it.text }
+        return Notifier.board(context, run?.title ?: AppText.s(R.string.app_name), line, if (total > 0) (done * 1000L / total).toInt() else 0, run?.detail.orEmpty(), steps, since, destination)
     }
 
     private fun front(): Run? = runs.values.lastOrNull { !it.held && it.title != AppText.s(R.string.run_faces) } ?: runs.values.lastOrNull { !it.held }
@@ -125,7 +127,7 @@ object RunBoard {
     private fun now(context: Context) = File(context.filesDir, "run_now")
 
     private const val KEPT = 60
-    private const val SHOWN = 9
+    private const val SHOWN = 8
     private const val SHOW_MS = 1000L
     private const val FORGET_MS = 10 * 60 * 1000L
 }

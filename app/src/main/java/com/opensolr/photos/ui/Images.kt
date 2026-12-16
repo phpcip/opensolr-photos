@@ -207,6 +207,45 @@ object Thumbs {
         }
     }
 
+    /** The small picture on disk, or null when none was made yet. */
+    fun kept(context: Context, kind: String, uri: Uri, sizeBytes: Long, page: Long, edge: Int): android.graphics.Bitmap? {
+        val key = key(kind, uri, sizeBytes, page, edge)
+        if (key !in index(context)) return null
+        return android.graphics.BitmapFactory.decodeFile(java.io.File(java.io.File(context.cacheDir, "thumbs"), "$key.jpg").path)
+    }
+
+    private fun copyKey(id: String) = "copy-$id"
+
+    /** The small picture of a photo whose 720 px copy is here: made from the copy the first time, as it comes down or as it is first seen. */
+    fun ofCopy(context: Context, id: String): android.graphics.Bitmap? {
+        val dir = java.io.File(context.cacheDir, "thumbs")
+        val key = copyKey(id)
+        if (key in index(context)) android.graphics.BitmapFactory.decodeFile(java.io.File(dir, "$key.jpg").path)?.let { return it }
+        val copy = com.opensolr.photos.storage.CloudFiles.file(context, id).path
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(copy, bounds)
+        val side = minOf(bounds.outWidth, bounds.outHeight)
+        if (side <= 0) return null
+        val read = android.graphics.BitmapFactory.decodeFile(copy, android.graphics.BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((side / LIST_EDGE).coerceAtLeast(1)) }) ?: return null
+        val k = LIST_EDGE.toFloat() / minOf(read.width, read.height)
+        val small = if (k >= 1f) read else android.graphics.Bitmap.createScaledBitmap(read, (read.width * k).toInt().coerceAtLeast(1), (read.height * k).toInt().coerceAtLeast(1), true).also { if (it !== read) read.recycle() }
+        runCatching {
+            dir.mkdirs()
+            val tmp = java.io.File(dir, key + "-" + Thread.currentThread().id + ".part")
+            tmp.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }
+            if (tmp.renameTo(java.io.File(dir, "$key.jpg"))) index(context).add(key) else tmp.delete()
+            if (writes.incrementAndGet() % 500 == 0) trim(dir)
+        }
+        return small
+    }
+
+    fun hasCopy(context: Context, id: String): Boolean = copyKey(id) in index(context)
+
+    /** The copy of [id] is gone or another one took its place: its small picture goes too. */
+    fun dropCopy(context: Context, id: String) {
+        if (known?.remove(copyKey(id)) != false) java.io.File(java.io.File(context.cacheDir, "thumbs"), copyKey(id) + ".jpg").delete()
+    }
+
     fun hasList(context: Context, uri: Uri, sizeBytes: Long): Boolean = has(context, "i", uri, sizeBytes, 0L, LIST_EDGE)
 
     private fun trim(dir: java.io.File) {

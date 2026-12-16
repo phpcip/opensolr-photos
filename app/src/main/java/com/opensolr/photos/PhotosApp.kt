@@ -9,6 +9,11 @@ class PhotosApp : Application(), coil.ImageLoaderFactory {
 
     override fun newImageLoader(): coil.ImageLoader = com.opensolr.photos.ui.Images.loader(this)
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND || level in TRIM_MEMORY_RUNNING_LOW..TRIM_MEMORY_RUNNING_CRITICAL) com.opensolr.photos.ui.GridPictures.trim()
+    }
+
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(com.opensolr.photos.ui.AppLanguage.wrap(base))
     }

@@ -220,6 +220,9 @@ class StorageEngine(private val context: Context) {
                         tmp.outputStream().use { backend.get(layout.restoreCopy(remote.id), it) }
                         if (!tmp.renameTo(target)) throw BackendException("cannot write")
                         cache.putCloud(remote.id, remote.bytes)
+                        // its small picture for the list, so no scroll has to open the copy
+                        com.opensolr.photos.ui.Thumbs.dropCopy(context, remote.id)
+                        com.opensolr.photos.ui.Thumbs.ofCopy(context, remote.id)?.recycle()
                         CloudFiles.add(remote.id)
                         true
                     } catch (e: NotFoundException) {
@@ -263,6 +266,18 @@ class StorageEngine(private val context: Context) {
                         PhotoReader.uprightBitmap(context, photo.uri, 720)?.let { com.opensolr.photos.ui.Thumbs.keep(context, photo.uri, photo.sizeBytes, it); it.recycle() }
                     }
                     tally.withLock { onProgress(Progress(drawing, ++drawn, bare.size, photo.fileName)) }
+                }
+            }
+
+            // the same for the copies an earlier version brought down
+            val plain = cache.cloudIds().filter { !com.opensolr.photos.ui.Thumbs.hasCopy(context, it) }
+            if (plain.isNotEmpty()) {
+                val drawing = AppText.s(R.string.stg_small_pictures)
+                var drawn = 0
+                inLanes(plain, { it }) { id ->
+                    guard()
+                    com.opensolr.photos.sync.Quiet.heavy { com.opensolr.photos.ui.Thumbs.ofCopy(context, id)?.recycle() }
+                    tally.withLock { onProgress(Progress(drawing, ++drawn, plain.size)) }
                 }
             }
 

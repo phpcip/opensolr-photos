@@ -55,6 +55,7 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         var holding = false
         var turns = 0
         var again = false
+        var follows = false
         // a run cut short is told apart at the next start of the app, which then carries it on
         val runState = applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE)
         runState.edit().putBoolean("unfinished", true).apply()
@@ -81,6 +82,7 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             ended = true
             prefs.storageReport = report
+            com.opensolr.photos.sync.AllDone.backedUp(report)
             runState.edit().putBoolean("unfinished", false).apply()
             notice.step(AppText.s(R.string.stg_checking))
             val looked = runCatching { LocalFiles.refresh(applicationContext) }.isSuccess
@@ -114,6 +116,7 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             // the originals brought into the synced folders are looked at by one sync, after all of them
             if (OwnWrites.any && !(wanted && report.status == "failed")) {
                 OwnWrites.clear()
+                follows = true
                 com.opensolr.photos.sync.SyncScheduler.runNow(applicationContext)
             } else if (turns > 0 && report.status == "ok") again = true
             return Result.success(workDataOf(KEY_STATUS to report.status))
@@ -121,9 +124,12 @@ class StorageWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             if (holding) RunTurns.lock.unlock()
             running.set(false)
             // what a sync brought in the middle of this run is looked at now
-            if (again && runCatching { StorageScheduler.needed(applicationContext) }.getOrDefault(false)) StorageScheduler.runNow(applicationContext)
+            if (again && runCatching { StorageScheduler.needed(applicationContext) }.getOrDefault(false)) { follows = true; StorageScheduler.runNow(applicationContext) }
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
+            // the last of what was asked for: now it is done, and only now it is said
+            if (!ended) com.opensolr.photos.sync.AllDone.forget()
+            else if (!follows && !com.opensolr.photos.sync.SyncWorker.running.get()) com.opensolr.photos.sync.AllDone.take()?.let { notice.done(it.text, it.shownMs) }
             notice.ended()
         }
     }

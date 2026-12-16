@@ -98,6 +98,7 @@ import androidx.compose.ui.platform.LocalView
 import com.opensolr.photos.ui.Haptics
 import dev.chrisbanes.haze.haze
 import com.opensolr.photos.ui.glass
+import com.opensolr.photos.ui.gridPicture
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableIntStateOf
@@ -168,6 +169,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -842,6 +846,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                     }
             }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { GridMotion.flinging.value = false; GridMotion.scroller.value = false } }
+            val gridMarks = rememberGridMarks()
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(112.dp),
                 state = gridState,
@@ -1001,9 +1006,18 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                     else -> Modifier
                                 },
                             ) {
+                                val at = fileAt(hit)
+                                val resyncs = hit.pending || (resyncing.isNotEmpty() && row.all.any { it.id in resyncing })
+                                // a clip and a document say more than signs: theirs are built below
+                                val drawn = !state.skippedMode && !resyncs && !hit.isPdfPage && !hit.isVideo
                                 Thumbnail(
                                     hit = hit,
-
+                                    at = at,
+                                    marks = gridMarks,
+                                    signs = if (!drawn) 0 else (if (at != FileAt.HERE) GridMarks.CLOUD else 0) or (if (!hit.location.isNullOrBlank()) GridMarks.PLACE else 0) or
+                                        (if (hit.persons.isNotBlank()) GridMarks.PEOPLE else 0) or (if (hit.customTags.isNotEmpty()) GridMarks.TAGS else 0),
+                                    // while picking, the signs stay, under the tick
+                                    signsTop = if (state.selecting) TICK_CLEARANCE else 4.dp,
                                     modifier = Modifier
                                         .combinedClickable(
                                             onClick = {
@@ -1044,15 +1058,14 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
                                     )
                                 }
-                                if ((hit.pending || (resyncing.isNotEmpty() && row.all.any { it.id in resyncing })) && !state.skippedMode) {
+                                if (resyncs && !state.skippedMode) {
                                     if (netHeld) WaitingMark(Modifier.align(Alignment.TopEnd).padding(4.dp)) else SyncingMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
-                                } else if (!state.skippedMode) {
-                                    // while picking, the marks stay, under the tick
+                                } else if (!state.skippedMode && !drawn) {
                                     PhotoMarks(
                                         hasPlace = !hit.location.isNullOrBlank(),
                                         hasPeople = hit.persons.isNotBlank(),
                                         hasTags = hit.customTags.isNotEmpty(),
-                                        cloud = com.opensolr.photos.storage.CloudFiles.has(hit.id) || absentHere(hit),
+                                        cloud = at != FileAt.HERE,
                                         label = when {
                                             // in a search, the pages it found; otherwise how many there are
                                             hit.isPdfPage && searched && hit.pages > 1 && row.extra.size + 1 < hit.pages -> stringResource(R.string.mark_found_pages, pagesFound(row.all))
@@ -2146,62 +2159,89 @@ internal object GridMotion {
     val settled = mutableStateOf(true)
 }
 
+/** Where the file of an item is, for its cell: each cell follows its own item, not every file that comes down. */
+private enum class FileAt { HERE, COPY, AWAY }
+
 @Composable
-private fun Thumbnail(hit: PhotoHit, modifier: Modifier = Modifier) {
+private fun fileAt(hit: PhotoHit): FileAt = remember(hit.id, hit.pending) {
+    derivedStateOf { if (com.opensolr.photos.storage.CloudFiles.has(hit.id)) FileAt.COPY else if (absentHere(hit)) FileAt.AWAY else FileAt.HERE }
+}.value
+
+/**
+ * The picture of an item in the list, with its signs. It is drawn by one node (GridPictures): nothing of its own is
+ * started, watched or built for each photo that flies by.
+ */
+@Composable
+private fun Thumbnail(hit: PhotoHit, modifier: Modifier = Modifier, at: FileAt = fileAt(hit), marks: GridMarks? = null, signs: Int = 0, signsTop: Dp = 4.dp) {
     val p = LocalPalette.current
-    val context = LocalContext.current
-    // While the grid moves, a plain photo of this phone still shows: its thumbnail is taken from the phone's
-    // own store and only if it comes back at once. What costs real work -- a clip's first frame, a page of a
-    // PDF, a picture that has to be made -- waits for the grid to stop, as it always did.
-    // looked at, not watched: every photo in view would be built again as the list starts and stops
-    val moving = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { GridMotion.moving }
-    val cheap = !hit.isVideo && !hit.isPdfPage &&
-        (com.opensolr.photos.storage.LocalFiles.has(hit.id) || com.opensolr.photos.storage.CloudFiles.has(hit.id))
-    var allowed by remember(hit.id) { mutableStateOf(!moving || cheap || com.opensolr.photos.ui.Images.readyNow(context, hit, EditedPhotos.stamp(hit.mediaId), GRID_THUMB_PX)) }
-    if (!allowed) {
-        // watched only here, by the cells that wait: no work of their own is started for each of them
-        if (GridMotion.moving) { Box(modifier.aspectRatio(1f).background(p.chip)); return }
-        androidx.compose.runtime.SideEffect { allowed = true }
-    }
-    if (absentHere(hit)) {
+    val label = hit.meaning.ifBlank { hit.fileName }
+    if (at == FileAt.AWAY) {
         // never opened by another phone's id: a sign of its kind until it is here
-        Box(modifier.aspectRatio(1f).background(p.chip), contentAlignment = Alignment.Center) {
+        Box(modifier.aspectRatio(1f).background(p.chip).gridSigns(marks, signs, signsTop), contentAlignment = Alignment.Center) {
             Icon(painterResource(if (hit.isVideo) R.drawable.ic_play else if (hit.isPdfPage) R.drawable.ic_pdf else R.drawable.ic_cloud), contentDescription = hit.fileName, tint = p.muted, modifier = Modifier.size(28.dp))
         }
         return
     }
-    val edited = EditedPhotos.stamp(hit.mediaId)
-    // the grid's photos: the thumbnail the phone already keeps, never the whole file decoded
-    val uri = com.opensolr.photos.ui.Images.model(context, hit).let { m -> if (m is Uri && hit.mediaKind == com.opensolr.photos.media.Kind.PHOTO && m.scheme == "content") com.opensolr.photos.ui.PhotoThumb(m, edited, hit.sizeBytes) else m }
-    // the request stays the same while the grid starts and stops: a picture on the screen is never asked for again
-    var retry by remember(uri) { mutableStateOf(0) }
-    val request = remember(uri, hit.sizeBytes, edited, retry) {
-        (uri as? com.opensolr.photos.ui.PhotoThumb)?.quick = moving
-        ImageRequest.Builder(context).data(uri).size(GRID_THUMB_PX).setParameter("bytes", hit.sizeBytes).setParameter("edited", edited).crossfade(true).build()
-    }
-    val quick = (uri as? com.opensolr.photos.ui.PhotoThumb)?.quick == true
-    // a file whose picture cannot be drawn on this phone shows a sign of its kind instead of an empty square;
-    // one that simply was not ready while the grid moved is left blank and tried again when it stops
-    var failed by remember(uri) { mutableStateOf(false) }
-    var missed by remember(uri) { mutableStateOf(false) }
-    if (missed) {
-        LaunchedEffect(uri) {
-            androidx.compose.runtime.snapshotFlow { GridMotion.moving }.first { !it }
-            missed = false
-            retry++
-        }
-    }
-    Box(modifier.aspectRatio(1f).background(p.chip), contentAlignment = Alignment.Center) {
-        AsyncImage(
-            model = request,
-            onError = { if (quick || moving) missed = true else failed = true },
-            contentDescription = hit.meaning.ifBlank { hit.fileName },
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (failed) Icon(painterResource(if (hit.isVideo) R.drawable.ic_play else if (hit.isPdfPage) R.drawable.ic_pdf else R.drawable.ic_skipped), contentDescription = null, tint = p.muted, modifier = Modifier.size(28.dp))
+    val stamp = EditedPhotos.stamp(hit.mediaId)
+    // a file whose picture cannot be drawn on this phone shows a sign of its kind instead of an empty square
+    val failed = remember(hit.id, stamp, at) { mutableStateOf(false) }
+    val onState = remember(failed) { { none: Boolean -> failed.value = none } }
+    Box(
+        modifier.aspectRatio(1f).background(p.chip).gridPicture(hit, stamp, onState).gridSigns(marks, signs, signsTop)
+            .semantics { contentDescription = if (signs == 0 || marks == null) label else label + marks.said(signs) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (failed.value) Icon(painterResource(if (hit.isVideo) R.drawable.ic_play else if (hit.isPdfPage) R.drawable.ic_pdf else R.drawable.ic_skipped), contentDescription = null, tint = p.muted, modifier = Modifier.size(28.dp))
     }
 }
+
+/** The small signs in the corner of a picture, read once for the whole list and drawn, not built, on each photo. */
+private class GridMarks(private val signs: List<Triple<Int, androidx.compose.ui.graphics.painter.Painter, String>>, private val sizes: List<Dp>) {
+
+    fun said(which: Int): String = signs.filter { which and it.first != 0 }.joinToString("") { ", " + it.third }
+
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.draw(which: Int, top: Dp) {
+        val side = 18.dp.toPx()
+        var x = size.width - 4.dp.toPx() - side
+        val y = top.toPx()
+        val round = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+        for (i in signs.indices.reversed()) {
+            val (bit, painter, _) = signs[i]
+            if (which and bit == 0) continue
+            drawRoundRect(MarkGround, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(side, side), round)
+            val icon = sizes[i].toPx()
+            translate(x + (side - icon) / 2, y + (side - icon) / 2) { with(painter) { draw(androidx.compose.ui.geometry.Size(icon, icon), colorFilter = WhiteTint) } }
+            x -= side + 3.dp.toPx()
+        }
+    }
+
+    companion object {
+        const val CLOUD = 1
+        const val PLACE = 2
+        const val PEOPLE = 4
+        const val TAGS = 8
+        private val MarkGround = Color(0x99000000)
+        private val WhiteTint = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
+    }
+}
+
+@Composable
+private fun rememberGridMarks(): GridMarks {
+    val cloud = painterResource(R.drawable.ic_cloud)
+    val place = painterResource(R.drawable.ic_map)
+    val people = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Person)
+    val tags = painterResource(R.drawable.ic_tag)
+    val said = listOf(stringResource(R.string.stg_mark), stringResource(R.string.cd_has_location), stringResource(R.string.cd_has_people), stringResource(R.string.cd_has_tags))
+    return remember(said) {
+        GridMarks(
+            listOf(Triple(GridMarks.CLOUD, cloud, said[0]), Triple(GridMarks.PLACE, place, said[1]), Triple(GridMarks.PEOPLE, people, said[2]), Triple(GridMarks.TAGS, tags, said[3])),
+            listOf(12.dp, 12.dp, 13.dp, 11.dp),
+        )
+    }
+}
+
+private fun Modifier.gridSigns(marks: GridMarks?, which: Int, top: Dp): Modifier =
+    if (marks == null || which == 0) this else drawWithContent { drawContent(); with(marks) { draw(which, top) } }
 
 @Composable
 private fun EmptyResults(state: UiState) {

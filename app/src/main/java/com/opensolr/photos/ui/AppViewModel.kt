@@ -322,6 +322,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             com.opensolr.photos.data.CloneChanges.tick.drop(1).collect { refreshLocalQuietly(); refreshFacetsIfNeeded() }
         }
+        // what was asked for is done, the backup after it too
+        viewModelScope.launch { com.opensolr.photos.sync.AllDone.said.collect { flash(it) } }
         // settings changed on another phone of the account reached this one: the screens take them
         viewModelScope.launch {
             com.opensolr.photos.data.AccountSettings.applied.drop(1).collect { settingsFromAccount() }
@@ -2602,13 +2604,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             SyncScheduler.resume(context)
             if (go) {
-                syncAsked = true
                 SyncScheduler.restartNow(context)
             }
         }
     }
-
-    private var syncAsked = false
 
     fun syncNow() = afterStoppingEverything { true }
 
@@ -3281,10 +3280,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             signedOut(prefs.pendingNotice ?: AppText.s(R.string.vm_signed_out))
             prefs.pendingNotice = null
             return
-        }
-        if (syncAsked && report != null) {
-            syncAsked = false
-            if (report.status == "ok") flash(report.outcome())
         }
         if (report?.status == "rebuild_required") _state.update { it.copy(rebuildRequired = true) }
         if (report?.status == "update_app") _state.update { it.copy(notice = report.message) }

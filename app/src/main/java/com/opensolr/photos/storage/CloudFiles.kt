@@ -39,6 +39,7 @@ object CloudFiles {
     fun remove(context: Context, id: String) {
         ids.remove(id)
         file(context, id).delete()
+        com.opensolr.photos.ui.Thumbs.dropCopy(context, id)
     }
 
     fun clear(context: Context) {

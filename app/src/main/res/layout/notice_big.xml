@@ -2,12 +2,26 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <TextView android:id="@+id/notice_line" style="@style/TextAppearance.Compat.Notification.Title"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:textSize="14sp" />
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textSize="14sp" />
     <ProgressBar android:id="@+id/notice_bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
         android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp" android:layout_marginBottom="6dp" android:indeterminate="false" android:max="1000"
         android:progressDrawable="@drawable/notice_bar" />
     <TextView android:id="@+id/notice_detail" style="@style/TextAppearance.Compat.Notification.Title"
         android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="middle" android:textStyle="bold" android:textSize="13sp" />
-    <TextView android:id="@+id/notice_steps" style="@style/TextAppearance.Compat.Notification.Title"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_1" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_2" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_3" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_4" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_5" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_6" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_7" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
+    <TextView android:id="@+id/notice_step_8" style="@style/TextAppearance.Compat.Notification.Title"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textStyle="normal" android:textSize="12sp" />
 </LinearLayout>

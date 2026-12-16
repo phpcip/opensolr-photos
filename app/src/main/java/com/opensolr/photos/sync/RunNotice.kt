@@ -18,6 +18,7 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
     private val context get() = worker.applicationContext
     private var begun = false
     private var posted = false
+    private var held = false
     private var after: String? = null
     private var afterMs = 0L
     private var phase = ""
@@ -46,8 +47,11 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
     fun hold() = RunBoard.hold(title)
 
     private suspend fun show() {
+        // it belongs to the run once; after that only its words change, in place
+        if (held) { if (begun && !worker.isStopped) Notifier.show(context, RunBoard.notification(context, destination)); return }
         try {
             worker.setForeground(info())
+            held = true
         } catch (e: IllegalStateException) {
             posted = true
             Notifier.show(context, RunBoard.notification(context, destination))
@@ -68,7 +72,7 @@ class RunNotice(private val worker: CoroutineWorker, private val title: String, 
         if (!begun) return
         begun = false
         RunBoard.end(context, title)
-        if (posted && !RunBoard.busy) Notifier.clearRun(context)
+        if ((posted || held) && !RunBoard.busy) Notifier.clearRun(context)
         after?.let { Notifier.state(context, title, it, forMs = afterMs) }
         after = null
         afterMs = 0L

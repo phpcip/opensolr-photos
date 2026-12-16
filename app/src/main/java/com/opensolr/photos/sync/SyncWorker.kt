@@ -87,7 +87,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             // a button was pressed: what came of it is said, also when there was nothing to do
             if (report.status == "ok" && SyncScheduler.isAsked(tags)) {
                 val hidden = prefs.includePdfs && !com.opensolr.photos.ui.Actions.hasAllFilesAccess()
-                notice.done(report.outcome() + if (hidden) "\n" + AppText.s(R.string.sync_pdfs_hidden) else "", if (hidden) 0L else DONE_SHOWN_MS)
+                AllDone.synced(report.outcome() + if (hidden) "\n" + AppText.s(R.string.sync_pdfs_hidden) else "", if (hidden) 0L else DONE_SHOWN_MS)
             }
 
             if (report.status == "waiting_battery") SyncScheduler.runLater(applicationContext, SyncScheduler.BATTERY_RETRY_MS)
@@ -97,19 +97,22 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             running.set(false)
             // ended by the system, not by the owner and not by its own end: said, with the reason
             if (!ended && isStopped && !stopRequested.get()) notice.stopped()
+            if (synced) runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
+            val backup = synced && !AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)
+            // said to be done only when nothing follows: else the backup says it, for both
+            val storage = com.opensolr.photos.storage.StorageWorker
+            if (!ended || stopRequested.get()) AllDone.forget()
+            else if (!storage.running.get() && !storage.owed.get() && !(backup && !AppPrefs(applicationContext).storagePaused)) AllDone.take()?.let { notice.done(it.text, it.shownMs) }
             notice.ended()
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
             if (synced) {
                 if (sentAll && runCatching { com.opensolr.photos.search.EditRepository.leftBehind(applicationContext) }.getOrDefault(false)) SyncScheduler.runLater(applicationContext, 1000L)
-                runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)
                 // then the storage backend, only when it has something to do: restore what is missing, send what is new.
                 // Not after Stop: nothing begins by itself then.
-                if (!AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)) {
-                    com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
-                }
+                if (backup) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
             }
             // a backup that came while this one was at work left at once: it begins now
             if (com.opensolr.photos.storage.StorageWorker.owed.getAndSet(false)) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)

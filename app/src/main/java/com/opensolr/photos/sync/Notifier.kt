@@ -37,16 +37,18 @@ object Notifier {
         )
     }
 
+    private val STEPS = intArrayOf(R.id.notice_step_1, R.id.notice_step_2, R.id.notice_step_3, R.id.notice_step_4, R.id.notice_step_5, R.id.notice_step_6, R.id.notice_step_7, R.id.notice_step_8)
+
     /** The run at work: its line, its bar ([permille] of it full, never one that only moves) and, under it, the file in hand and the steps. */
-    fun board(context: Context, title: String, line: String, permille: Int, detail: String, steps: String, destination: String): Notification {
+    fun board(context: Context, title: String, line: String, permille: Int, detail: String, steps: List<String>, since: Long, destination: String): Notification {
         fun view(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.notice_line, line)
             setProgressBar(R.id.notice_bar, 1000, permille, false)
         }
         val big = view(R.layout.notice_big).apply {
-            // its line is always there, filled or not: nothing under it moves
+            // every line is always there, one row high, filled or not: nothing moves as the counts grow
             setTextViewText(R.id.notice_detail, detail.ifEmpty { " " })
-            setTextViewText(R.id.notice_steps, steps)
+            STEPS.forEachIndexed { i, id -> setTextViewText(id, steps.getOrNull(i) ?: " ") }
         }
         return NotificationCompat.Builder(context, CHANNEL_SYNC)
             .setSmallIcon(R.drawable.ic_notification)
@@ -59,6 +61,8 @@ object Notifier {
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
+            // the time it began, not of its last word: it keeps its place among the others
+            .setWhen(since)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp(context, destination))
             .build()

@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <TextView android:id="@+id/notice_line" style="@style/TextAppearance.Compat.Notification.Title"
-        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textSize="14sp" />
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum" android:textSize="14sp" />
     <ProgressBar android:id="@+id/notice_bar" style="@android:style/Widget.Material.ProgressBar.Horizontal"
         android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="4dp" android:indeterminate="false" android:max="1000"
         android:progressDrawable="@drawable/notice_bar" />
