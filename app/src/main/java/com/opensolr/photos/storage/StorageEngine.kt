@@ -127,17 +127,6 @@ class StorageEngine(private val context: Context) {
             // the whole backed-up library is this phone's, whatever folders it syncs: hidden photos come back
             if (cache.unparkBackedUp() > 0) prefs.cloneComplete = true
 
-            // a phone new to the account becomes the one the photos came from: the originals come down by themselves,
-            // once, where there is room for all of them; where there is not, the small copies stay and the button is there
-            if (prefs.originalsAtFirst) {
-                val (count, bytes) = cache.cloudOnlyTotals()
-                if (count > 0) {
-                    if (com.opensolr.photos.ui.Actions.freeBytes() > bytes + bytes / 10 + ROOM_LEFT) {
-                        prefs.downloadTotal = count.toInt(); prefs.downloadDone = 0; prefs.downloadAllOriginals = true
-                    }
-                    prefs.originalsAtFirst = false
-                }
-            }
             // originals asked for in bulk (before a change or a clear) come down first
             if (prefs.downloadAllOriginals) {
                 val left = cache.cloudOnlyTotals().first.toInt()
@@ -1032,7 +1021,6 @@ class StorageEngine(private val context: Context) {
 
         const val RESTORE_EDGE = 1280
         /** Left free on the phone after every original came down. */
-        private const val ROOM_LEFT = 2L * 1024 * 1024 * 1024
         const val FULL_HD_EDGE = 1920
         const val BATTERY_PAUSE_PERCENT = 10
         private const val BATCH = 200

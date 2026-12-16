@@ -339,16 +339,6 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_DOWNLOAD_ALL, false)
         set(value) = prefs.edit().putBoolean(KEY_DOWNLOAD_ALL, value).commit().let {}
 
-    /** A new install: the originals of the account come down by themselves, once. Settled at the app's first start; never for an app that was only updated. */
-    var originalsAtFirst: Boolean
-        get() = prefs.getBoolean("originals_at_first", false)
-        set(value) = prefs.edit().putBoolean("originals_at_first", value).commit().let {}
-
-    fun settleInstall(isNew: Boolean) {
-        // updated before it was ever opened is new all the same: nothing was kept here yet
-        if (!prefs.contains("originals_at_first")) originalsAtFirst = isNew || prefs.all.isEmpty()
-    }
-
     /** How many originals were to come down when the owner asked for all of them; kept after the last one is here. */
     var downloadTotal: Int
         get() = prefs.getInt(KEY_DOWNLOAD_TOTAL, 0)
