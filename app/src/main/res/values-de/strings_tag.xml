@@ -27,7 +27,7 @@
     <string name="tg_reading">Index wird gelesen…</string>
     <string name="tg_none_yet">Noch keine Namen und keine Tags.</string>
     <string name="tg_people_caps">PERSONEN</string>
-    <string name="tg_tap_name">Tippen Sie auf einen Namen, um ihn auf diesen Fotos zu ersetzen.</string>
+    <string name="tg_tap_name">Tippen Sie auf einen Namen, um ihn auf diesen Fotos zu ersetzen oder zu entfernen.</string>
     <string name="tg_tags_caps">TAGS</string>
     <string name="tg_replace">Ersetzen</string>
     <string name="tg_mode_add">Hinzuf.</string>

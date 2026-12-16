@@ -145,8 +145,9 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
     )
 
     var started by remember { mutableStateOf(false) }
-    // a name replaced leaves the sheet open, with the names as they are now: there may be another one to replace
+    // a name replaced or removed leaves the sheet open, with the names as they are now: there may be another one
     var renaming by remember { mutableStateOf<FacetValue?>(null) }
+    var removing by remember { mutableStateOf<FacetValue?>(null) }
     var renamed by remember { mutableStateOf(false) }
     LaunchedEffect(state.bulkTagging) {
         if (state.bulkTagging) started = true
@@ -157,8 +158,14 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
     renaming?.let { person ->
         com.opensolr.photos.ui.RenamePerson(
             person.value, person.count, everywhere = false, suggest = { typed -> viewModel.personSuggestions(typed, listOf(person.value)) },
-            onDismiss = { renaming = null },
+            onDismiss = { renaming = null }, onRemove = { renaming = null; removing = person },
         ) { to -> renaming = null; renamed = true; viewModel.renamePerson(person.value, to, selected = true) }
+    }
+    removing?.let { person ->
+        com.opensolr.photos.ui.CountedDelete(
+            title = stringResource(R.string.fc_remove_some_q, person.value), text = stringResource(R.string.fc_remove_some, Actions.formatCount(person.count.toLong())), count = person.count,
+            onDismiss = { removing = null }, okLabel = stringResource(R.string.fc_remove_go),
+        ) { removing = null; renamed = true; viewModel.removePerson(person.value, selected = true) }
     }
 
     ModalBottomSheet(

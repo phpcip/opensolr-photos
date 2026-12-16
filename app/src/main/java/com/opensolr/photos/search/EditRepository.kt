@@ -93,22 +93,22 @@ class EditRepository(private val context: Context) {
         }
     }
 
-    /** [person] taken off every photo and face that carries it; the photos go to the index as usual. How many photos. */
-    fun removePersonEverywhere(person: String, onProgress: (Int) -> Unit = {}): List<String> {
-        val ids = cache.idsWithPerson(person)
+    /** [person] taken off every photo and face that carries it, or off those [among]; the photos go to the index as usual. Which ones. */
+    fun removePerson(person: String, among: Set<String>?, onProgress: (Int) -> Unit = {}): List<String> {
+        val ids = cache.idsWithPerson(person).let { all -> if (among == null) all else all.filter { it in among } }
         if (ids.isEmpty()) return ids
         cache.inTransaction {
             ids.forEachIndexed { i, id ->
                 val doc = cache.doc(id)
                 val edits = cache.getEdits(id)
-                val had = edits?.persons ?: doc?.persons ?: emptyList()
+                val had = doc?.persons ?: edits?.persons ?: emptyList()
                 val names = had.filter { !it.equals(person, ignoreCase = true) }
-                val tags = edits?.tags ?: doc?.tags ?: emptyList()
+                val tags = doc?.tags ?: edits?.tags ?: emptyList()
                 cache.putEdits(id, PhotoCache.Edits(tags, edits?.meaning, names))
                 doc?.let { cache.putDoc(it.copy(persons = names, json = withWords(it.json, tags, names, it.meaning))) }
                 if ((i + 1) % PROGRESS_EVERY == 0) onProgress(i + 1)
             }
-            cache.unnameFaces(person)
+            cache.unnameFaces(person, if (among == null) null else ids)
             cache.queueActions(ids, PhotoCache.ACTION_WORDS)
         }
         onProgress(ids.size)
@@ -127,6 +127,7 @@ class EditRepository(private val context: Context) {
         if (ids.isEmpty()) return Renamed(ids, 0)
         var already = 0
         cache.inTransaction {
+            cache.freshName(to)
             cache.renameFaces(person, to, if (among == null) null else ids)
             ids.forEachIndexed { i, id ->
                 val doc = cache.doc(id)

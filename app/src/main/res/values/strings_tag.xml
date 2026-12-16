@@ -27,7 +27,7 @@
     <string name="tg_reading">Reading your index…</string>
     <string name="tg_none_yet">No names and no tags yet.</string>
     <string name="tg_people_caps">PEOPLE</string>
-    <string name="tg_tap_name">Tap a name to replace it on these photos.</string>
+    <string name="tg_tap_name">Tap a name to replace it on these photos, or to take it off them.</string>
     <string name="tg_tags_caps">TAGS</string>
     <string name="tg_replace">Replace</string>
     <string name="tg_mode_add">Add</string>

@@ -28,6 +28,8 @@
     <string name="fc_remove_title">Remove %1$s everywhere?</string>
     <string name="fc_remove_text">The name comes off %1$s photos and off every face that carries it. The photos themselves stay.</string>
     <string name="fc_remove_go">Remove</string>
+    <string name="fc_remove_some_q">Remove %1$s from these photos?</string>
+    <string name="fc_remove_some">The name comes off %1$s of the selected photos and off their faces. The photos themselves stay.</string>
     <string name="fc_rename_title">Replace %1$s</string>
     <string name="fc_rename_new">New name</string>
     <string name="fc_rename_q">Replace %1$s with %2$s?</string>

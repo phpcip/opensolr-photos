@@ -32,10 +32,11 @@ import com.opensolr.photos.ui.theme.LocalPalette
 
 /**
  * One person's name replaced by another: typed, or picked from the people the library already has; then how many photos
- * change has to be typed. [everywhere]: on every photo that carries the name, else on the ticked ones.
+ * change has to be typed. [everywhere]: on every photo that carries the name, else on the ticked ones. [onRemove]: the name
+ * can also come off them instead.
  */
 @Composable
-fun RenamePerson(person: String, count: Int, everywhere: Boolean, suggest: suspend (String) -> List<String>, onDismiss: () -> Unit, onRename: (String) -> Unit) {
+fun RenamePerson(person: String, count: Int, everywhere: Boolean, suggest: suspend (String) -> List<String>, onDismiss: () -> Unit, onRemove: (() -> Unit)? = null, onRename: (String) -> Unit) {
     val p = LocalPalette.current
     val view = LocalView.current
     var typed by remember { mutableStateOf("") }
@@ -55,7 +56,7 @@ fun RenamePerson(person: String, count: Int, everywhere: Boolean, suggest: suspe
     val ready = clean.isNotEmpty() && clean != person
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.fc_rename_title, person)) },
+        title = { Text(if (onRemove != null) person else stringResource(R.string.fc_rename_title, person)) },
         text = {
             KeyboardBack()
             Column {
@@ -78,7 +79,10 @@ fun RenamePerson(person: String, count: Int, everywhere: Boolean, suggest: suspe
             }
         },
         confirmButton = { TextButton(onClick = { chosen = clean }, enabled = ready) { Text(stringResource(R.string.tg_replace), color = if (ready) p.accent else p.muted) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) } },
+        dismissButton = {
+            if (onRemove != null) TextButton(onClick = onRemove) { Text(stringResource(R.string.fc_remove_go), color = p.accent) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) }
+        },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,

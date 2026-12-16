@@ -1163,7 +1163,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
             open = state.openFilterSections,
             onToggleSection = { viewModel.toggleFilterSection(it) },
             onChange = { viewModel.setFilters(it) },
-            onRemovePerson = { viewModel.removePerson(it) },
+            onRemovePerson = { viewModel.removePerson(it, selected = false) },
             onRenamePerson = { person, to -> viewModel.renamePerson(person, to, selected = false) },
             onDismiss = { showFilters = false },
         )

@@ -30,6 +30,8 @@
     <string name="fc_remove_title">Scoți %1$s de peste tot?</string>
     <string name="fc_remove_text">Numele dispare de pe %1$s poze și de pe toate fețele care îl poartă. Pozele rămân.</string>
     <string name="fc_remove_go">Scoate</string>
+    <string name="fc_remove_some_q">Scoți %1$s de pe aceste poze?</string>
+    <string name="fc_remove_some">Numele dispare de pe %1$s dintre pozele selectate și de pe fețele lor. Pozele rămân.</string>
     <string name="fc_rename_title">Înlocuiește %1$s</string>
     <string name="fc_rename_new">Nume nou</string>
     <string name="fc_rename_q">Înlocuiești %1$s cu %2$s?</string>

@@ -76,13 +76,14 @@ object FaceMatcher {
         if (people.isEmpty()) return false
         val taken = rows.mapNotNull { it.person?.lowercase() }.toMutableSet()
         val named = ArrayList<String>()
+        val refused = cache.rejectedOn(photoId)
         rows.forEachIndexed { i, row ->
             if (row.person != null) return@forEachIndexed
             val vector = vectors.getOrNull(i) ?: return@forEachIndexed
             var bestName: String? = null
             var best = AUTO
             for ((name, refs) in people) {
-                if (name.lowercase() in taken) continue
+                if (name.lowercase() in taken || refused[row.fid]?.contains(name.lowercase()) == true) continue
                 val s = score(vector, refs)
                 if (s >= best) { best = s; bestName = name }
             }
@@ -110,9 +111,10 @@ object FaceMatcher {
         val areas = com.opensolr.photos.media.PhotoReader.faceAreasIn(context, uri)
         if (areas.isEmpty()) return
         val used = HashSet<Long>()
+        val refused = cache.rejectedOn(rows[0].photoId)
         areas.forEach { area ->
             val best = rows.filter { it.person == null && it.fid !in used }.maxByOrNull { overlap(it, area) } ?: return@forEach
-            if (overlap(best, area) < 0.3f) return@forEach
+            if (overlap(best, area) < 0.3f || refused[best.fid]?.contains(area.name.lowercase()) == true) return@forEach
             used += best.fid
             cache.setFacePerson(listOf(best.fid), area.name, sure = true, how = PhotoCache.HOW_OWNER)
         }

@@ -26,6 +26,8 @@
     <string name="fc_remove_title">要在所有照片中移除 %1$s 吗？</string>
     <string name="fc_remove_text">该名字将从 %1$s 张照片和所有带有它的人脸上移除。照片本身保留。</string>
     <string name="fc_remove_go">移除</string>
+    <string name="fc_remove_some_q">要从这些照片中移除 %1$s 吗？</string>
+    <string name="fc_remove_some">该名字将从所选照片中的 %1$s 张及其人脸上移除。照片本身保留。</string>
     <string name="fc_rename_title">替换 %1$s</string>
     <string name="fc_rename_new">新名字</string>
     <string name="fc_rename_q">将 %1$s 替换为 %2$s？</string>

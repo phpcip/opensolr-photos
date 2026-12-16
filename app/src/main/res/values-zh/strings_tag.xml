@@ -27,7 +27,7 @@
     <string name="tg_reading">正在读取索引…</string>
     <string name="tg_none_yet">暂无名字和标签。</string>
     <string name="tg_people_caps">人物</string>
-    <string name="tg_tap_name">点按名字即可在这些照片上替换它。</string>
+    <string name="tg_tap_name">点按名字即可在这些照片上替换或移除它。</string>
     <string name="tg_tags_caps">标签</string>
     <string name="tg_replace">替换</string>
     <string name="tg_mode_add">添加</string>

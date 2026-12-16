@@ -592,6 +592,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val clean = name?.trim()?.takeIf { it.isNotEmpty() }
         viewModelScope.launch {
             val people = withContext(Dispatchers.IO) {
+                if (clean != null) photoCache.freshName(clean)
                 photoCache.setFacePerson(listOf(face.fid), clean)
                 val had = photoCache.doc(hit.id)?.persons ?: hit.persons.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                 val old = face.person
@@ -1158,22 +1159,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** The ticked items the index already holds: words, people, places and re-reading need its document. */
     fun photosSynced(): List<PhotoHit> = photosToTag().filter { !it.pending }
 
-    /** A name gone from the whole library: off every photo and face, the filters and the results follow at once. */
-    fun removePerson(name: String) {
+    /** A name gone from the whole library, or from the ticked photos: off them and their faces, the filters and the results follow at once. */
+    fun removePerson(name: String, selected: Boolean) {
         if (_state.value.bulkTagging) return
-        _state.update { it.copy(bulkTagging = true, bulkTagError = null, bulkTagDone = 0, bulkTagTotal = 0, bulkTagWriting = false) }
+        val among = if (selected) photosToTag().mapTo(HashSet()) { it.id } else null
+        _state.update { it.copy(bulkTagging = true, bulkTagError = null, bulkTagDone = 0, bulkTagTotal = among?.size ?: 0, bulkTagWriting = false) }
         viewModelScope.launch {
             try {
                 val ids = withContext(Dispatchers.IO) {
-                    edits.removePersonEverywhere(name) { done -> _state.update { it.copy(bulkTagDone = done) } }
+                    edits.removePerson(name, among) { done -> _state.update { it.copy(bulkTagDone = done) } }
                 }
                 prefs.facetsJson = null
+                wordCountsAt = 0L
                 searches.clearCache()
                 val gone = ids.toSet()
                 _state.update { s ->
                     val facets = s.facets.toMutableMap()
-                    facets["persons_ss"] = facets["persons_ss"].orEmpty().filter { !it.value.equals(name, ignoreCase = true) }
-                    val filters = if (name in s.filters.values("persons_ss")) s.filters.toggled("persons_ss", name) else s.filters
+                    facets["persons_ss"] = facets["persons_ss"].orEmpty().mapNotNull {
+                        if (!it.value.equals(name, ignoreCase = true)) it
+                        else if (selected && it.count > gone.size) it.copy(count = it.count - gone.size) else null
+                    }
+                    val filters = if (!selected && name in s.filters.values("persons_ss")) s.filters.toggled("persons_ss", name) else s.filters
                     s.copy(
                         bulkTagging = false,
                         facets = facets,

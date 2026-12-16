@@ -1568,9 +1568,22 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         return out.toList()
     }
 
-    /** The name comes off every face that carries it, and what was refused for it is forgotten. */
-    fun unnameFaces(person: String) {
+    /**
+     * The name comes off every face that carries it, and what was refused for it is forgotten. With [photoIds]: off the faces
+     * of these photos only, and it is not put on them again.
+     */
+    fun unnameFaces(person: String, photoIds: Collection<String>? = null) {
         val db = writableDatabase
+        if (photoIds != null) {
+            photoIds.chunked(DELETE_BATCH).forEach { batch ->
+                val marks = batch.joinToString(",") { "?" }
+                val args = (listOf(person) + batch).toTypedArray()
+                db.execSQL("INSERT OR IGNORE INTO face_rejects (fid, person) SELECT fid, person FROM faces WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)", args)
+                db.execSQL("UPDATE faces SET person = NULL, sure = 1, how = $HOW_OWNER WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)", args)
+                db.execSQL("DELETE FROM auto_words WHERE person = ? COLLATE NOCASE AND photo_id IN ($marks)", args)
+            }
+            return
+        }
         db.execSQL("UPDATE faces SET person = NULL, sure = 1, how = $HOW_OWNER WHERE person = ? COLLATE NOCASE", arrayOf(person))
         db.delete("face_rejects", "person = ? COLLATE NOCASE", arrayOf(person))
         db.delete("auto_words", "person = ? COLLATE NOCASE", arrayOf(person))
@@ -1613,13 +1626,30 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         val rows = facesOf(photoId)
         if (rows.isEmpty()) return
         val flags = faceFlags(photoId)
+        val had by lazy { doc(photoId)?.persons.orEmpty() }
         rows.forEach { row ->
             val f = stored.faces.firstOrNull { s -> near(s.x, row.x) && near(s.y, row.y) && near(s.w, row.w) && near(s.h, row.h) } ?: return@forEach
             if (f.person == row.person) return@forEach
             // a label this phone gave by itself, never told: it stays while the photo still names that person
             if (f.person == null && flags[row.fid]?.second != HOW_OWNER && persons.any { it.equals(row.person, ignoreCase = true) }) return@forEach
             setFacePerson(listOf(row.fid), f.person, f.sure, f.how)
+            // the photo named them until now: taken off by the owner, so not put back by this phone
+            if (f.person == null && row.person != null && had.any { it.equals(row.person, ignoreCase = true) } && persons.none { it.equals(row.person, ignoreCase = true) }) rejectFaces(listOf(row.fid), row.person)
         }
+    }
+
+    /** The people the owner said are not on these faces, in lower case, per face of the photo. */
+    fun rejectedOn(photoId: String): Map<Long, Set<String>> {
+        val out = HashMap<Long, MutableSet<String>>()
+        readableDatabase.rawQuery("SELECT r.fid, r.person FROM face_rejects r JOIN faces f ON f.fid = r.fid WHERE f.photo_id = ?", arrayOf(photoId)).use { c ->
+            while (c.moveToNext()) out.getOrPut(c.getLong(0)) { HashSet() } += c.getString(1).lowercase()
+        }
+        return out
+    }
+
+    /** A name that is on no photo and no face starts anew: what was refused for it before is forgotten. */
+    fun freshName(person: String) {
+        if (idsWithPerson(person).isEmpty()) writableDatabase.delete("face_rejects", "person = ? COLLATE NOCASE", arrayOf(person))
     }
 
     private fun near(a: Float, b: Float) = kotlin.math.abs(a - b) < 0.001f
