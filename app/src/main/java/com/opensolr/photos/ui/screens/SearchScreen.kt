@@ -2517,14 +2517,19 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             .collect { items ->
                 items.forEach { item ->
                     val row = currentRows.getOrNull(item.index) ?: return@forEach
-                    val height = item.size.height
-                    if (height <= 0) return@forEach
+                    if (item.size.height <= 0) return@forEach
+                    // a row and the gap after it: over thousands of photos the gaps alone are screens
+                    val gap = gridState.layoutInfo.mainAxisItemSpacing
+                    val height = item.size.height + gap
 
                     val key = if (row is GridRow.Heading) row.level.coerceIn(0, HEADING_HEIGHTS.lastIndex) else -1
-                    if (!learned.containsKey(key)) learned[key] = height.toFloat()
-                    if (row !is GridRow.Heading) {
-                        val wide = (item.column + 1).toFloat()
-                        if ((learned[-2] ?: 0f) < wide) learned[-2] = wide
+                    // the pictures change size under two fingers and when the screen turns: theirs is followed, not learned once
+                    if (row is GridRow.Heading) { if (!learned.containsKey(key)) learned[key] = height.toFloat() }
+                    else {
+                        if (learned[-1] != height.toFloat()) learned[-1] = height.toFloat()
+                        // how many fit side by side: the gaps between them are as wide as the ones between rows
+                        val wide = ((gridState.layoutInfo.viewportSize.width + gap) / (item.size.width + gap).coerceAtLeast(1)).coerceAtLeast(1).toFloat()
+                        if (learned[-2] != wide) learned[-2] = wide
                     }
                 }
             }
@@ -2624,7 +2629,9 @@ private fun BoxScope.FastScroller(gridState: LazyGridState, rows: List<GridRow>)
             near.minByOrNull { i ->
                 if (now.getOrNull(i) !is GridRow.Heading) Float.MAX_VALUE else kotlin.math.abs(tops[i] - wanted)
             }?.let { i -> if (now.getOrNull(i) is GridRow.Heading && kotlin.math.abs(tops[i] - wanted) <= cellNow) target = i }
-            val into = (wanted - tops[target]).coerceAtLeast(0f)
+            // the handle at the very bottom is the end of the list, whatever was measured on the way
+            if (at >= 1f) target = last
+            val into = if (at >= 1f) 0f else (wanted - tops[target]).coerceAtLeast(0f)
 
             if (target == aimed && kotlin.math.abs(into - lastInto) < 2f) return
             lastInto = into
