@@ -62,9 +62,12 @@ that copy, on the phone, and a first sync compares against an empty copy, so eve
    phone. Those photos are indexed by date, camera, place, file name, the printed text and your own words, and
    search is lexical.
 6. **Carry up the words** you changed since the last sync — tags, people, wording — through `photos_words`,
-   50 photos per call, with no pictures attached, because only the words changed. A sync may consist of
-   nothing else. Opensolr reads each document, puts the words in, makes the vector again and writes it
-   back; a photo the index does not hold yet goes back in the queue to be indexed whole, picture and all.
+   50 photos per call, with no pictures attached, because only the words changed. Of each photo only what was
+   changed on this phone is sent, so a place set here does not undo the tags or the names changed on another
+   phone. A sync may consist of nothing else, and a change made while it is ending starts another one right
+   after it. Opensolr reads each document, puts the words in, makes the vector again when the words or
+   the place are different, and writes it back; a photo the index does not hold yet goes back in the queue to be
+   indexed whole, picture and all.
    A known photo found under another phone's id or path takes this phone's MediaStore id and path, as data,
    in the same batch.
 
@@ -72,10 +75,11 @@ Opensolr also writes each photo's duplicate keys ([duplicates](duplicates.md)). 
 posted with `commitWithin=10000`, so photos become searchable within about 10 seconds while the sync goes
 on, and the phone brings its own copy of the index in step with every write it makes.
 
-A hard commit follows the photos that were read, the words go up after it, and the plan usage is refreshed
-at the end. A sync that actually wrote something — photos added or
+A hard commit follows the photos that were read, the words go up after it with a commit of their
+own, so they are searchable at once, and the plan usage is refreshed at the end. A sync that actually wrote something — photos added or
 photos deleted — is also what throws away the held search answers and the cached filter lists
-([search](search.md)); a sync that wrote nothing leaves them alone.
+([search](search.md)); a sync that wrote nothing leaves them alone. The filter lists are also counted again after
+words were sent, and when another device of the account changed something.
 
 <p align="center">
   <img src="images/resync-diff.svg" alt="Re-Sync compares the photos in your folders with the phone's copy of the index" width="100%">
@@ -171,7 +175,8 @@ suggestions and the filter lists are answered from the same copy ([search](searc
 
 Beside it the phone keeps your **edits that have not gone up yet** (tags, people and wording per photo,
 written the moment you save them) with the queue of what still has to reach the index, the `word_retries`
-pauses, the `skipped` photos the phone could not read, and the `faces` table (fingerprints, frames, names).
+pauses, the `skipped` photos the phone could not read, the `faces` table
+(fingerprints, frames, names) and the names refused for a face (`face_rejects`).
 
 Editing is local-first and asynchronous. A save is written to the phone — to your edits, to the phone's
 copy of the document, and to the queue — and it is finished there; the sync that starts straight after

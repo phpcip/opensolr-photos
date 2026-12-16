@@ -57,7 +57,8 @@ It is read from the index **once** — at install or at reinstall, ten thousand 
 then on every write keeps it in step: each `photos_ingest` and each `photos_words` answer goes straight into
 it. It is the source of truth: an index that has to be emptied (Reset, a new configuration) is filled back
 from it, and no photo is sent again; a document the index lost is rewritten from it. What another phone of the
-account changed in a shared index is read into it at the start of each sync.
+account changed in a shared index is read into it at the start of each sync, also what changed while the copy was
+first being read.
 
 What that takes off the wire:
 
@@ -72,7 +73,8 @@ What that takes off the wire:
   them all come from the copy.
 - **Tag and name suggestions**, and the *already on these photos* list under the tagging sheet, are
   answered from the copy.
-- **The filter lists** are asked for once and then kept until a sync actually writes something.
+- **The filter lists** are asked for once and then kept until a sync actually writes something or another
+  device changed something.
 
 ### opensolr.com
 
@@ -111,8 +113,9 @@ The AI endpoints:
   `ocr_t` field. It costs nothing extra: the photo is still a tenth of a request, whether the words, the
   vector or the printed text was the work.
 - `photos_words` takes up to 50 photos already in the index, **with no picture attached**: your tags, the
-  people in them, your own wording. Opensolr reads each document, puts the words in, makes the vector
-  again and writes it back, and answers with the written document, which goes into the phone's copy. This
+  people in them, your own wording, the place you set, the faces, and of these only what was changed on this phone.
+  Opensolr reads each document, puts them in, makes the vector again when the words or the place are different and writes
+  the document back, and answers with the written document, which goes into the phone's copy. This
   is the path behind local-first editing: a save is finished on the phone, and the sync that starts straight
   after carries it up. A photo the index does not hold yet is answered with nothing, and the app sends it
   the ordinary way, picture and all.

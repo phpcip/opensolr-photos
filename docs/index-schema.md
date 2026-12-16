@@ -40,7 +40,7 @@ APK, so the app always uploads exactly what is in the repository.
 | `labels_t` | text (`*_t`) | The same labels as one searchable text, written by Opensolr; in the search's `qf` |
 | `custom_tags` | string, multi | The owner's tags, kept here and on the phone (never written into the file); `custom_tags_text` is their tokenised copy for search |
 | `persons_t` | text | The names of the people in the photo, as one line, given by naming a face in the app, or read from the XMP property `PersonInImage` that another app wrote into the file (read only: the app never writes to the file). No declared field of its own: it matches the `*_t` dynamic field |
-| `faces_json` | string, stored (`*_json`: not indexed) | The faces the phone found in the photo, as one string: file size they were read from, the version of the reading, and per face its frame, name, whether the owner confirmed it, and its fingerprint. Written and read by phones only; Opensolr checks its shape and never compares anything. A page of a PDF has none |
+| `faces_json` | string, stored (`*_json`: not indexed) | The faces the phone found in the photo, as one string: file size they were read from, the version of the reading, and per face its frame, name, whether the owner confirmed it, its fingerprint, and the names the owner said it is not (up to 50). Written and read by phones; Opensolr checks its shape, keeps a refused name from being put back by recognition, takes whoever left the photo off its faces, and never compares fingerprints. A page of a PDF has none |
 | `persons_ss` | string, multi | The same names, each kept whole. No declared field of its own: it matches the `*_ss` dynamic field. The People filter and the phone's copy read it; `persons_t` is analysed text and gives words |
 | `embeddings` | dense vector, 1024, cosine | The search vector: of the description, the people, the place, the month and year and the tags, or, for a page of text, of the page's text ([search](search.md#typed-search)). On a plan without vector search Opensolr reads nothing in the pictures, so `meaning`, `labels` and `embeddings` stay empty: the document is date, camera, place, file name, the printed text the phone read and the owner's own words, and search is lexical |
 | `clip_model`, `embed_model` | string | Set when the photo was read and when its vector was made; they say `opensolr`, nothing more. A document without them is read at the next sync that can |
@@ -107,7 +107,7 @@ phone, in pages, with no request to the index.
 
 There is no `day` field in the schema. Browsing is Year > Month > Day, and the day level is worked out on
 the phone from `taken_at` in the copy. `year` and `month` remain for the filter facets, which are asked for
-once and kept until a sync actually writes something.
+once and kept until a sync actually writes something or another device changed something.
 
 ## Text analysis
 

@@ -210,7 +210,8 @@ index; they go up with the next sync that does run.
 **I cannot type a person's name in the tag sheet.**
 People go on a photo only by naming a face: open the photo, tap *Faces*, tap a face and give it a name. The
 app then finds that person in your other photos and offers the ones it is not sure about under *Is this
-Anna?*. In the editor a name can only be taken off a photo.
+Anna?*. In the editor a name can only be taken off a photo. A name you took off a face, or a face you left
+unticked, is not given to it again by recognition, on any phone.
 
 **The same person has two names, or a wrong one, on many photos.**
 Open **Filters**, **People**, and tap the pencil beside the name: type the new one, or pick it from the list, and it

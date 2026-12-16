@@ -171,12 +171,13 @@ then on the app looks for that person in the rest of the library: faces that cle
 0.6) get the name on their own, marked as the matcher's guess and never used as a reference; the rest are
 offered under *Is this Anna?* (`FaceMatcher.candidates`, from `SAME` 0.40, ticked in advance from `SURE`
 0.50), with long press and drag to tick many at once. A face left unticked goes to `face_rejects` and is never
-offered for that person again.
+offered for that person again, nor given their name.
 
 The faces are found and measured on the phone, with a fingerprint of 128 numbers per face, by two small models
 bundled with the app (`media/FaceEngine.kt`; their licences are in [`third_party`](../third_party)).
 No picture and no face goes to Opensolr's AI for this. The fingerprints, frames and names live in
-the phone's `faces` table (`PhotoCache`) and travel to the owner's own index as `faces_json`
+the phone's `faces` table (`PhotoCache`), the names refused for a face in `face_rejects`, and both travel to the
+owner's own index as `faces_json`
 ([index schema](index-schema.md)), so a reinstall or another phone gets them back without reading the
 photos again. Nothing but the phone ever compares them: a person is the set of faces the owner named for
 sure, cleaned of the ones that disagree with the rest (`FaceMatcher.references`), and a face counts as the
@@ -189,12 +190,14 @@ known so far.
 
 If something else has already recognised the faces — Google Photos, Lightroom, digiKam, Apple Photos — it
 wrote the names on the files, in the XMP property `PersonInImage`; those names are read too and put on the
-matching faces (`FaceMatcher.fromFile`). The app only reads them there: names given in the app are written in your
+matching faces (`FaceMatcher.fromFile`), except for a person the owner took off the faces of that photo
+(`PhotoCache.takenOff`). The app only reads them there: names given in the app are written in your
 index, never into a file. The names land in `persons_t`, copied into `text`, and `persons_ss`,
 so typing a name finds that person's photos. Accent folding applies as everywhere else.
 
 People go on a photo **only by naming faces**: the tag dialogs take no typed names, and the app never
-guesses a person from a photo's tags. In **Edit** a name can only be taken off a photo; a photo with one face
+guesses a person from a photo's tags. In **Edit** a name can only be taken off a photo, and it leaves the photo's
+faces too; a photo with one face
 and one name binds them (`FaceMatcher.nameOnlyFace`, `bindTagged`). A person the owner already put on a photo
 is put on the face that looks most like them, and the matcher only names a photo the owner put nobody on.
 
@@ -205,9 +208,14 @@ A name already on photos can be **replaced** by another, or **taken off**:
 
 The number of photos is typed to confirm (`CountedDelete`). The people and the faces change together
 (`EditRepository.renamePerson`, `removePerson`; `PhotoCache.renameFaces`, `unnameFaces`), everyone else stays, and
-the change goes up with the usual sync: words and faces only, no photo is read or sent again. On the ticked photos the
-old name is kept in `face_rejects` for those faces, so recognition does not put it back. Another phone that has the
-library takes the names over from the index (`PhotoCache.takeFaceNames`) and refuses them the same way.
+the change goes up with the usual sync: words and faces only, no photo is read or sent again.
+
+A name taken off a face, off the ticked photos or off one photo, or given up for another name, is refused for those
+faces (`face_rejects`): recognition does not put it back. What was refused travels inside `faces_json`, so it holds on
+every phone of the account, also one set up later (`PhotoCache.importFaces`, `takeFaceNames`). The owner can always put
+the name back by hand. A name taken off **every** photo is forgotten with everything refused for it, and starts anew if
+it is given again; a name replaced on every photo takes what was refused along to the new one (`forgetRefusals`,
+`moveRefusals`).
 
 Two spellings of one name (case, diacritics, spaces: `Words.fold` on the phone, the same rule at Opensolr) are kept
 once. The names go into `persons_t` and `persons_ss` in the index and into the phone's copy; nothing is written into the file.
@@ -357,7 +365,8 @@ The filter sheet is built from facets of the current results (`facet.field` on `
 lengths; region and camera make are still indexed, but are no filters), so
 every choice offered has photos behind it. The facets travel only with the first page of a search
 (`facet.sort=index`); the pages after it do not ask for them again. The lists are asked for once and then held until a sync actually
-writes something, so opening and closing the sheet costs nothing. The radius filter is set from the
+writes something or another device of the account changed something, so opening and closing the
+sheet costs nothing. The radius filter is set from the
 [map](map.md) (*Search this area*) or from a photo's *Nearby* (5 km), and adjusted on the sheet (0.5 to
 100 km).
 
@@ -460,10 +469,10 @@ them back. If that delete fails, the next sync removes them anyway.
 - **What the photo shows**: `meaning` as free text; *Reset* empties it, and on *Save* the photo is read again
   (`meaning_reset` on `photos_ingest`): your wording is dropped and Opensolr's description comes back.
 - **Save**: the save is local first and finishes on the phone. The edit goes into the cache's `edits` table
-  (id → tags, wording) and into the phone's copy of the index, the grid shows it at once, and the sync that
-  starts straight afterwards carries it up — 50 photos per call, with no pictures attached, since only the
-  words changed, to the `photos_words` endpoint. Opensolr builds the vector again on
-  vector plans, from the same text as at indexing. Nothing on screen waits for the network.
+  (id → tags, people, wording) and into the phone's copy of the index, the grid shows it at once, and the sync that
+  starts straight afterwards carries it up — only what was changed on this phone, 50 photos per
+  call, with no pictures attached, to the `photos_words` endpoint. Opensolr builds the vector again on
+  vector plans when the words are different, from the same text as at indexing. Nothing on screen waits for the network.
 
 Nothing is written into the photo files.
 
