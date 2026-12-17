@@ -87,15 +87,16 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             ended = report.status != "stopped"
             sentAll = report.status == "ok"
             if (ended) runState.edit().putBoolean(KEY_UNFINISHED, false).apply()
-            // it could not go to its end: said, with the reason, and tried once more; after that it waits for the owner
+            // it could not go to its end: said, with the reason, and tried again a few times
             if (report.status == "failed") {
                 broke = true
                 // one the owner asked for begins the count again
                 val fails = (if (SyncScheduler.isAsked(tags)) 0 else runState.getInt(KEY_FAILS, 0)) + 1
                 runState.edit().putInt(KEY_FAILS, fails).apply()
-                if (fails == 1) {
-                    SyncScheduler.runLater(applicationContext, FAIL_RETRY_MS)
-                    notice.retryingIn(report.message, FAIL_RETRY_MS)
+                if (fails <= RunNotice.MAX_TRIES) {
+                    val wait = FAIL_RETRY_MS shl (fails - 1)
+                    SyncScheduler.runLater(applicationContext, wait)
+                    notice.retryingIn(report.message, wait)
                 } else notice.waiting(report.message)
             } else runState.edit().putInt(KEY_FAILS, 0).apply()
             if (report.status == "waiting_battery") notice.waiting(report.message)
@@ -140,7 +141,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (backup) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
             }
             if (owed.getAndSet(false)) {
-                if (owedAsked.getAndSet(false)) SyncScheduler.restartNow(applicationContext) else SyncScheduler.runNext(applicationContext)
+                if (owedAsked.getAndSet(false)) SyncScheduler.restartNow(applicationContext) else SyncScheduler.runNow(applicationContext)
             }
             // a backup that came while this one was at work left at once: it begins now
             if (com.opensolr.photos.storage.StorageWorker.owed.getAndSet(false)) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)

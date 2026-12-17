@@ -117,20 +117,7 @@ object SyncScheduler {
             .addTag(TAG)
             .addTag(MEDIA)
             .build()
-        follow(context, MEDIA, request)
-    }
-
-    /**
-     * One of [name] waiting is enough. Asked for by a run of that very name, which is still at work: it comes after that one,
-     * where it would otherwise be taken for the one at work and never start.
-     */
-    private fun follow(context: Context, name: String, request: androidx.work.OneTimeWorkRequest) {
-        val manager = WorkManager.getInstance(context)
-        Thread {
-            val infos = runCatching { manager.getWorkInfosForUniqueWork(name).get() }.getOrDefault(emptyList())
-            if (infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }) return@Thread
-            manager.enqueueUniqueWork(name, if (infos.any { it.state == WorkInfo.State.RUNNING }) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, request)
-        }.start()
+        WorkManager.getInstance(context).enqueueUniqueWork(MEDIA, ExistingWorkPolicy.KEEP, request)
     }
 
     fun runLater(context: Context, delayMs: Long) {
@@ -142,19 +129,7 @@ object SyncScheduler {
             .addTag(TAG)
             .addTag(LATER)
             .build()
-        follow(context, LATER, request)
-    }
-
-    /** A sync was asked for while another was at work: it comes right after that one. */
-    fun runNext(context: Context) {
-        if (paused(context)) return
-        val request = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(constraints(context))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .addTag(TAG)
-            .addTag(NOW)
-            .build()
-        follow(context, NOW, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(LATER, ExistingWorkPolicy.KEEP, request)
     }
 
     fun isWatchRun(tags: Set<String>): Boolean = MEDIA in tags
