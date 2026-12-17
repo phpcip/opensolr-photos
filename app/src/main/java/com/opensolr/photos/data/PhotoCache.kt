@@ -9,6 +9,8 @@ import java.nio.ByteOrder
 
 class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(context.applicationContext, NAME, null, VERSION) {
 
+    private val app = context.applicationContext
+
     init {
         // reads go on beside a write: a long download or sync never keeps the list waiting
         setWriteAheadLoggingEnabled(true)
@@ -48,6 +50,14 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         db.execSQL(PARKED_WORDS_TABLE)
         createStorageTables(db)
         createFaceTables(db)
+        forgetWhatWasRead()
+    }
+
+    // a library begun anew (the file was damaged) holds nothing of what was read before: the index, the backup's lists and the deletions are read again, whole
+    private fun forgetWhatWasRead() {
+        val sp = app.getSharedPreferences("opensolr_photos", Context.MODE_PRIVATE)
+        val read = sp.all.keys.filter { it in READ_MARKS || it.startsWith("deleted_cursor") || it.startsWith("version_cursor") }
+        if (read.isNotEmpty()) sp.edit().apply { read.forEach { remove(it) } }.commit()
     }
 
     private fun createStorageTables(db: SQLiteDatabase) {
@@ -2707,6 +2717,8 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
         fun of(context: Context): PhotoCache = shared ?: synchronized(this) {
             shared ?: PhotoCache(context.applicationContext).also { shared = it }
         }
+
+        private val READ_MARKS = setOf("manifests_read_at", "manifest_sizes", "deleted_checked", "clone_complete", "folder_stamp")
 
         private const val SET_PLACES_TABLE = "CREATE TABLE IF NOT EXISTS set_places (id TEXT PRIMARY KEY NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, owner INTEGER NOT NULL, written INTEGER NOT NULL, at INTEGER NOT NULL, synced INTEGER NOT NULL DEFAULT 1)"
         private val SET_PLACE_COLUMNS = arrayOf("id", "lat", "lon", "owner", "written", "synced")

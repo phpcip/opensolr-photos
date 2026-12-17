@@ -39,6 +39,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val runState = applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE)
         var ended = false
         var sentAll = false
+        var broke = false
         // a watch run that found nothing of the owner's (a photo in another folder, too soon, waiting for Wi-Fi) starts nothing after it
         var synced = false
         var holding = false
@@ -88,7 +89,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             if (ended) runState.edit().putBoolean(KEY_UNFINISHED, false).apply()
             // it could not go to its end: said, with the reason, and tried again a few times
             if (report.status == "failed") {
-                val fails = runState.getInt(KEY_FAILS, 0) + 1
+                broke = true
+                // one the owner asked for begins the count again
+                val fails = (if (SyncScheduler.isAsked(tags)) 0 else runState.getInt(KEY_FAILS, 0)) + 1
                 runState.edit().putInt(KEY_FAILS, fails).apply()
                 if (fails <= RunNotice.MAX_TRIES) {
                     val wait = FAIL_RETRY_MS shl (fails - 1)
@@ -120,7 +123,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             if (!ended && isStopped && !halted) notice.stopped()
             if (synced) runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
             // after a stop nothing follows: the sync asked for next does it all at its end
-            val backup = synced && !halted && !AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)
+            // nor a backup after a sync that failed: it would meet the same trouble, and its notice would hide why; the next try starts it
+            val backup = synced && !halted && !broke && !AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)
             // said to be done only when nothing follows: else the backup says it, for both
             val storage = com.opensolr.photos.storage.StorageWorker
             if (!ended || stopRequested.get()) AllDone.forget()
