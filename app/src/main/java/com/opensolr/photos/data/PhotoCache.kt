@@ -1290,8 +1290,9 @@ class PhotoCache private constructor(context: Context) : SQLiteOpenHelper(contex
     /** Parked photos under [roots] back into the local clone. Returns how many came back. */
     fun unparkInside(roots: List<String>): Int = move("parked_docs", "parked_words", "docs", "doc_words", roots, inside = true)
 
+    // one read again from the index is among the documents until it is parked again: counted once
     fun parkedCount(): Int =
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM parked_docs", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM parked_docs WHERE id NOT IN (SELECT id FROM docs)", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
     /** Parked photos with their MediaStore id, to find the ones deleted from the phone meanwhile. Paged, never all at once. */
     fun forEachParkedMedia(page: Int = MIGRATION_PAGE, block: (List<Triple<String, Long, String>>) -> Unit) {
