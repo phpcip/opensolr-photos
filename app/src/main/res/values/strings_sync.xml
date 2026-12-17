@@ -69,7 +69,7 @@
     <string name="st_update">Paused: update Opensolr Photos to keep syncing.</string>
     <string name="st_battery">Waiting for battery: %1$s</string>
     <string name="st_retry">Paused for a moment: Opensolr asked the app to slow down. It continues on its own.</string>
-    <string name="st_failed">The last sync did not finish. It is tried again at the next Re-Sync.</string>
+    <string name="st_failed">The last sync did not finish. It tries again by itself.</string>
     <string name="rs_ok">Completed</string>
     <string name="rs_quota">Paused, AI requests used up</string>
     <string name="rs_plan">Paused, plan limit reached</string>

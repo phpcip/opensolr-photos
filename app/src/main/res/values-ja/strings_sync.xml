@@ -69,7 +69,7 @@
     <string name="st_update">一時停止: 同期を続けるにはOpensolr Photosを更新してください。</string>
     <string name="st_battery">電池待ち: %1$s</string>
     <string name="st_retry">一時停止中: Opensolrから速度を落とすよう求められました。自動で再開します。</string>
-    <string name="st_failed">前回の同期は完了しませんでした。次の再同期で再試行します。</string>
+    <string name="st_failed">前回の同期は完了しませんでした。自動的に再試行します。</string>
     <string name="rs_ok">完了</string>
     <string name="rs_quota">一時停止（AIリクエスト上限）</string>
     <string name="rs_plan">一時停止（プラン上限）</string>

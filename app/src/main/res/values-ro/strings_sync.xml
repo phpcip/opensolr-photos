@@ -69,7 +69,7 @@
     <string name="st_update">Pauză: actualizează Opensolr Photos ca să continue sincronizarea.</string>
     <string name="st_battery">Așteaptă bateria: %1$s</string>
     <string name="st_retry">Pauză scurtă: Opensolr a cerut încetinire. Continuă singur.</string>
-    <string name="st_failed">Ultimul sync nu s-a terminat. Se reîncearcă la următorul Re-Sync.</string>
+    <string name="st_failed">Ultimul sync nu s-a terminat. Reîncearcă singur.</string>
     <string name="rs_ok">Terminat</string>
     <string name="rs_quota">Pauză, cereri AI terminate</string>
     <string name="rs_plan">Pauză, limita planului</string>

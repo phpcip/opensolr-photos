@@ -69,7 +69,7 @@
     <string name="st_update">En pausa: actualiza Opensolr Photos para seguir sincronizando.</string>
     <string name="st_battery">Esperando batería: %1$s</string>
     <string name="st_retry">Pausa breve: Opensolr pidió ir más despacio. Sigue solo.</string>
-    <string name="st_failed">La última sincronización no terminó. Se reintenta en la próxima Resinc.</string>
+    <string name="st_failed">La última sincronización no terminó. Se reintenta sola.</string>
     <string name="rs_ok">Completada</string>
     <string name="rs_quota">En pausa, IA agotada</string>
     <string name="rs_plan">En pausa, límite del plan</string>

@@ -259,7 +259,7 @@ count.
 | Index password changed | Reads the new one from the account, retries once |
 | API key refused | Stops, asks you to sign in again |
 | The phone cannot read its folders (permission, storage not mounted) | Changes nothing: no photo is removed from the index on the strength of a failed read |
-| Anything else | Commits what was written, stops; the next sync continues from where this one got to |
+| The connection fails, or anything else goes wrong | Commits what was written and stops. The notification says why and when the next try is. The sync tries again by itself after 1, 2, 4, 8 and 16 minutes, then waits for you, for new photos or for its schedule; each try continues from where the last one got to |
 
 A run never has to start over: the next Re-Sync compares ids again, against the phone's copy of the index,
 and only adds what is still missing. Words saved but not yet carried up stay in the queue and go with the
