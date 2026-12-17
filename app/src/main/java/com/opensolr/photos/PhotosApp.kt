@@ -58,6 +58,11 @@ class PhotosApp : Application(), coil.ImageLoaderFactory {
             com.opensolr.photos.storage.StorageScheduler.runNow(this)
         }
 
+        // a sync the system cut short goes on by itself, from where it was
+        if (com.opensolr.photos.data.AppPrefs(this).session != null && getSharedPreferences(com.opensolr.photos.sync.SyncWorker.RUN_STATE, MODE_PRIVATE).getBoolean(com.opensolr.photos.sync.SyncWorker.KEY_UNFINISHED, false)) {
+            com.opensolr.photos.sync.SyncScheduler.runNow(this)
+        }
+
         Configuration.getInstance().apply {
             userAgentValue = "opensolr-photos/" + BuildConfig.VERSION_NAME
             osmdroidBasePath = File(filesDir, "osmdroid")

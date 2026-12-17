@@ -174,6 +174,7 @@ class SyncEngine(private val context: Context) {
 
     /** [photo] is the file [doc] describes; a clip's document can hold its full md5 (written by a download). */
     private fun sameFile(doc: PhotoCache.Doc, photo: LocalPhoto, read: String? = null): Boolean {
+        if (SyncWorker.stopRequested.get()) throw SyncStoppedException()
         val hash = doc.fileHash ?: return doc.sizeBytes == photo.sizeBytes
         if (hash == (read ?: PhotoReader.fileMd5(context, photo))) return true
         return photo.kind == com.opensolr.photos.media.Kind.VIDEO && doc.sizeBytes == photo.sizeBytes &&
@@ -955,10 +956,7 @@ class SyncEngine(private val context: Context) {
             local = MediaScanner.scan(context, prefs.folders, cache.aliases(), com.opensolr.photos.media.ScanOptions.of(context))
                 ?: return null
         }
-        val clashes = local.values.filter { it.id !in seenBefore && it.page <= 1 }.mapNotNull { photo ->
-            val doc = cache.doc(photo.id) ?: return@mapNotNull null
-            if (sameFile(doc, photo)) null else photo
-        }
+        val clashes = clashesAmong(local.values.filter { it.id !in seenBefore && it.page <= 1 }, onProgress)
         if (clashes.isNotEmpty()) {
             val device = com.opensolr.photos.auth.AuthFlow.deviceId(context)
             for (photo in clashes) {
@@ -982,6 +980,25 @@ class SyncEngine(private val context: Context) {
             local = local.filterKeys { it !in dead || it in renewed }
         }
         return local
+    }
+
+    /**
+     * Of the files this phone never had before, those that only share a name with an item. The same size and date is the item's
+     * own file, as everywhere else in the comparison; the others are read. What is settled is kept at once: a run cut short reads nothing twice.
+     */
+    private suspend fun clashesAmong(unsure: List<LocalPhoto>, onProgress: suspend (Progress) -> Unit): List<LocalPhoto> {
+        if (unsure.isEmpty()) return emptyList()
+        val known = cache.docSizes()
+        val (same, toRead) = unsure.filter { it.id in known }.partition { p -> known[p.id]!!.let { it.first == p.sizeBytes && it.second > 0 && it.second == p.modifiedSec } }
+        cache.addSeen(same.map { it.id })
+        val clashes = ArrayList<LocalPhoto>()
+        toRead.chunked(WEIGH_BATCH).forEachIndexed { n, batch ->
+            val read = weigh(batch) { i, p -> onProgress(Progress(AppText.s(R.string.sy_recognising), n * WEIGH_BATCH + i, toRead.size, p.fileName)) }
+            val (own, other) = batch.partition { p -> cache.doc(p.id)?.let { sameFile(it, p, read[p.id]) } ?: true }
+            cache.addSeen(own.map { it.id })
+            clashes += other
+        }
+        return clashes
     }
 
     // What an earlier version could not read is tried once again, once.

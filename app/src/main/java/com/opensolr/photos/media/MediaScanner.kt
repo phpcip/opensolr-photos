@@ -368,13 +368,16 @@ object MediaScanner {
             for (uri in uris) {
                 if (uri.lastPathSegment?.toLongOrNull() == null) { unknown = true; continue }
                 val folder = try {
-                    resolver.query(uri, arrayOf(MediaStore.Images.Media.RELATIVE_PATH), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) c.getString(0) else null
+                    resolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.MIME_TYPE), null, null, null)?.use { c ->
+                        if (!c.moveToFirst()) null
+                        // another app's working file is nothing of the library
+                        else if (c.getString(1).orEmpty().let { it.startsWith("image/") || it.startsWith("video/") || it == "application/pdf" }) c.getString(0) else ""
                     }
                 } catch (e: Exception) {
                     null
                 }
                 if (folder == null) { unknown = true; continue }
+                if (folder.isEmpty()) continue
                 val normalized = normalizeFolder(folder)
                 if (prefixes.any { normalized.startsWith(it, ignoreCase = true) }) return true
             }

@@ -28,8 +28,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (AppPrefs(applicationContext).syncPaused) return Result.success()
         // stopped again and again: left alone, said once, never round and round
         if (notice.triesUsedUp) { notice.gaveUp(); return Result.failure() }
-        if (!running.compareAndSet(false, true)) return Result.success()
+        // another one is still at work: it starts this one as it ends, so what was asked for is never lost
+        while (!running.compareAndSet(false, true)) {
+            if (SyncScheduler.isAsked(tags)) owedAsked.set(true)
+            owed.set(true)
+            if (running.get()) return Result.success()
+        }
+        owed.set(false)
         stopRequested.set(false)
+        val runState = applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE)
         var ended = false
         var sentAll = false
         // a watch run that found nothing of the owner's (a photo in another folder, too soon, waiting for Wi-Fi) starts nothing after it
@@ -54,6 +61,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 prefs.lastWatchSyncAt = System.currentTimeMillis()
             }
             synced = true
+            runState.edit().putBoolean(KEY_UNFINISHED, true).putString(KEY_STAMP, MediaScanner.folderStamp(applicationContext, prefs.folders)).apply()
             notice.began()
             // never beside the backup: it makes room after the file in hand, and the wait is said in the notification
             if (!RunTurns.lock.tryLock()) {
@@ -75,8 +83,20 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 notice.step(progress.phase, progress.done, progress.total, progress.detail)
             }
             prefs.lastReport = report
-            ended = true
+            ended = report.status != "stopped"
             sentAll = report.status == "ok"
+            if (ended) runState.edit().putBoolean(KEY_UNFINISHED, false).apply()
+            // it could not go to its end: said, with the reason, and tried again a few times
+            if (report.status == "failed") {
+                val fails = runState.getInt(KEY_FAILS, 0) + 1
+                runState.edit().putInt(KEY_FAILS, fails).apply()
+                if (fails <= RunNotice.MAX_TRIES) {
+                    val wait = FAIL_RETRY_MS shl (fails - 1)
+                    SyncScheduler.runLater(applicationContext, wait)
+                    notice.retryingIn(report.message, wait)
+                } else notice.waiting(report.message)
+            } else runState.edit().putInt(KEY_FAILS, 0).apply()
+            if (report.status == "waiting_battery") notice.waiting(report.message)
 
             // the account's hourly share is used up: it goes on by itself when there is room again, however many hours that takes
             if (report.status == "retry_later") {
@@ -94,11 +114,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             return Result.success(workDataOf(KEY_STATUS to report.status))
         } finally {
             if (holding) RunTurns.lock.unlock()
+            val halted = stopRequested.get()
             running.set(false)
             // ended by the system, not by the owner and not by its own end: said, with the reason
-            if (!ended && isStopped && !stopRequested.get()) notice.stopped()
+            if (!ended && isStopped && !halted) notice.stopped()
             if (synced) runCatching { com.opensolr.photos.storage.LocalFiles.refresh(applicationContext) }
-            val backup = synced && !AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)
+            // after a stop nothing follows: the sync asked for next does it all at its end
+            val backup = synced && !halted && !AppPrefs(applicationContext).syncPaused && runCatching { com.opensolr.photos.storage.StorageScheduler.needed(applicationContext) }.getOrDefault(true)
             // said to be done only when nothing follows: else the backup says it, for both
             val storage = com.opensolr.photos.storage.StorageWorker
             if (!ended || stopRequested.get()) AllDone.forget()
@@ -106,13 +128,16 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             notice.ended()
 
             if (AppPrefs(applicationContext).session != null) SyncScheduler.watchMedia(applicationContext)
-            if (synced) {
+            if (synced && !halted) {
                 if (sentAll && runCatching { com.opensolr.photos.search.EditRepository.leftBehind(applicationContext) }.getOrDefault(false)) SyncScheduler.runLater(applicationContext, 1000L)
                 // after a sync: the people are learned and the newest photos named, nothing is read
                 FaceWorker.next(applicationContext)
                 // then the storage backend, only when it has something to do: restore what is missing, send what is new.
                 // Not after Stop: nothing begins by itself then.
                 if (backup) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
+            }
+            if (owed.getAndSet(false)) {
+                if (owedAsked.getAndSet(false)) SyncScheduler.restartNow(applicationContext) else SyncScheduler.runNow(applicationContext)
             }
             // a backup that came while this one was at work left at once: it begins now
             if (com.opensolr.photos.storage.StorageWorker.owed.getAndSet(false)) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
@@ -121,7 +146,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
     private fun touchesChosenFolders(prefs: AppPrefs): Boolean {
         val uris = com.opensolr.photos.storage.OwnWrites.foreign(triggeredContentUris) ?: return false
-        return MediaScanner.touchesFolders(applicationContext, uris, prefs.folders, prefs.folderStamp)
+        return MediaScanner.touchesFolders(applicationContext, uris, prefs.folders, prefs.folderStamp ?: applicationContext.getSharedPreferences(RUN_STATE, Context.MODE_PRIVATE).getString(KEY_STAMP, null))
     }
 
     // expedited runs on Android 11 and older start as a foreground service with this
@@ -134,7 +159,17 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         const val KEY_STATUS = "status"
         private const val DONE_SHOWN_MS = 20_000L
 
+        private const val FAIL_RETRY_MS = 60_000L
+        const val RUN_STATE = "sync_run"
+        const val KEY_UNFINISHED = "unfinished"
+        private const val KEY_STAMP = "stamp"
+        private const val KEY_FAILS = "fails"
+
         val running = AtomicBoolean(false)
+
+        /** A sync was asked for while this one was at work: it begins as this one ends. */
+        val owed = AtomicBoolean(false)
+        private val owedAsked = AtomicBoolean(false)
 
         val stopRequested = AtomicBoolean(false)
     }
