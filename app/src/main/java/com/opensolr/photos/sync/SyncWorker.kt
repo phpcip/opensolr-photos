@@ -141,7 +141,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (backup) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
             }
             if (owed.getAndSet(false)) {
-                if (owedAsked.getAndSet(false)) SyncScheduler.restartNow(applicationContext) else SyncScheduler.runNow(applicationContext)
+                if (owedAsked.getAndSet(false)) SyncScheduler.restartNow(applicationContext) else SyncScheduler.runNext(applicationContext)
             }
             // a backup that came while this one was at work left at once: it begins now
             if (com.opensolr.photos.storage.StorageWorker.owed.getAndSet(false)) com.opensolr.photos.storage.StorageScheduler.runNow(applicationContext)
