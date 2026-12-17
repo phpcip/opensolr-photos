@@ -102,6 +102,6 @@ What can still be done:
 | More than half of the indexed photos are missing from the phone | Nothing is removed. If you did delete them, tap *Remove the N missing photos from the index* |
 | A photo could not be read | It is skipped and listed under the red icon on the photos screen. Pick it for **Re-sync** to try again |
 | The key was refused | Sign in again |
-| No connection | Nothing: the sync tries again by itself |
+| No connection | Pull the list down to sync when you are back online |
 
 More in [plan limits](plan-limits.md) and [troubleshooting](troubleshooting.md).

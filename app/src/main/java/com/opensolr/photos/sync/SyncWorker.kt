@@ -87,16 +87,15 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             ended = report.status != "stopped"
             sentAll = report.status == "ok"
             if (ended) runState.edit().putBoolean(KEY_UNFINISHED, false).apply()
-            // it could not go to its end: said, with the reason, and tried again a few times
+            // it could not go to its end: said, with the reason, and tried once more; after that it waits for the owner
             if (report.status == "failed") {
                 broke = true
                 // one the owner asked for begins the count again
                 val fails = (if (SyncScheduler.isAsked(tags)) 0 else runState.getInt(KEY_FAILS, 0)) + 1
                 runState.edit().putInt(KEY_FAILS, fails).apply()
-                if (fails <= RunNotice.MAX_TRIES) {
-                    val wait = FAIL_RETRY_MS shl (fails - 1)
-                    SyncScheduler.runLater(applicationContext, wait)
-                    notice.retryingIn(report.message, wait)
+                if (fails == 1) {
+                    SyncScheduler.runLater(applicationContext, FAIL_RETRY_MS)
+                    notice.retryingIn(report.message, FAIL_RETRY_MS)
                 } else notice.waiting(report.message)
             } else runState.edit().putInt(KEY_FAILS, 0).apply()
             if (report.status == "waiting_battery") notice.waiting(report.message)

@@ -69,7 +69,7 @@
     <string name="st_update">已暂停：请更新 Opensolr Photos 以继续同步。</string>
     <string name="st_battery">等待电量：%1$s</string>
     <string name="st_retry">短暂暂停：Opensolr 要求放慢速度，稍后会自动继续。</string>
-    <string name="st_failed">上次同步未完成，将自动重试。</string>
+    <string name="st_failed">上次同步未完成，将在下次重新同步时重试。</string>
     <string name="rs_ok">已完成</string>
     <string name="rs_quota">已暂停，AI 请求已用完</string>
     <string name="rs_plan">已暂停，达到套餐上限</string>

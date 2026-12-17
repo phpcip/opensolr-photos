@@ -69,7 +69,7 @@
     <string name="st_update">Pausiert: Aktualisieren Sie Opensolr Photos, um weiter zu synchronisieren.</string>
     <string name="st_battery">Wartet auf Akku: %1$s</string>
     <string name="st_retry">Kurz pausiert: Opensolr bat die App, langsamer zu werden. Es geht von selbst weiter.</string>
-    <string name="st_failed">Der letzte Sync wurde nicht beendet. Er wird von selbst wiederholt.</string>
+    <string name="st_failed">Der letzte Sync wurde nicht beendet. Er wird beim nächsten Neu-Sync wiederholt.</string>
     <string name="rs_ok">Abgeschlossen</string>
     <string name="rs_quota">Pausiert, KI-Anfragen aufgebraucht</string>
     <string name="rs_plan">Pausiert, Tariflimit erreicht</string>
