@@ -1,0 +1,6 @@
+- A sync cut short goes on from where it was; photos already checked are not read again.
+- A phone set up again recognizes the photos it already has in seconds.
+- Looking for photos shows how many are done, and stops when you ask.
+- Re-Sync pressed during a sync always starts a new one.
+- A sync that fails says why and when it tries again, and goes on by itself.
+- Temporary files of other apps no longer start a sync.
