@@ -1,0 +1,1 @@
+- Fixed: a photo opened right after another was deleted could close the app.
