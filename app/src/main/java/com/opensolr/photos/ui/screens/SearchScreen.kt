@@ -3070,13 +3070,9 @@ internal fun PhotoViewer(
 
             Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = (1f - (kotlin.math.abs(dismiss.value) / (closeAt * 2f))).coerceIn(0.35f, 1f)) }) {
             val glass = remember { dev.chrisbanes.haze.HazeState() }
-            HorizontalPager(
-                state = pager,
-
-                userScrollEnabled = !zoomed && !videoControls,
-                modifier = Modifier.fillMaxSize().haze(glass),
-            ) { page ->
-                val hit = hitAt(page) ?: return@HorizontalPager
+            // made anew, not updated in place: a page just put away must not be asked to draw itself again, it crashes
+            fun pageContent(): @Composable (Int) -> Unit = content@{ page ->
+                val hit = hitAt(page) ?: return@content
                 val cloudFile = com.opensolr.photos.storage.CloudFiles.model(context, hit.id)
                 // keyed by the id too: the pages of one PDF share their file, and a page arrow swaps the page in place
                 val model: Any = remember(hit.id, hit.mediaId, cloudFile, hit.kind) { cloudFile?.let { android.net.Uri.fromFile(it) } ?: com.opensolr.photos.ui.Images.model(context, hit) }
@@ -3229,6 +3225,14 @@ internal fun PhotoViewer(
                 }
                 }
             }
+            val latestPage = androidx.compose.runtime.rememberUpdatedState(pageContent())
+            HorizontalPager(
+                state = pager,
+
+                userScrollEnabled = !zoomed && !videoControls,
+                modifier = Modifier.fillMaxSize().haze(glass),
+                pageContent = remember(latestPage) { { page -> latestPage.value(page) } },
+            )
 
             val hit = hitAt(pager.currentPage)
 
