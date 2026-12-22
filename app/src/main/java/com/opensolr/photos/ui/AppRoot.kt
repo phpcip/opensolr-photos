@@ -120,15 +120,23 @@ fun AppRoot(viewModel: AppViewModel) {
             onDismissRequest = { viewModel.answerPdfAccess(false) },
             title = { Text(stringResource(R.string.sync_pdfs_access_title)) },
             text = { Text(stringResource(R.string.sync_pdfs_access_text)) },
-            confirmButton = { TextButton(onClick = { viewModel.answerPdfAccess(true) }) { Text(stringResource(R.string.sync_pdfs_access_allow)) } },
-            dismissButton = { TextButton(onClick = { viewModel.answerPdfAccess(false) }) { Text(stringResource(R.string.rt_later)) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { viewModel.answerPdfAccess(false) }) { Text(stringResource(R.string.rt_later)) }
+                    TextButton(onClick = { viewModel.answerPdfAccess(true) }) { Text(stringResource(R.string.sync_pdfs_access_allow)) }
+                }
+            },
         )
     }
 
     if (state.showBusyDialog) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissBusyDialog() },
-            confirmButton = { TextButton(onClick = { viewModel.dismissBusyDialog() }) { Text(stringResource(R.string.rt_ok)) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { viewModel.dismissBusyDialog() }) { Text(stringResource(R.string.rt_ok)) }
+                }
+            },
             title = { Text(stringResource(R.string.rt_busy_title)) },
             text = { Text(stringResource(R.string.rt_busy_text)) },
             containerColor = p.paper,

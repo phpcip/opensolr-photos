@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -21,17 +22,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.painterResource
 import com.opensolr.photos.R
@@ -126,46 +126,24 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** The main action, filled with the accent: a dock its own size, or a cell of the dock it stands in. */
 @Composable
-fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val p = LocalPalette.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val fill by androidx.compose.animation.animateColorAsState(if (!enabled) p.chip else if (pressed) p.ink else p.accentFill, label = "accentfill")
-    val view = androidx.compose.ui.platform.LocalView.current
-    Button(
-        onClick = { Haptics.tick(view, true); onClick() },
-        enabled = enabled,
-        interactionSource = source,
-        modifier = modifier.height(52.dp).scale(pressedScale(source)).glass(ButtonShape, fill, fill, if (enabled) 1.4f else 0.5f),
-        shape = ButtonShape,
-        colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = p.onAccentFill, disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent, disabledContentColor = p.muted),
-        contentPadding = PaddingValues(horizontal = 24.dp),
-        elevation = null,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
-}
+fun AccentButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    SoloButton(Tool(text, enabled = enabled, accent = true, onClick = onClick), modifier)
+
+/** An action in words: a glass dock its own size, or a cell of the dock it stands in. */
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    SoloButton(Tool(text, enabled = enabled, onClick = onClick), modifier)
 
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val p = LocalPalette.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val view = androidx.compose.ui.platform.LocalView.current
-    OutlinedButton(
-        onClick = { Haptics.tap(view); onClick() },
-        enabled = enabled,
-        interactionSource = source,
-        modifier = modifier.height(52.dp).scale(pressedScale(source)).glass(ButtonShape, p.buttonFill, if (pressed) p.accent else p.hairline, if (enabled) 1f else 0.4f),
-        shape = ButtonShape,
-        border = null,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = p.ink, containerColor = pressedTint(source)),
-        contentPadding = PaddingValues(horizontal = 24.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+private fun SoloButton(tool: Tool, modifier: Modifier) {
+    if (LocalDock.current) ToolCell(tool) else Dock(modifier, fill = false) { ToolCell(tool) }
 }
+
+/** The buttons of a dialog, in one glass dock. */
+@Composable
+fun DialogDock(content: @Composable () -> Unit) = Dock(fill = false, content = content)
 
 /**
  * Material's TextButton with the same press effect as every other control here: the accent washes
@@ -180,6 +158,14 @@ fun TextButton(
     contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
+    if (LocalDock.current) {
+        DockCell(Modifier.padding(2.dp).clip(RoundedCornerShape(16.dp)).heightIn(min = 36.dp), enabled = enabled, onClick = onClick) {
+            androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+            }
+        }
+        return
+    }
     val source = remember { MutableInteractionSource() }
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.material3.TextButton(

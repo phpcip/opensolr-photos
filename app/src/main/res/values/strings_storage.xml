@@ -82,9 +82,8 @@
     <string name="run_next_try">Next try at %1$s.</string>
     <string name="stg_run_now">Back up now</string>
     <string name="stg_stop">Stop</string>
-    <string name="stg_dock_reread">Re-read\nthe backend</string>
-    <string name="stg_dock_export">Export\nsettings</string>
-    <string name="stg_dock_download">Download\nall originals</string>
+    <string name="stg_dock_export">Export settings</string>
+    <string name="stg_dock_download">Download all originals</string>
     <string name="stg_download_all">Download all originals</string>
     <string name="stg_download_all_text">%1$s photos (%2$s) will be written into this phone\'s photo folders. Free space: %3$s.</string>
     <string name="stg_download_all_no_space">Not enough space: %1$s needed, %2$s free.</string>

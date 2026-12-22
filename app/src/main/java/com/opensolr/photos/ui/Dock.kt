@@ -18,10 +18,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
@@ -32,7 +37,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
 
-val DockShape = RoundedCornerShape(16.dp)
+val DockShape = RoundedCornerShape(20.dp)
 
 /** Every button that stands on its own. */
 val ButtonShape = RoundedCornerShape(14.dp)
@@ -76,6 +81,25 @@ val LocalDockOnPhoto = compositionLocalOf { false }
 // how far a seam stays from the top and the bottom of the dock, as a share of its height
 private const val SEAM_INSET = 0.24f
 
+/** Liquid glass: a clear body with a soft shadow under it, light pooled in its upper corner and a rim lit on two opposite sides. */
+@Composable
+fun Modifier.liquidGlass(shape: androidx.compose.ui.graphics.Shape = DockShape): Modifier {
+    val p = LocalPalette.current
+    val dark = p.paper.luminance() < 0.5f
+    val body = Brush.verticalGradient(listOf(lerp(p.buttonFill, Color.White, if (dark) 0.10f else 0.75f), p.buttonFill))
+    val lit = if (dark) lerp(p.hairline, Color.White, 0.50f) else Color.White
+    val edge = if (dark) p.hairline else lerp(p.hairline, Color.Black, 0.06f)
+    val rim = Brush.linearGradient(0f to lit, 0.30f to edge, 0.72f to edge, 1f to lerp(edge, lit, 0.60f))
+    return shadow(if (dark) 6.dp else 4.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
+        .clip(shape)
+        .background(body)
+        .drawBehind {
+            val at = Offset(size.width * 0.18f, -size.height * 0.35f)
+            drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = if (dark) 0.13f else 0.80f), Color.Transparent), at, (size.height * 2.4f).coerceAtLeast(1f)))
+        }
+        .border(1.dp, rim, shape)
+}
+
 /**
  * One bar for a row of actions: a single rounded frame, a fine line between one action and the next.
  * With [fill] the actions share the width equally, otherwise each is as wide as it needs. Given [glass],
@@ -87,24 +111,20 @@ fun Dock(
     fill: Boolean = true,
     glass: HazeState? = null,
     dark: Boolean = glass != null,
+    spread: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val p = LocalPalette.current
     val onPhoto = dark
     val line = if (onPhoto) Color.White.copy(alpha = 0.22f) else p.hairline
-    val edge = if (onPhoto) Color.White.copy(alpha = 0.22f) else p.hairline
+    val edge = Color.White.copy(alpha = 0.22f)
     val seams = remember { mutableStateOf(IntArray(0)) }
-    val frame = modifier
+    // inside another dock it is one of its rows and draws no frame
+    val frame = (if (LocalDock.current) modifier else if (!onPhoto) modifier.liquidGlass() else modifier
         .clip(DockShape)
-        .then(
-            when {
-                glass != null -> Modifier.hazeChild(glass, GlassStyle)
-                dark -> Modifier.background(Color.White.copy(alpha = 0.10f))
-                else -> Modifier.background(p.buttonFill)
-            },
-        )
+        .then(if (glass != null) Modifier.hazeChild(glass, GlassStyle) else Modifier.background(Color.White.copy(alpha = 0.10f)))
         .sheen(DockShape)
-        .rim(DockShape, edge)
+        .rim(DockShape, edge))
         .drawWithContent {
             drawContent()
             val inset = size.height * SEAM_INSET
@@ -123,7 +143,14 @@ fun Dock(
                 measurables.mapIndexed { i, m -> m.measure(Constraints.fixed(if (i == count - 1) constraints.maxWidth - each * (count - 1) else each, tall)) }
             } else {
                 val loose = constraints.copy(minWidth = 0, minHeight = 0)
-                measurables.map { it.measure(loose) }
+                val own = if (spread && constraints.hasBoundedWidth) measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) } else emptyList()
+                val spare = constraints.maxWidth - own.sum()
+                // spread: each as wide as it needs, and what is left of the row shared out evenly
+                if (own.isEmpty() || spare < 0) measurables.map { it.measure(loose) }
+                else measurables.mapIndexed { i, m ->
+                    val w = own[i] + spare / count + if (i < spare % count) 1 else 0
+                    m.measure(loose.copy(minWidth = w, maxWidth = w))
+                }
             }
             val width = if (shared) constraints.maxWidth else placeables.sumOf { it.width }.coerceIn(constraints.minWidth, constraints.maxWidth)
             val height = placeables.maxOf { it.height }

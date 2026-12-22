@@ -62,13 +62,15 @@ fun PdfExport(hits: List<PhotoHit>, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { close() },
         confirmButton = {
-            if (job == null) {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel), color = p.ink) }
+                if (job == null) {
                 TextButton(onClick = { save() }, enabled = cleanName(name).isNotEmpty()) {
                     Text(stringResource(R.string.pdf_pick), color = if (cleanName(name).isNotEmpty()) p.accent else p.hairline)
                 }
             }
+            }
         },
-        dismissButton = { TextButton(onClick = { close() }) { Text(stringResource(R.string.cancel), color = p.ink) } },
         title = { Text(pluralStringResource(R.plurals.pdf_title, hits.size, Actions.formatCount(hits.size.toLong()))) },
         text = { KeyboardBack()
             if (job != null) {

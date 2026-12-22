@@ -89,7 +89,6 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                     if (state.updateChecking) stringResource(R.string.acc_checking) else stringResource(R.string.acc_check_updates),
                     onClick = { viewModel.checkForUpdateNow() },
                     enabled = !state.updateChecking,
-                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 if (state.updateResult == null) {
@@ -122,22 +121,12 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 InfoRow(stringResource(R.string.acc_email), state.email ?: "")
                 account?.let { InfoRow(stringResource(R.string.acc_plan), it.planLabel, onOpen = { Actions.openUrl(context, Actions.DASHBOARD_URL) }) }
                 Spacer(Modifier.height(18.dp))
-                com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
-                    HeaderItem(stringResource(R.string.acc_dock_account), lines = 2, onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }) {
-                        DockIcon(R.drawable.ic_open)
-                    }
-                    state.indexName?.let { name ->
-                        HeaderItem(stringResource(R.string.acc_dock_index), lines = 2, onClick = { Actions.openUrl(context, Actions.indexUrl(name)) }) {
-                            DockIcon(R.drawable.ic_index)
-                        }
-                    }
-                    HeaderItem(stringResource(R.string.acc_dock_privacy), lines = 2, onClick = { Actions.openUrl(context, Actions.PRIVACY_URL) }) {
-                        DockIcon(R.drawable.ic_shield)
-                    }
-                    HeaderItem(stringResource(R.string.acc_dock_delete), lines = 2, onClick = { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) }) {
-                        DockIcon(R.drawable.ic_delete)
-                    }
-                }
+                com.opensolr.photos.ui.ToolButtons(listOfNotNull(
+                    com.opensolr.photos.ui.Tool(stringResource(R.string.acc_dock_account), R.drawable.ic_open) { Actions.openUrl(context, Actions.DASHBOARD_URL) },
+                    state.indexName?.let { name -> com.opensolr.photos.ui.Tool(stringResource(R.string.acc_dock_index), R.drawable.ic_index) { Actions.openUrl(context, Actions.indexUrl(name)) } },
+                    com.opensolr.photos.ui.Tool(stringResource(R.string.acc_dock_privacy), R.drawable.ic_shield) { Actions.openUrl(context, Actions.PRIVACY_URL) },
+                    com.opensolr.photos.ui.Tool(stringResource(R.string.acc_dock_delete), R.drawable.ic_delete) { Actions.openUrl(context, Actions.DELETE_ACCOUNT_URL) },
+                ))
 
                 Spacer(Modifier.height(24.dp))
                 SectionLabel(stringResource(R.string.acc_sec_usage))
@@ -170,7 +159,7 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                     Notice(it, title = stringResource(R.string.acc_could_not_refresh))
                 }
                 Spacer(Modifier.height(14.dp))
-                GhostButton(if (state.accountRefreshing) stringResource(R.string.acc_refreshing) else stringResource(R.string.acc_refresh), onClick = { viewModel.refreshAccount() }, enabled = !state.accountRefreshing, modifier = Modifier.fillMaxWidth())
+                GhostButton(if (state.accountRefreshing) stringResource(R.string.acc_refreshing) else stringResource(R.string.acc_refresh), onClick = { viewModel.refreshAccount() }, enabled = !state.accountRefreshing)
                 if (account != null) {
                     Spacer(Modifier.height(14.dp))
                     Notice(stringResource(R.string.acc_limit_text), title = stringResource(R.string.acc_limit_title))
@@ -243,7 +232,6 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 GhostButton(
                     stringResource(if (backend != null) R.string.stg_open_set else R.string.stg_open),
                     onClick = { viewModel.openStorage() },
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(18.dp))
             }
@@ -341,12 +329,14 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                                 title = { Text(stringResource(R.string.acc_loc_title)) },
                                 text = { Text(stringResource(R.string.acc_loc_text)) },
                                 confirmButton = {
-                                    TextButton(onClick = {
+                                    com.opensolr.photos.ui.DialogDock {
+                                        TextButton(onClick = { discloseLocation = false }) { Text(stringResource(R.string.acc_loc_not_now), color = p.ink) }
+                                        TextButton(onClick = {
                                         discloseLocation = false
                                         locationAsk.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                     }) { Text(stringResource(R.string.acc_loc_allow), color = p.accent) }
+                                    }
                                 },
-                                dismissButton = { TextButton(onClick = { discloseLocation = false }) { Text(stringResource(R.string.acc_loc_not_now), color = p.ink) } },
                                 containerColor = p.paper,
                                 titleContentColor = p.ink,
                                 textContentColor = p.muted,
@@ -368,7 +358,7 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                                 color = p.muted,
                             )
                             Spacer(Modifier.height(8.dp))
-                            GhostButton(stringResource(R.string.acc_save_places), onClick = writePlaces, modifier = Modifier.fillMaxWidth())
+                            GhostButton(stringResource(R.string.acc_save_places), onClick = writePlaces)
                         }
                     }
                 }
@@ -472,18 +462,16 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(12.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.opensolr.photos.ui.Dock(fill = false) {
                             GhostButton(
                                 stringResource(R.string.acc_save),
                                 onClick = { viewModel.setCacheSeconds(seconds.toIntOrNull() ?: SearchCache.DEFAULT_SECONDS) },
                                 enabled = seconds.toIntOrNull()?.let { it != state.cacheSeconds } ?: false,
-                                modifier = Modifier.weight(1f),
                             )
                             GhostButton(
                                 if (state.cachedCount > 0) stringResource(R.string.acc_clear_cache_n, state.cachedCount.toString()) else stringResource(R.string.acc_clear_cache),
                                 onClick = { viewModel.clearSearchCache() },
                                 enabled = state.cachedCount > 0,
-                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -499,11 +487,10 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
                 )
                 Spacer(Modifier.height(14.dp))
                 // The index is managed, and deleted if wanted, in the Opensolr app, or in the control panel without it.
-                GhostButton(stringResource(R.string.acc_open_index), onClick = {
-                    if (!Actions.openInOpensolrApp(context, state.indexName)) getApp = true
-                }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(10.dp))
-                GhostButton(stringResource(R.string.acc_sign_out), onClick = { confirmSignOut = true }, modifier = Modifier.fillMaxWidth())
+                com.opensolr.photos.ui.ToolButtons(listOf(
+                    com.opensolr.photos.ui.Tool(stringResource(R.string.acc_dock_index), R.drawable.ic_open) { if (!Actions.openInOpensolrApp(context, state.indexName)) getApp = true },
+                    com.opensolr.photos.ui.Tool(stringResource(R.string.acc_sign_out)) { confirmSignOut = true },
+                ))
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -515,8 +502,12 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
             onDismissRequest = { getApp = false },
             title = { Text(stringResource(R.string.acc_get_app_title)) },
             text = { Text(stringResource(R.string.acc_get_app_text)) },
-            confirmButton = { TextButton(onClick = { getApp = false; Actions.openUrl(context, Actions.OPENSOLR_APP_URL) }) { Text(stringResource(R.string.acc_get_app_install), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { getApp = false; Actions.openUrl(context, Actions.DASHBOARD_URL) }) { Text(stringResource(R.string.acc_get_app_browser), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { getApp = false; Actions.openUrl(context, Actions.DASHBOARD_URL) }) { Text(stringResource(R.string.acc_get_app_browser), color = p.ink) }
+                    TextButton(onClick = { getApp = false; Actions.openUrl(context, Actions.OPENSOLR_APP_URL) }) { Text(stringResource(R.string.acc_get_app_install), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
             titleContentColor = p.ink,
             textContentColor = p.muted,
@@ -528,8 +519,12 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.acc_sign_out_q)) },
             text = { Text(stringResource(R.string.acc_sign_out_text)) },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; viewModel.signOut() }) { Text(stringResource(R.string.acc_sign_out), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.acc_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.acc_cancel), color = p.ink) }
+                    TextButton(onClick = { confirmSignOut = false; viewModel.signOut() }) { Text(stringResource(R.string.acc_sign_out), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
             titleContentColor = p.ink,
             textContentColor = p.muted,
@@ -541,11 +536,11 @@ fun AccountScreen(state: UiState, viewModel: AppViewModel) {
 private fun UpdateButton(state: UiState, newer: com.opensolr.photos.net.UpdateCheck.Update, viewModel: AppViewModel) {
     val context = LocalContext.current
     if (com.opensolr.photos.net.SelfUpdate.fromStore(context)) {
-        AccentButton(stringResource(R.string.acc_update_now, newer.version), onClick = { com.opensolr.photos.net.SelfUpdate.openStore(context) }, modifier = Modifier.fillMaxWidth())
+        AccentButton(stringResource(R.string.acc_update_now, newer.version), onClick = { com.opensolr.photos.net.SelfUpdate.openStore(context) })
         return
     }
     if (com.opensolr.photos.BuildConfig.PLAY_BUILD) {
-        AccentButton(stringResource(R.string.acc_update_now, newer.version), onClick = { com.opensolr.photos.net.SelfUpdate.openRelease(context, newer.pageUrl) }, modifier = Modifier.fillMaxWidth())
+        AccentButton(stringResource(R.string.acc_update_now, newer.version), onClick = { com.opensolr.photos.net.SelfUpdate.openRelease(context, newer.pageUrl) })
         return
     }
     val progress = state.updateProgress
@@ -553,7 +548,6 @@ private fun UpdateButton(state: UiState, newer: com.opensolr.photos.net.UpdateCh
         if (progress != null) stringResource(R.string.acc_downloading, progress) else stringResource(R.string.acc_update_now, newer.version),
         onClick = { viewModel.installUpdate(context) },
         enabled = progress == null,
-        modifier = Modifier.fillMaxWidth(),
     )
     state.updateInstallError?.let {
         Spacer(Modifier.height(8.dp))
@@ -601,9 +595,9 @@ private fun AlbumLinks(viewModel: AppViewModel) {
                     Text(stringResource(if (link.album) R.string.sl_kind_album else R.string.sl_kind_items) + " · " + ends, style = MaterialTheme.typography.bodySmall, color = p.muted)
                     Text(link.url, style = MaterialTheme.typography.bodySmall, color = p.accent)
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GhostButton(stringResource(R.string.sl_copy), onClick = { com.opensolr.photos.ui.copyLink(context, link.url) }, modifier = Modifier.weight(1f))
-                        GhostButton(stringResource(R.string.sl_remove), onClick = { removing = link }, modifier = Modifier.weight(1f))
+                    com.opensolr.photos.ui.Dock(fill = false) {
+                        GhostButton(stringResource(R.string.sl_copy), onClick = { com.opensolr.photos.ui.copyLink(context, link.url) })
+                        GhostButton(stringResource(R.string.sl_remove), onClick = { removing = link })
                     }
                 }
             }
@@ -616,7 +610,9 @@ private fun AlbumLinks(viewModel: AppViewModel) {
             title = { Text(stringResource(R.string.sl_remove_q)) },
             text = { Text(stringResource(R.string.sl_remove_text, link.title)) },
             confirmButton = {
-                TextButton(onClick = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { removing = null }) { Text(stringResource(R.string.acc_cancel), color = p.ink) }
+                    TextButton(onClick = {
                     removing = null
                     scope.launch {
                         try {
@@ -629,8 +625,8 @@ private fun AlbumLinks(viewModel: AppViewModel) {
                         }
                     }
                 }) { Text(stringResource(R.string.sl_remove), color = p.accent) }
+                }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.acc_cancel), color = p.ink) } },
             containerColor = p.paper,
         )
     }
@@ -657,9 +653,4 @@ private fun WhereRead(onPhone: Boolean, onChange: (Boolean) -> Unit) {
             )
         }
     }
-}
-
-@Composable
-internal fun DockIcon(icon: Int) {
-    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), contentDescription = null, tint = LocalPalette.current.ink, modifier = Modifier.size(20.dp))
 }

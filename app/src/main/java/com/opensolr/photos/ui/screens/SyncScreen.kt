@@ -112,7 +112,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
             }
             if (state.missingHeld > 0) {
                 Spacer(Modifier.height(10.dp))
-                com.opensolr.photos.ui.GhostButton(stringResource(R.string.sy_remove_missing, Actions.formatCount(state.missingHeld.toLong())), onClick = { confirmMissing = true }, modifier = Modifier.fillMaxWidth())
+                com.opensolr.photos.ui.GhostButton(stringResource(R.string.sy_remove_missing, Actions.formatCount(state.missingHeld.toLong())), onClick = { confirmMissing = true })
             }
             if (report.recreated) {
                 Spacer(Modifier.height(14.dp))
@@ -125,33 +125,17 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
         if (state.includePdfs && !state.pdfAccess) {
             Notice(stringResource(R.string.sync_pdfs_access_text), title = stringResource(R.string.sync_pdfs_access_title))
             Spacer(Modifier.height(8.dp))
-            GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { viewModel.answerPdfAccess(true) }, modifier = Modifier.fillMaxWidth())
+            GhostButton(stringResource(R.string.sync_pdfs_access_allow), onClick = { viewModel.answerPdfAccess(true) })
             Spacer(Modifier.height(14.dp))
         }
 
-        com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
-            HeaderItem(stringResource(R.string.sync_btn_resync), onClick = { viewModel.forceResync() }) {
-                Icon(painterResource(R.drawable.ic_sync), contentDescription = null, tint = p.accent, modifier = Modifier.size(20.dp))
-            }
-
-            HeaderItem(stringResource(R.string.sync_btn_stop), active = state.sync.busy, onClick = { viewModel.stopSync() }) {
-                Icon(
-                    painterResource(R.drawable.ic_stop),
-                    contentDescription = null,
-                    tint = if (state.sync.busy) p.accent else p.muted,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            HeaderItem(stringResource(R.string.sync_btn_reread), onClick = { confirmReread = true }) {
-                Icon(painterResource(R.drawable.ic_reload), contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
-            }
-            HeaderItem(stringResource(R.string.sync_btn_documents), onClick = { confirmRebuildOcr = true }) {
-                Icon(painterResource(R.drawable.ic_rebuild), contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
-            }
-            HeaderItem(stringResource(R.string.sync_btn_reset), onClick = { confirmReset = true }) {
-                Icon(painterResource(R.drawable.ic_reset), contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
-            }
-        }
+        com.opensolr.photos.ui.ToolButtons(listOf(
+            com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_resync), R.drawable.ic_sync) { viewModel.forceResync() },
+            com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_stop), R.drawable.ic_stop, accent = state.sync.busy) { viewModel.stopSync() },
+            com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_reread), R.drawable.ic_reload) { confirmReread = true },
+            com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_documents), R.drawable.ic_rebuild) { confirmRebuildOcr = true },
+            com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_reset), R.drawable.ic_reset) { confirmReset = true },
+        ))
         Spacer(Modifier.height(14.dp))
 
         // the numbers are there when the screen opens; the rest folds like the zones of Me, each where it was left
@@ -174,7 +158,7 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 // each indexed folder: a tap opens it in the phone's files app, nothing else
                 com.opensolr.photos.search.SearchFilters.folderRoots(state.selectedFolders).forEach { root -> FolderRow(root) { Actions.openFolder(context, root) } }
                 Spacer(Modifier.height(14.dp))
-                GhostButton(stringResource(R.string.sync_change_folders), onClick = { viewModel.openFolders(Screen.Sync) }, modifier = Modifier.fillMaxWidth())
+                GhostButton(stringResource(R.string.sync_change_folders), onClick = { viewModel.openFolders(Screen.Sync) })
                 Spacer(Modifier.height(18.dp))
             }
         }
@@ -228,9 +212,9 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                         modifier = Modifier.fillMaxWidth().height(6.dp), color = p.accent, trackColor = p.chip, strokeCap = StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
                     )
                     Spacer(Modifier.height(12.dp))
-                    GhostButton(stringResource(R.string.sync_btn_stop), onClick = { viewModel.stopFaceScan() }, modifier = Modifier.fillMaxWidth())
+                    GhostButton(stringResource(R.string.sync_btn_stop), onClick = { viewModel.stopFaceScan() })
                 } else {
-                    GhostButton(stringResource(R.string.fc_scan_all), onClick = { confirmFaceScan = true }, modifier = Modifier.fillMaxWidth())
+                    GhostButton(stringResource(R.string.fc_scan_all), onClick = { confirmFaceScan = true })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.fc_scan_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
@@ -242,8 +226,12 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                 onDismissRequest = { confirmFaceScan = false },
                 title = { Text(stringResource(R.string.fc_scan_all)) },
                 text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.fc_scan_text)) },
-                confirmButton = { TextButton(onClick = { confirmFaceScan = false; viewModel.startFaceScan() }) { Text(stringResource(R.string.fc_scan_start), color = p.accent) } },
-                dismissButton = { TextButton(onClick = { confirmFaceScan = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) } },
+                confirmButton = {
+                    com.opensolr.photos.ui.DialogDock {
+                        TextButton(onClick = { confirmFaceScan = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) }
+                        TextButton(onClick = { confirmFaceScan = false; viewModel.startFaceScan() }) { Text(stringResource(R.string.fc_scan_start), color = p.accent) }
+                    }
+                },
                 containerColor = p.paper,
                 titleContentColor = p.ink,
                 textContentColor = p.muted,
@@ -274,8 +262,12 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
             onDismissRequest = { confirmRebuildOcr = false },
             title = { Text(stringResource(R.string.sync_ocr_q)) },
             text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.sync_ocr_text)) },
-            confirmButton = { TextButton(onClick = { confirmRebuildOcr = false; viewModel.rebuildOcr() }) { Text(stringResource(R.string.sync_rebuild), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmRebuildOcr = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmRebuildOcr = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) }
+                    TextButton(onClick = { confirmRebuildOcr = false; viewModel.rebuildOcr() }) { Text(stringResource(R.string.sync_rebuild), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
             titleContentColor = p.ink,
             textContentColor = p.muted,
@@ -291,8 +283,12 @@ fun SyncScreen(state: UiState, viewModel: AppViewModel) {
                     stringResource(R.string.sync_reread_text)
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmReread = false; viewModel.rereadAll() }) { Text(stringResource(R.string.sync_btn_reread), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmReread = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmReread = false }) { Text(stringResource(R.string.sync_cancel), color = p.ink) }
+                    TextButton(onClick = { confirmReread = false; viewModel.rereadAll() }) { Text(stringResource(R.string.sync_btn_reread), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
             titleContentColor = p.ink,
             textContentColor = p.muted,

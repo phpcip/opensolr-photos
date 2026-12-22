@@ -50,8 +50,12 @@ fun CountedDelete(title: String, text: String, count: Int, onDismiss: () -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDelete, enabled = sure) { Text(okLabel ?: stringResource(R.string.delete), color = if (sure) p.accent else p.muted) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(noLabel ?: stringResource(R.string.cancel), color = p.ink) } },
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss) { Text(noLabel ?: stringResource(R.string.cancel), color = p.ink) }
+                TextButton(onClick = onDelete, enabled = sure) { Text(okLabel ?: stringResource(R.string.delete), color = if (sure) p.accent else p.muted) }
+            }
+        },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,

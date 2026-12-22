@@ -927,8 +927,12 @@ internal fun PhotoEditorScreen(hit: PhotoHit, synced: Set<String>, topInset: Dp,
             AlertDialog(
                 onDismissRequest = { askDiscard = false },
                 title = { Text(stringResource(R.string.ed_discard_title)) },
-                confirmButton = { TextButton(onClick = { askDiscard = false; onClose() }) { Text(stringResource(R.string.ed_discard), color = p.accent) } },
-                dismissButton = { TextButton(onClick = { askDiscard = false }) { Text(stringResource(R.string.ed_keep), color = p.ink) } },
+                confirmButton = {
+                    com.opensolr.photos.ui.DialogDock {
+                        TextButton(onClick = { askDiscard = false }) { Text(stringResource(R.string.ed_keep), color = p.ink) }
+                        TextButton(onClick = { askDiscard = false; onClose() }) { Text(stringResource(R.string.ed_discard), color = p.accent) }
+                    }
+                },
                 containerColor = p.paper,
                 titleContentColor = p.ink,
                 textContentColor = p.muted,
@@ -1191,8 +1195,12 @@ private fun ResizeDialog(width: Int, height: Int, fileBytes: Long?, measure: sus
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(wi, hi) }, enabled = valid) { Text(stringResource(R.string.ed_apply), color = if (valid) p.accent else p.hairline) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) } },
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) }
+                TextButton(onClick = { onApply(wi, hi) }, enabled = valid) { Text(stringResource(R.string.ed_apply), color = if (valid) p.accent else p.hairline) }
+            }
+        },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,
@@ -1236,8 +1244,12 @@ private fun TextEntryDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { onAdd(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ed_add), color = if (text.isNotBlank()) p.accent else p.hairline) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) } },
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) }
+                TextButton(onClick = { onAdd(text.trim()) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ed_add), color = if (text.isNotBlank()) p.accent else p.hairline) }
+            }
+        },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,

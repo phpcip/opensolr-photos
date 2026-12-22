@@ -43,9 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -1125,7 +1122,9 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                 Text(stringResource(R.string.sv_confirm_text, Actions.formatCount(chosen.size.toLong())))
             },
             confirmButton = {
-                TextButton(onClick = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmMove = false }) { Text(stringResource(R.string.cancel), color = p.ink) }
+                    TextButton(onClick = {
                     confirmMove = false
                     viewModel.setSelecting(false)
                     viewModel.spaceSaverMove(chosen) { ready ->
@@ -1138,8 +1137,8 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                         }
                     }
                 }) { Text(stringResource(R.string.sv_confirm_ok), color = p.accent) }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmMove = false }) { Text(stringResource(R.string.cancel), color = p.ink) } },
             containerColor = p.paper,
         )
     }
@@ -1326,7 +1325,11 @@ private fun SearchOperatorsDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.ops_why_b), style = MaterialTheme.typography.bodyMedium, color = p.ink)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ops_close), color = p.accent) } },
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ops_close), color = p.accent) }
+            }
+        },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.ink,
@@ -2262,32 +2265,11 @@ private fun EmptyResults(state: UiState) {
 
 @Composable
 private fun FilterActions(count: Long, onClear: () -> Unit, onDone: () -> Unit) {
-    val p = LocalPalette.current
     val view = LocalView.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        OutlinedButton(
-            onClick = { Haptics.tick(view, strong = false); onClear() },
-            modifier = Modifier.height(36.dp).glass(com.opensolr.photos.ui.ButtonShape, p.buttonFill, p.hairline),
-            shape = com.opensolr.photos.ui.ButtonShape,
-            border = null,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = p.ink),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-        ) {
-            Icon(Icons.Filled.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.clear_all), style = MaterialTheme.typography.labelMedium)
-        }
-        Button(
-            onClick = { Haptics.tick(view, strong = true); onDone() },
-            modifier = Modifier.height(36.dp).glass(com.opensolr.photos.ui.ButtonShape, p.accentFill, p.accentFill, 1.4f),
-            shape = com.opensolr.photos.ui.ButtonShape,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = p.onAccentFill),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            elevation = null,
-        ) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.done_count, Actions.formatCount(count)), style = MaterialTheme.typography.labelMedium)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        com.opensolr.photos.ui.Dock(fill = false) {
+            GhostButton(stringResource(R.string.clear_all), onClick = { Haptics.tick(view, strong = false); onClear() })
+            com.opensolr.photos.ui.AccentButton(stringResource(R.string.done_count, Actions.formatCount(count)), onClick = { Haptics.tick(view, strong = true); onDone() })
         }
     }
 }
@@ -2815,7 +2797,9 @@ private fun DateRangeValues(current: DateRange?, years: List<Int> = emptyList(),
             onDismissRequest = { picking = false },
             colors = DatePickerDefaults.colors(containerColor = p.paper),
             confirmButton = {
-                TextButton(
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel), color = p.muted) }
+                    TextButton(
 
                     enabled = state.selectedStartDateMillis != null,
                     onClick = {
@@ -2825,9 +2809,7 @@ private fun DateRangeValues(current: DateRange?, years: List<Int> = emptyList(),
                         picking = false
                     },
                 ) { Text(stringResource(R.string.apply), color = p.accent) }
-            },
-            dismissButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel), color = p.muted) }
+                }
             },
         ) {
             DateRangePicker(
@@ -3346,8 +3328,12 @@ internal fun PhotoViewer(
                     onDismissRequest = { confirmPdfDelete = null },
                     title = { Text(stringResource(R.string.pdf_delete_title)) },
                     text = { com.opensolr.photos.ui.KeyboardBack(); Text(pluralStringResource(R.plurals.pdf_delete_text, one.pages.coerceAtLeast(1), one.fileName, Actions.formatCount(one.pages.coerceAtLeast(1).toLong()))) },
-                    confirmButton = { com.opensolr.photos.ui.TextButton(onClick = { confirmPdfDelete = null; onDelete(one) }) { Text(stringResource(R.string.act_delete), color = LocalPalette.current.accent) } },
-                    dismissButton = { com.opensolr.photos.ui.TextButton(onClick = { confirmPdfDelete = null }) { Text(stringResource(R.string.cancel), color = LocalPalette.current.ink) } },
+                    confirmButton = {
+                        com.opensolr.photos.ui.DialogDock {
+                            com.opensolr.photos.ui.TextButton(onClick = { confirmPdfDelete = null }) { Text(stringResource(R.string.cancel), color = LocalPalette.current.ink) }
+                            com.opensolr.photos.ui.TextButton(onClick = { confirmPdfDelete = null; onDelete(one) }) { Text(stringResource(R.string.act_delete), color = LocalPalette.current.accent) }
+                        }
+                    },
                     containerColor = LocalPalette.current.paper,
                 )
             }
@@ -3357,8 +3343,12 @@ internal fun PhotoViewer(
                     onDismissRequest = { confirmOneDelete = null },
                     title = { Text(pluralStringResource(if (one.isVideo) R.plurals.delete_title_clips else R.plurals.delete_title, 1, Actions.formatCount(1L))) },
                     text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.delete_text)) },
-                    confirmButton = { com.opensolr.photos.ui.TextButton(onClick = { confirmOneDelete = null; onDelete(one) }) { Text(stringResource(R.string.act_delete), color = LocalPalette.current.accent) } },
-                    dismissButton = { com.opensolr.photos.ui.TextButton(onClick = { confirmOneDelete = null }) { Text(stringResource(R.string.cancel), color = LocalPalette.current.ink) } },
+                    confirmButton = {
+                        com.opensolr.photos.ui.DialogDock {
+                            com.opensolr.photos.ui.TextButton(onClick = { confirmOneDelete = null }) { Text(stringResource(R.string.cancel), color = LocalPalette.current.ink) }
+                            com.opensolr.photos.ui.TextButton(onClick = { confirmOneDelete = null; onDelete(one) }) { Text(stringResource(R.string.act_delete), color = LocalPalette.current.accent) }
+                        }
+                    },
                     containerColor = LocalPalette.current.paper,
                     titleContentColor = LocalPalette.current.ink,
                     textContentColor = LocalPalette.current.muted,
@@ -3855,7 +3845,7 @@ internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -
             Spacer(Modifier.height(16.dp))
 
             if (hit.isPdfPage && cloudFile == null) {
-                com.opensolr.photos.ui.GhostButton(stringResource(R.string.act_open_pdf), onClick = { Actions.openFile(context, hit.uri, "application/pdf") }, modifier = Modifier.fillMaxWidth())
+                com.opensolr.photos.ui.GhostButton(stringResource(R.string.act_open_pdf), onClick = { Actions.openFile(context, hit.uri, "application/pdf") })
                 Spacer(Modifier.height(16.dp))
             }
 
@@ -3897,7 +3887,7 @@ internal fun DetailsBody(hit: PhotoHit, viewModel: AppViewModel, onDismiss: () -
             if (cloudFile != null || absentHere(hit)) {
                 Spacer(Modifier.height(10.dp))
                 val downloading = hit.id in fresh.downloading
-                com.opensolr.photos.ui.GhostButton(if (downloading) stringResource(R.string.stg_downloading) else stringResource(R.string.stg_download), onClick = { viewModel.downloadOriginal(hit) }, enabled = !downloading, modifier = Modifier.fillMaxWidth())
+                com.opensolr.photos.ui.GhostButton(if (downloading) stringResource(R.string.stg_downloading) else stringResource(R.string.stg_download), onClick = { viewModel.downloadOriginal(hit) }, enabled = !downloading)
             }
             Spacer(Modifier.height(16.dp))
 

@@ -78,10 +78,12 @@ fun RenamePerson(person: String, count: Int, everywhere: Boolean, suggest: suspe
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { chosen = clean }, enabled = ready) { Text(stringResource(R.string.tg_replace), color = if (ready) p.accent else p.muted) } },
-        dismissButton = {
-            if (onRemove != null) TextButton(onClick = onRemove) { Text(stringResource(R.string.fc_remove_go), color = p.accent) }
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                if (onRemove != null) TextButton(onClick = onRemove) { Text(stringResource(R.string.fc_remove_go), color = p.accent) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) }
+                TextButton(onClick = { chosen = clean }, enabled = ready) { Text(stringResource(R.string.tg_replace), color = if (ready) p.accent else p.muted) }
+            }
         },
         containerColor = p.paper,
         titleContentColor = p.ink,

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -197,17 +196,19 @@ internal fun FaceNameDialog(
                     )
                 }
                 face.person?.let { name ->
-                    GhostButton(stringResource(R.string.fc_more, name), onClick = { onFindMore(name) }, modifier = Modifier.fillMaxWidth())
+                    GhostButton(stringResource(R.string.fc_more, name), onClick = { onFindMore(name) })
                     TextButton(onClick = onClear) { Text(stringResource(R.string.fc_clear), color = p.muted) }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (typed.isNotBlank()) onSave(typed.trim()) }, enabled = typed.isNotBlank()) {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) }
+                TextButton(onClick = { if (typed.isNotBlank()) onSave(typed.trim()) }, enabled = typed.isNotBlank()) {
                 Text(stringResource(R.string.fc_save), color = p.accent)
             }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = p.ink) } },
         containerColor = p.paper,
         titleContentColor = p.ink,
         textContentColor = p.muted,
@@ -287,13 +288,12 @@ internal fun FaceReviewPanel(review: FaceReview, topPad: androidx.compose.ui.uni
             }
             if (review.faces.isNotEmpty()) GridScroller(grid, review.faces.size, 3)
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton(stringResource(R.string.cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+            com.opensolr.photos.ui.Dock(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), fill = false) {
+                GhostButton(stringResource(R.string.cancel), onClick = onDismiss)
                 if (review.faces.isNotEmpty()) AccentButton(
                     pluralStringResource(R.plurals.fc_add, chosen.size, Actions.formatCount(chosen.size.toLong())),
                     onClick = { onConfirm(chosen) },
                     enabled = chosen.isNotEmpty(),
-                    modifier = Modifier.weight(1.4f),
                 )
             }
         }

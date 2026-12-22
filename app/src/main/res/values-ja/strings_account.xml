@@ -4,10 +4,10 @@
     <string name="acc_zone_info">アカウント</string>
     <string name="acc_sec_usage">使用状況</string>
     <string name="acc_sec_index">インデックス</string>
-    <string name="acc_dock_account">Opensolr\nアカウント</string>
-    <string name="acc_dock_index">インデックス\n管理</string>
-    <string name="acc_dock_privacy">プライバシー\nポリシー</string>
-    <string name="acc_dock_delete">アカウント\n削除</string>
+    <string name="acc_dock_account">Opensolrアカウント</string>
+    <string name="acc_dock_index">インデックス管理</string>
+    <string name="acc_dock_privacy">プライバシーポリシー</string>
+    <string name="acc_dock_delete">アカウント削除</string>
     <string name="acc_zone_settings">設定</string>
     <string name="acc_title">Opensolrアカウント</string>
     <string name="acc_signed_in">ログイン中</string>
@@ -82,7 +82,6 @@
     <string name="acc_clear_cache">キャッシュを消去</string>
     <string name="acc_advanced">詳細</string>
     <string name="acc_regular_index">通常の Opensolr Index です。</string>
-    <string name="acc_open_index">Opensolrアカウントでこのインデックスを管理</string>
     <string name="acc_get_app_title">Opensolrアプリを入手しますか？</string>
     <string name="acc_get_app_text">Opensolrアプリでアカウントのすべてのインデックスを管理できます。アプリがない場合はopensolr.comで開きます。</string>
     <string name="acc_get_app_install">インストール</string>

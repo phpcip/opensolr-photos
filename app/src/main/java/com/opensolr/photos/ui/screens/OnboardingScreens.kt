@@ -92,10 +92,10 @@ fun SignInScreen(state: UiState, viewModel: AppViewModel) {
                 Text(stringResource(R.string.ob_signing_in), style = MaterialTheme.typography.bodyLarge, color = p.ink)
             }
         } else {
-            AccentButton(stringResource(R.string.ob_signin), onClick = { viewModel.beginSignIn(context) }, modifier = Modifier.fillMaxWidth())
+            AccentButton(stringResource(R.string.ob_signin), onClick = { viewModel.beginSignIn(context) })
         }
         Spacer(Modifier.height(12.dp))
-        GhostButton(stringResource(R.string.ob_create), onClick = { Actions.openUrl(context, "https://opensolr.com/register") }, modifier = Modifier.fillMaxWidth())
+        GhostButton(stringResource(R.string.ob_create), onClick = { Actions.openUrl(context, "https://opensolr.com/register") })
 
         Spacer(Modifier.height(36.dp))
         SectionLabel(stringResource(R.string.ob_how))
@@ -161,7 +161,7 @@ fun WelcomeScreen(state: UiState, viewModel: AppViewModel) {
         }
 
         Spacer(Modifier.height(28.dp))
-        AccentButton(stringResource(R.string.ob_continue), onClick = { viewModel.continueFromWelcome() }, modifier = Modifier.fillMaxWidth())
+        AccentButton(stringResource(R.string.ob_continue), onClick = { viewModel.continueFromWelcome() })
     }
 }
 
@@ -217,7 +217,7 @@ fun PermissionsScreen(state: UiState, viewModel: AppViewModel) {
             Notice(it)
         }
         Spacer(Modifier.height(28.dp))
-        AccentButton(stringResource(R.string.ob_allow), onClick = { launcher.launch(requested.toTypedArray()) }, modifier = Modifier.fillMaxWidth())
+        AccentButton(stringResource(R.string.ob_allow), onClick = { launcher.launch(requested.toTypedArray()) })
     }
 }
 
@@ -340,7 +340,7 @@ fun FoldersScreen(state: UiState, viewModel: AppViewModel) {
             if (state.foldersReturnTo == Screen.Sync) stringResource(R.string.ob_save_sync) else stringResource(R.string.ob_continue),
             onClick = { viewModel.saveFolders() },
             enabled = state.selectedFolders.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.padding(bottom = 16.dp),
         )
     }
 }
@@ -370,10 +370,10 @@ fun SetupScreen(state: UiState, viewModel: AppViewModel) {
         } else {
             Notice(state.setupError, title = stringResource(R.string.ob_setup_failed))
             Spacer(Modifier.height(20.dp))
-            AccentButton(stringResource(R.string.ob_try_again), onClick = { viewModel.runSetup() }, modifier = Modifier.fillMaxWidth())
+            AccentButton(stringResource(R.string.ob_try_again), onClick = { viewModel.runSetup() })
             if (state.setupNeedsUpgrade) {
                 Spacer(Modifier.height(12.dp))
-                GhostButton(stringResource(R.string.acc_open_account), onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) }, modifier = Modifier.fillMaxWidth())
+                GhostButton(stringResource(R.string.acc_open_account), onClick = { Actions.openUrl(context, Actions.DASHBOARD_URL) })
             }
         }
     }

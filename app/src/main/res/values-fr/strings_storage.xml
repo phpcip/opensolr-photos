@@ -81,9 +81,8 @@
     <string name="run_next_try">Prochain essai à %1$s.</string>
     <string name="stg_run_now">Sauvegarder maintenant</string>
     <string name="stg_stop">Arrêt</string>
-    <string name="stg_dock_reread">Relire\nle backend</string>
-    <string name="stg_dock_export">Exporter\nles réglages</string>
-    <string name="stg_dock_download">Télécharger\nles originaux</string>
+    <string name="stg_dock_export">Exporter les réglages</string>
+    <string name="stg_dock_download">Télécharger les originaux</string>
     <string name="stg_download_all">Télécharger tous les originaux</string>
     <string name="stg_download_all_text">%1$s éléments (%2$s) seront écrits dans les dossiers de photos de ce téléphone. Espace libre : %3$s.</string>
     <string name="stg_download_all_no_space">Pas assez de place : %1$s nécessaires, %2$s libres.</string>

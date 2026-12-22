@@ -4,10 +4,10 @@
     <string name="acc_zone_info">Cont</string>
     <string name="acc_sec_usage">Utilizare</string>
     <string name="acc_sec_index">Index</string>
-    <string name="acc_dock_account">Cont\nOpensolr</string>
-    <string name="acc_dock_index">Administrează\nindex</string>
-    <string name="acc_dock_privacy">Protecția\ndatelor</string>
-    <string name="acc_dock_delete">Șterge\ncontul</string>
+    <string name="acc_dock_account">Cont Opensolr</string>
+    <string name="acc_dock_index">Administrează index</string>
+    <string name="acc_dock_privacy">Protecția datelor</string>
+    <string name="acc_dock_delete">Șterge contul</string>
     <string name="acc_zone_settings">Setări</string>
     <string name="acc_title">Contul Opensolr</string>
     <string name="acc_signed_in">Autentificat</string>
@@ -82,7 +82,6 @@
     <string name="acc_clear_cache">Golește memoria</string>
     <string name="acc_advanced">Avansat</string>
     <string name="acc_regular_index">Un Opensolr Index obișnuit.</string>
-    <string name="acc_open_index">Administrează acest index în contul tău Opensolr</string>
     <string name="acc_get_app_title">Instalezi aplicația Opensolr?</string>
     <string name="acc_get_app_text">Aplicația Opensolr administrează toți indecșii din contul tău. Fără ea, indecșii se deschid pe opensolr.com.</string>
     <string name="acc_get_app_install">Instalează</string>

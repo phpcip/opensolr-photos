@@ -4,10 +4,10 @@
     <string name="acc_zone_info">Account</string>
     <string name="acc_sec_usage">Usage</string>
     <string name="acc_sec_index">Index</string>
-    <string name="acc_dock_account">Opensolr\nAccount</string>
-    <string name="acc_dock_index">Manage\nIndex</string>
-    <string name="acc_dock_privacy">Privacy\npolicy</string>
-    <string name="acc_dock_delete">Delete\naccount</string>
+    <string name="acc_dock_account">Opensolr Account</string>
+    <string name="acc_dock_index">Manage Index</string>
+    <string name="acc_dock_privacy">Privacy policy</string>
+    <string name="acc_dock_delete">Delete account</string>
     <string name="acc_zone_settings">Settings</string>
     <string name="acc_title">Opensolr account</string>
     <string name="acc_signed_in">Signed in</string>
@@ -82,7 +82,6 @@
     <string name="acc_clear_cache">Clear cache</string>
     <string name="acc_advanced">Advanced</string>
     <string name="acc_regular_index">A regular Opensolr Index.</string>
-    <string name="acc_open_index">Manage this index in your Opensolr account</string>
     <string name="acc_get_app_title">Get the Opensolr app?</string>
     <string name="acc_get_app_text">The Opensolr app manages every index on your account. Without it, your indexes open on opensolr.com.</string>
     <string name="acc_get_app_install">Install</string>

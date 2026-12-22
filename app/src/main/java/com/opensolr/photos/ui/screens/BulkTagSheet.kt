@@ -281,7 +281,6 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
             GhostButton(
                 stringResource(R.string.tg_choose_map),
                 onClick = { pickingPlace = true },
-                modifier = Modifier.fillMaxWidth(),
                 enabled = !state.bulkTagging && (if (placeOnlyMissing) placeless.isNotEmpty() else targets.isNotEmpty()),
             )
             if (pickingPlace) {
@@ -319,12 +318,11 @@ fun BulkTagSheet(state: UiState, viewModel: AppViewModel, onDismiss: () -> Unit)
             }
 
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GhostButton(stringResource(R.string.tg_cancel), onClick = onDismiss, modifier = Modifier.weight(1f), enabled = !state.bulkTagging)
+            com.opensolr.photos.ui.Dock(fill = false) {
+                GhostButton(stringResource(R.string.tg_cancel), onClick = onDismiss, enabled = !state.bulkTagging)
                 AccentButton(
                     stringResource(R.string.tg_save),
                     onClick = { if (tagsReplace) askReplace = true else viewModel.tagPhotos(typedTags(), false, null, false) },
-                    modifier = Modifier.weight(1f),
                     enabled = !state.bulkTagging && typedTags() != null,
                 )
             }

@@ -158,9 +158,9 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
     )
     state.storageError?.let { Spacer(Modifier.height(10.dp)); Notice(it) }
     Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentButton(stringResource(R.string.stg_run_now), onClick = { viewModel.runStorageNow() }, enabled = !status.busy, modifier = Modifier.weight(1f))
-        GhostButton(stringResource(R.string.stg_stop), onClick = { viewModel.stopStorage() }, enabled = status.busy, modifier = Modifier.weight(1f))
+    com.opensolr.photos.ui.Dock(fill = false) {
+        AccentButton(stringResource(R.string.stg_run_now), onClick = { viewModel.runStorageNow() }, enabled = !status.busy)
+        GhostButton(stringResource(R.string.stg_stop), onClick = { viewModel.stopStorage() }, enabled = status.busy)
     }
     Spacer(Modifier.height(24.dp))
 
@@ -182,12 +182,12 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
     }
     Spacer(Modifier.height(16.dp))
     val cloudOnly = stats?.cloudOnly ?: 0L
-    com.opensolr.photos.ui.Dock(Modifier.fillMaxWidth()) {
-        HeaderItem(stringResource(R.string.stg_dock_reread), lines = 2, enabled = !status.busy, onClick = { viewModel.rereadBackend() }) { DockIcon(R.drawable.ic_reload) }
-        HeaderItem(stringResource(R.string.stg_dock_export), lines = 2, onClick = { exportMessage = null; askExport = true }) { DockIcon(R.drawable.ic_export) }
+    com.opensolr.photos.ui.ToolButtons(listOfNotNull(
+        com.opensolr.photos.ui.Tool(stringResource(R.string.sync_btn_reread), R.drawable.ic_reload, enabled = !status.busy) { viewModel.rereadBackend() },
+        com.opensolr.photos.ui.Tool(stringResource(R.string.stg_dock_export), R.drawable.ic_export) { exportMessage = null; askExport = true },
         // every photo held here only as its 720p copy brought down at its backup quality, after a look at the free space
-        if (cloudOnly > 0) HeaderItem(stringResource(R.string.stg_dock_download), lines = 2, enabled = !status.busy, onClick = { confirmDownloadAll = true }) { DockIcon(R.drawable.ic_download) }
-    }
+        if (cloudOnly > 0) com.opensolr.photos.ui.Tool(stringResource(R.string.stg_dock_download), R.drawable.ic_download, enabled = !status.busy) { confirmDownloadAll = true } else null,
+    ))
     exportMessage?.let { Spacer(Modifier.height(10.dp)); Notice(it) }
     Spacer(Modifier.height(10.dp))
     Spacer(Modifier.height(14.dp))
@@ -209,7 +209,6 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
                 if (state.spaceSaverBusy) stringResource(R.string.sv_working) else stringResource(R.string.sv_move, Actions.formatFileSize(saver.savedBytes).ifBlank { "0" }),
                 onClick = { confirmSaver = true },
                 enabled = !status.busy && !state.spaceSaverBusy,
-                modifier = Modifier.fillMaxWidth(),
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -219,16 +218,17 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
     Spacer(Modifier.height(10.dp))
     Text(stringResource(R.string.stg_change_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
     Spacer(Modifier.height(10.dp))
-    GhostButton(stringResource(R.string.stg_change), onClick = { viewModel.editStorage(true) }, enabled = !status.busy, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(10.dp))
-    GhostButton(stringResource(R.string.stg_forget), onClick = { confirmForget = true }, enabled = !status.busy, modifier = Modifier.fillMaxWidth())
+    com.opensolr.photos.ui.ToolButtons(listOf(
+        com.opensolr.photos.ui.Tool(stringResource(R.string.stg_change), enabled = !status.busy) { viewModel.editStorage(true) },
+        com.opensolr.photos.ui.Tool(stringResource(R.string.stg_forget), R.drawable.ic_delete, enabled = !status.busy) { confirmForget = true },
+    ))
     Spacer(Modifier.height(24.dp))
 
     SectionLabel(stringResource(R.string.stg_clear))
     Spacer(Modifier.height(10.dp))
     Text(stringResource(R.string.stg_clear_text), style = MaterialTheme.typography.bodySmall, color = p.muted)
     Spacer(Modifier.height(10.dp))
-    GhostButton(if (state.storageClearing) stringResource(R.string.stg_saving) else stringResource(R.string.stg_clear), onClick = { typed = ""; confirmClear = true }, enabled = !status.busy && !state.storageClearing, modifier = Modifier.fillMaxWidth())
+    GhostButton(if (state.storageClearing) stringResource(R.string.stg_saving) else stringResource(R.string.stg_clear), onClick = { typed = ""; confirmClear = true }, enabled = !status.busy && !state.storageClearing)
 
     if (askExport) {
         PasswordDialog(
@@ -255,8 +255,12 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
                 if (fits) Text(stringResource(R.string.stg_download_all_text, Actions.formatCount(cloudOnly), Actions.formatFileSize(need), Actions.formatFileSize(free)))
                 else Text(stringResource(R.string.stg_download_all_no_space, Actions.formatFileSize(need), Actions.formatFileSize(free)), color = p.accent)
             },
-            confirmButton = { if (fits) TextButton(onClick = { confirmDownloadAll = false; viewModel.downloadAllOriginals() }) { Text(stringResource(R.string.stg_download_all_start), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmDownloadAll = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmDownloadAll = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) }
+                    if (fits) TextButton(onClick = { confirmDownloadAll = false; viewModel.downloadAllOriginals() }) { Text(stringResource(R.string.stg_download_all_start), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
         )
     }
@@ -270,7 +274,9 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
                 Text(stringResource(R.string.sv_confirm_text, Actions.formatCount(batch.toLong())))
             },
             confirmButton = {
-                TextButton(onClick = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmSaver = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) }
+                    TextButton(onClick = {
                     confirmSaver = false
                     val ids = com.opensolr.photos.storage.SpaceSaver.candidates(context, batch)
                     viewModel.spaceSaverMove(ids) { ready ->
@@ -283,8 +289,8 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
                         }
                     }
                 }) { Text(stringResource(R.string.sv_confirm_ok), color = p.accent) }
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmSaver = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
             containerColor = p.paper,
         )
     }
@@ -293,8 +299,12 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
             onDismissRequest = { confirmForget = false },
             title = { Text(stringResource(R.string.stg_forget)) },
             text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.stg_forget_text)) },
-            confirmButton = { TextButton(onClick = { confirmForget = false; viewModel.forgetStorage() }) { Text(stringResource(R.string.stg_forget), color = p.accent) } },
-            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmForget = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) }
+                    TextButton(onClick = { confirmForget = false; viewModel.forgetStorage() }) { Text(stringResource(R.string.stg_forget), color = p.accent) }
+                }
+            },
             containerColor = p.paper,
         )
     }
@@ -314,8 +324,12 @@ private fun StorageOverview(state: UiState, viewModel: AppViewModel, storage: St
                     Field(typed, { typed = it }, expected)
                 }
             },
-            confirmButton = { TextButton(onClick = { confirmClear = false; viewModel.clearStorage() }, enabled = typed.trim() == expected) { Text(stringResource(R.string.stg_clear_confirm), color = if (typed.trim() == expected) p.accent else p.muted) } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.stg_cancel), color = p.ink) }
+                    TextButton(onClick = { confirmClear = false; viewModel.clearStorage() }, enabled = typed.trim() == expected) { Text(stringResource(R.string.stg_clear_confirm), color = if (typed.trim() == expected) p.accent else p.muted) }
+                }
+            },
             containerColor = p.paper,
         )
     }
@@ -416,7 +430,7 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
         Spacer(Modifier.height(16.dp))
     }
     importMessage?.takeIf { importBytes == null }?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
-    GhostButton(stringResource(R.string.stg_import), onClick = { importMessage = null; Outside.pick(context, importLauncher, arrayOf("application/json", "application/octet-stream", "text/plain")) }, enabled = !state.storageTesting && !state.storageSaving, modifier = Modifier.fillMaxWidth())
+    GhostButton(stringResource(R.string.stg_import), onClick = { importMessage = null; Outside.pick(context, importLauncher, arrayOf("application/json", "application/octet-stream", "text/plain")) }, enabled = !state.storageTesting && !state.storageSaving)
     Spacer(Modifier.height(16.dp))
     SectionLabel(stringResource(R.string.stg_backend))
     Spacer(Modifier.height(10.dp))
@@ -462,8 +476,6 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
     val config = StorageConfig(kind, label.trim(), quality, fields.toMap())
     state.storageTestResult?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
     state.storageError?.let { Notice(it); Spacer(Modifier.height(10.dp)) }
-    GhostButton(if (state.storageTesting) stringResource(R.string.stg_testing) else stringResource(R.string.stg_test), onClick = { viewModel.testStorage(config) }, enabled = !state.storageTesting && !state.storageSaving, modifier = Modifier.fillMaxWidth())
-    Spacer(Modifier.height(10.dp))
     val tested = state.storageTested
     // replacing a backend that is already set is asked once more: the new one starts empty
     var confirmChange by remember { mutableStateOf(false) }
@@ -472,21 +484,23 @@ private fun StorageForm(state: UiState, viewModel: AppViewModel, current: Storag
             onDismissRequest = { confirmChange = false },
             title = { Text(stringResource(R.string.stg_change)) },
             text = { com.opensolr.photos.ui.KeyboardBack(); Text(stringResource(R.string.stg_change_text)) },
-            confirmButton = { TextButton(onClick = { confirmChange = false; viewModel.saveStorage() }) { Text(stringResource(R.string.stg_change), color = LocalPalette.current.accent) } },
-            dismissButton = { TextButton(onClick = { confirmChange = false }) { Text(stringResource(R.string.stg_cancel), color = LocalPalette.current.ink) } },
+            confirmButton = {
+                com.opensolr.photos.ui.DialogDock {
+                    TextButton(onClick = { confirmChange = false }) { Text(stringResource(R.string.stg_cancel), color = LocalPalette.current.ink) }
+                    TextButton(onClick = { confirmChange = false; viewModel.saveStorage() }) { Text(stringResource(R.string.stg_change), color = LocalPalette.current.accent) }
+                }
+            },
             containerColor = LocalPalette.current.paper,
         )
     }
-    AccentButton(
-        if (state.storageSaving) stringResource(R.string.stg_saving) else stringResource(R.string.stg_save),
-        onClick = { if (current != null) confirmChange = true else viewModel.saveStorage() },
-        enabled = tested != null && tested.copy(updated = 0L) == config.copy(updated = 0L) && !state.storageSaving,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    if (current != null) {
-        Spacer(Modifier.height(10.dp))
-        GhostButton(stringResource(R.string.stg_cancel), onClick = { viewModel.editStorage(false) }, modifier = Modifier.fillMaxWidth())
-    }
+    com.opensolr.photos.ui.ToolButtons(listOfNotNull(
+        com.opensolr.photos.ui.Tool(stringResource(if (state.storageTesting) R.string.stg_testing else R.string.stg_test), enabled = !state.storageTesting && !state.storageSaving) { viewModel.testStorage(config) },
+        com.opensolr.photos.ui.Tool(
+            stringResource(if (state.storageSaving) R.string.stg_saving else R.string.stg_save), accent = true,
+            enabled = tested != null && tested.copy(updated = 0L) == config.copy(updated = 0L) && !state.storageSaving,
+        ) { if (current != null) confirmChange = true else viewModel.saveStorage() },
+        if (current != null) com.opensolr.photos.ui.Tool(stringResource(R.string.stg_cancel)) { viewModel.editStorage(false) } else null,
+    ))
 }
 
 @Composable
@@ -531,8 +545,12 @@ private fun PasswordDialog(title: String, text: String, confirm: String, repeat:
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(first.toCharArray()) }, enabled = ok) { Text(confirm, color = if (ok) p.accent else p.muted) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.stg_cancel), color = p.ink) } },
+        confirmButton = {
+            com.opensolr.photos.ui.DialogDock {
+                TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.stg_cancel), color = p.ink) }
+                TextButton(onClick = { onConfirm(first.toCharArray()) }, enabled = ok) { Text(confirm, color = if (ok) p.accent else p.muted) }
+            }
+        },
         containerColor = p.paper,
     )
 }

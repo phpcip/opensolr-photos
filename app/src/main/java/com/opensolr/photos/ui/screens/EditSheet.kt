@@ -319,8 +319,8 @@ fun EditSheet(hit: PhotoHit, state: UiState, viewModel: AppViewModel, onDismiss:
                 Notice(it, title = stringResource(R.string.tg_not_saved))
             }
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GhostButton(stringResource(R.string.tg_cancel), onClick = onDismiss, modifier = Modifier.weight(1f), enabled = !state.editSaving)
+            com.opensolr.photos.ui.Dock(fill = false) {
+                GhostButton(stringResource(R.string.tg_cancel), onClick = onDismiss, enabled = !state.editSaving)
                 AccentButton(
                     if (state.editSaving) stringResource(R.string.tg_saving) else stringResource(R.string.tg_save),
                     onClick = {
@@ -330,7 +330,6 @@ fun EditSheet(hit: PhotoHit, state: UiState, viewModel: AppViewModel, onDismiss:
                         val names = persons
                         finishSave(if (names != originalPersons) names else null)
                     },
-                    modifier = Modifier.weight(1f),
                     enabled = !state.editSaving,
                 )
             }

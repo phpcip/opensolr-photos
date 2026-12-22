@@ -6,10 +6,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -305,13 +303,12 @@ fun PlacePickerDialog(
                     color = p.ink,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(stringResource(R.string.pp_cancel), onClick = onDismiss, modifier = Modifier.weight(1f))
+                com.opensolr.photos.ui.Dock(fill = false) {
+                    GhostButton(stringResource(R.string.pp_cancel), onClick = onDismiss)
                     AccentButton(
                         stringResource(R.string.pp_use),
                         onClick = { centre?.let { (lat, lon) -> onPick(lat, lon) } },
                         enabled = centre != null,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }

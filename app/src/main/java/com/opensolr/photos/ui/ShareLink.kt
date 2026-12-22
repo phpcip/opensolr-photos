@@ -102,9 +102,9 @@ private fun ShareLinkBody(spec: JSONObject, title: String, live: Boolean, viewMo
                 SelectionContainer {
                     Text(step.url, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = p.ink)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(stringResource(R.string.sl_copy_again), onClick = { copyLink(context, step.url) }, modifier = Modifier.weight(1f))
-                    GhostButton(stringResource(R.string.sl_done), onClick = onDismiss, modifier = Modifier.weight(1f))
+                com.opensolr.photos.ui.Dock(fill = false) {
+                    GhostButton(stringResource(R.string.sl_copy_again), onClick = { copyLink(context, step.url) })
+                    GhostButton(stringResource(R.string.sl_done), onClick = onDismiss)
                 }
             }
             else -> {
@@ -150,8 +150,8 @@ private fun ShareLinkBody(spec: JSONObject, title: String, live: Boolean, viewMo
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp), color = p.accent, trackColor = p.hairline)
                 }
                 Spacer(Modifier.height(2.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GhostButton(stringResource(R.string.cancel), onClick = onDismiss, enabled = !making, modifier = Modifier.weight(1f))
+                com.opensolr.photos.ui.Dock(fill = false) {
+                    GhostButton(stringResource(R.string.cancel), onClick = onDismiss, enabled = !making)
                     GhostButton(
                         stringResource(R.string.sl_copy_link),
                         enabled = !making && (!expires || (days.toIntOrNull() ?: 0) in 1..3650),
@@ -173,7 +173,6 @@ private fun ShareLinkBody(spec: JSONObject, title: String, live: Boolean, viewMo
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }

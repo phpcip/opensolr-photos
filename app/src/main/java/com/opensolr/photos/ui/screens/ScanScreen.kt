@@ -55,10 +55,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -111,8 +108,6 @@ import com.opensolr.photos.ui.AccentButton
 import com.opensolr.photos.ui.Haptics
 import com.opensolr.photos.ui.IconButton
 import com.opensolr.photos.ui.pressedScale
-import com.opensolr.photos.ui.glass
-import com.opensolr.photos.ui.pressedTint
 import com.opensolr.photos.ui.theme.LocalPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -457,13 +452,10 @@ internal fun ScanDialog(folders: Set<String>, topInset: Dp, bottomInset: Dp, onC
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (reviewing) {
-                    LightGhostButton(stringResource(R.string.scan_retake), enabled = !busy, modifier = Modifier.weight(1f)) { retake() }
-                    AccentButton(
-                        stringResource(if (busy) R.string.scan_saving else R.string.scan_save),
-                        onClick = { save() },
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f),
-                    )
+                    com.opensolr.photos.ui.Dock(fill = false, dark = true) {
+                        com.opensolr.photos.ui.GhostButton(stringResource(R.string.scan_retake), onClick = { retake() }, enabled = !busy)
+                        AccentButton(stringResource(if (busy) R.string.scan_saving else R.string.scan_save), onClick = { save() }, enabled = !busy)
+                    }
                 } else if (granted && !cameraFailed) {
                     Shutter(enabled = imageCapture != null && !busy) { shoot() }
                 } else {
@@ -641,24 +633,6 @@ private fun ZoomPill(ratio: Float, selected: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (selected) Black else White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-// the light-on-dark outline button of the scanner (the app's ghost button is dark on light)
-@Composable
-private fun LightGhostButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val view = LocalView.current
-    OutlinedButton(
-        onClick = { Haptics.tap(view); onClick() },
-        enabled = enabled,
-        interactionSource = source,
-        modifier = modifier.height(52.dp).scale(pressedScale(source)).glass(com.opensolr.photos.ui.ButtonShape, White.copy(alpha = 0.10f), White.copy(alpha = if (enabled) 0.30f else 0.12f)),
-        shape = com.opensolr.photos.ui.ButtonShape,
-        border = null,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = White, containerColor = pressedTint(source), disabledContentColor = White.copy(alpha = DISABLED)),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
