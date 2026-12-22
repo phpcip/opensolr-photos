@@ -1,0 +1,1 @@
+- Buttons are smaller and quieter: one glass bar, no larger than its words, across Account, Sync, Photo backup and every dialog.
