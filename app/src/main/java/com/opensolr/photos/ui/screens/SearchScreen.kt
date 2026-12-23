@@ -1791,6 +1791,7 @@ private class ViewerPull(private val decides: Float) {
 private const val DETAILS_READY_MS = 350L
 
 private const val VIEWER_DISMISS_SHARE = 0.18f
+private const val TABLET_FROM_DP = 600
 
 private const val VIEWER_DOUBLE_TAP_MS = 260
 
@@ -2938,18 +2939,22 @@ internal fun PhotoViewer(
     var showActions by remember { mutableStateOf(true) }
     // a clip's controls on screen: a sideways drag is the slider's, not the next item
     var videoControls by remember { mutableStateOf(false) }
-    // a clip full screen: by its button, or by turning the phone sideways; nothing of the viewer over it
+    // a clip full screen: by its button, or by turning a phone sideways; nothing of the viewer over it
     var videoFull by remember { mutableStateOf(false) }
-    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    // a tablet stands sideways most of the time: there only the button fills the screen
+    val sideways = androidx.compose.ui.platform.LocalConfiguration.current.let { it.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && it.smallestScreenWidthDp < TABLET_FROM_DP }
+    // full screen left while the phone is still sideways: the viewer stays until it is turned again
+    var leftFull by remember(sideways) { mutableStateOf(false) }
     val viewerActivity = LocalContext.current.let { c -> var x: android.content.Context? = c; while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext; x as? android.app.Activity }
     val onClipNow = hitAt(pager.currentPage)?.let { it.isVideo && !absentHere(it) && com.opensolr.photos.storage.CloudFiles.model(LocalContext.current, it.id) == null } == true
-    val clipFull = onClipNow && (videoFull || landscape)
+    val clipFull = onClipNow && (videoFull || (sideways && !leftFull))
     fun setVideoFull(on: Boolean, portraitClip: Boolean) {
         videoFull = on
+        leftFull = !on
         // like other players: a wide clip turns the screen sideways; leaving gives the turn back to the phone
         viewerActivity?.requestedOrientation = if (on && !portraitClip) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
-    LaunchedEffect(pager.currentPage) { if (videoFull) setVideoFull(false, false) }
+    LaunchedEffect(pager.currentPage) { if (videoFull) setVideoFull(false, false); leftFull = false }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { viewerActivity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
 
     var scale by remember { mutableFloatStateOf(1f) }
@@ -3005,35 +3010,59 @@ internal fun PhotoViewer(
     }
     fun openDetails(photo: PhotoHit) { detailsOf = photo; details.show() }
 
-    // up brings the details along with the finger, down lets go of the photo
-    fun Modifier.pulls(hit: PhotoHit, closeAt: Float): Modifier = pointerInput(hit.id, hit.pending, closeAt) {
+    // up brings the details along with the finger, down lets go of the photo; over a clip ([over]) the pull is
+    // seen before the player's controls take the touch, so it works while they show
+    fun Modifier.pulls(hit: PhotoHit, closeAt: Float, over: Boolean = false): Modifier = pointerInput(hit.id, hit.pending, closeAt, over) {
         val speed = VelocityTracker()
-        detectVerticalDragGestures(
-            onDragStart = { pull.start(); speed.resetTracking() },
-            onVerticalDrag = { change, amount ->
-                change.consume()
-                speed.addPosition(change.uptimeMillis, change.position)
-                val down = pull.move(amount)
-                if (pull.up && !hit.pending) {
-                    if (detailsOf?.id != hit.id) detailsOf = hit
-                    details.moveTo(pull.lift)
-                }
-                if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
-            },
-            onDragEnd = {
-                if (pull.up && !hit.pending) { if (pull.far > VIEWER_SWIPE_UP) details.show(-speed.calculateVelocity().y) else details.hide() }
-                if (dismiss.value > closeAt) {
-                    Haptics.tick(view, strong = true)
-                    scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
-                } else {
-                    scope.launch { dismiss.animateTo(0f, spring()) }
-                }
-            },
-            onDragCancel = {
-                if (pull.up) details.hide()
+        val begin = { pull.start(); speed.resetTracking() }
+        val move = { change: androidx.compose.ui.input.pointer.PointerInputChange, amount: Float ->
+            change.consume()
+            speed.addPosition(change.uptimeMillis, change.position)
+            val down = pull.move(amount)
+            if (pull.up && !hit.pending) {
+                if (detailsOf?.id != hit.id) detailsOf = hit
+                details.moveTo(pull.lift)
+            }
+            if (down > 0f || dismiss.value > 0f) scope.launch { dismiss.snapTo(down) }
+        }
+        val end: () -> Unit = {
+            if (pull.up && !hit.pending) { if (pull.far > VIEWER_SWIPE_UP) details.show(-speed.calculateVelocity().y) else details.hide() }
+            if (dismiss.value > closeAt) {
+                Haptics.tick(view, strong = true)
+                scope.launch { dismiss.animateTo(closeAt * 4f, tween(160)); onClose() }
+            } else {
                 scope.launch { dismiss.animateTo(0f, spring()) }
-            },
-        )
+            }
+        }
+        val cancel: () -> Unit = {
+            if (pull.up) details.hide()
+            scope.launch { dismiss.animateTo(0f, spring()) }
+        }
+        if (!over) {
+            detectVerticalDragGestures(onDragStart = { begin() }, onVerticalDrag = { change, amount -> move(change, amount) }, onDragEnd = end, onDragCancel = cancel)
+            return@pointerInput
+        }
+        awaitEachGesture {
+            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var gone = Offset.Zero
+            var pulling = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == first.id }
+                if (change == null) { if (pulling) cancel(); break }
+                if (!change.pressed) { if (pulling) { change.consume(); end() }; break }
+                val step = change.position - change.previousPosition
+                if (!pulling) {
+                    gone += step
+                    // sideways is the slider's or the next item's
+                    if (event.changes.size > 1 || (kotlin.math.abs(gone.x) > viewConfiguration.touchSlop && kotlin.math.abs(gone.x) >= kotlin.math.abs(gone.y))) break
+                    if (kotlin.math.abs(gone.y) <= viewConfiguration.touchSlop) continue
+                    pulling = true
+                    begin()
+                }
+                move(change, step.y)
+            }
+        }
     }
 
     // side bars and cutouts in landscape, read from the activity window (the dialog window may report none)
@@ -3082,7 +3111,7 @@ internal fun PhotoViewer(
                     }
                 } else if (playable) {
                     // the player takes every touch: a layer over it gives the clip the same swipes as a photo
-                    VideoPage(uri, still = model, active = page == pager.currentPage, full = clipFull, onFull = { on, portrait -> setVideoFull(on, portrait) }, onTap = { shown -> showActions = shown }, onControls = { shown -> if (page == pager.currentPage) videoControls = shown }, gestures = Modifier.pulls(hit, closeAt).graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f })
+                    VideoPage(uri, still = model, active = page == pager.currentPage, full = clipFull, onFull = { on, portrait -> setVideoFull(on, portrait) }, onTap = { shown -> showActions = shown }, onControls = { shown -> if (page == pager.currentPage) videoControls = shown }, gestures = Modifier.pulls(hit, closeAt, over = true).graphicsLayer { translationY = if (page == pager.currentPage) dismiss.value else 0f })
                 } else
                 AsyncImage(
 
@@ -4371,6 +4400,9 @@ private class DragPick {
 }
 
 
+/** The full screen button of the player's controls: the state it shows, and [told] while it only follows the screen. */
+private class FullButton { var on = false; var told = false }
+
 /** A clip on this phone, played in place; it starts when its page is the one shown and stops when it is not. */
 @Composable
 private fun VideoPage(uri: Uri, still: Any, active: Boolean, full: Boolean = false, onFull: (Boolean, Boolean) -> Unit = { _, _ -> }, onTap: (Boolean) -> Unit, onControls: (Boolean) -> Unit = {}, gestures: Modifier = Modifier) {
@@ -4408,6 +4440,9 @@ private fun VideoPage(uri: Uri, still: Any, active: Boolean, full: Boolean = fal
         kotlinx.coroutines.delay(6000)
         if (player.playbackState != androidx.media3.common.Player.STATE_READY && player.playbackState != androidx.media3.common.Player.STATE_ENDED) failed = true
     }
+    val leaveOrFill by androidx.compose.runtime.rememberUpdatedState(onFull)
+    // what the player's own button believes, and whether it is only being told
+    val button = remember(uri) { FullButton() }
     val playerView = remember(uri) {
         androidx.media3.ui.PlayerView(context).apply {
             this.player = player
@@ -4419,7 +4454,7 @@ private fun VideoPage(uri: Uri, still: Any, active: Boolean, full: Boolean = fal
             // the controls alone over the clip: no dark veil across the whole picture
             findViewById<android.view.View>(androidx.media3.ui.R.id.exo_controls_background)?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             // the full screen button of the controls
-            setFullscreenButtonClickListener { on -> onFull(on, player.videoSize.height > player.videoSize.width) }
+            setFullscreenButtonClickListener { on -> button.on = on; if (!button.told) leaveOrFill(on, player.videoSize.height > player.videoSize.width) }
             // the player's controls and the viewer's actions show and hide together, however the controls change
             setControllerVisibilityListener(androidx.media3.ui.PlayerView.ControllerVisibilityListener { visibility ->
                 val shown = visibility == android.view.View.VISIBLE
@@ -4436,7 +4471,14 @@ private fun VideoPage(uri: Uri, still: Any, active: Boolean, full: Boolean = fal
         // the clip stays centred on the screen; only the controls make room for the viewer's row of actions
         playerView.setPadding(0, 0, 0, 0)
         // the same room at the top keeps play and pause on the middle of the clip
-        val room = if (full) 0 else (context.resources.displayMetrics.density * 190).toInt()
+        val screen = context.resources.displayMetrics
+        val room = if (full) 0 else minOf(screen.density * 190, (screen.heightPixels - screen.density * 160) / 2).toInt().coerceAtLeast(0)
+        // filled or left another way than by the button: the button follows
+        if (button.on != full) {
+            button.told = true
+            playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_fullscreen)?.performClick()
+            button.told = false
+        }
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_controller)?.setPadding(0, room, 0, room)
         (pageView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
             androidx.core.view.WindowCompat.getInsetsController(w, w.decorView).apply {
