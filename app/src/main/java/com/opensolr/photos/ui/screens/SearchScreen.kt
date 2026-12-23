@@ -1055,7 +1055,7 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                         modifier = Modifier
                                             .align(Alignment.BottomStart)
                                             .fillMaxWidth()
-                                            .background(Color(0x99000000))
+                                            .background(MarkGround)
                                             .padding(horizontal = 4.dp, vertical = 2.dp),
                                     )
                                 }
@@ -2229,7 +2229,6 @@ private class GridMarks(private val signs: List<Triple<Int, androidx.compose.ui.
         const val PLACE = 2
         const val PEOPLE = 4
         const val TAGS = 8
-        private val MarkGround = Color(0x99000000)
         private val WhiteTint = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
     }
 }
@@ -4082,7 +4081,7 @@ private fun headingLabel(row: GridRow.Heading): String =
 /** A few words over a picture, on the same dark ground as its marks. */
 @Composable
 private fun LabelMark(label: String, icon: Int?, modifier: Modifier = Modifier) {
-    Row(modifier.heightIn(min = 18.dp).background(Color(0x99000000), Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.heightIn(min = 18.dp).background(MarkGround, Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         icon?.let { Icon(painterResource(it), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp)) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
     }
@@ -4140,8 +4139,11 @@ private fun WaitingMark(modifier: Modifier = Modifier) {
 
 @Composable
 private fun PhotoMark(icon: @Composable () -> Unit) {
-    Box(Modifier.size(18.dp).background(Color(0x99000000), Corner), contentAlignment = Alignment.Center) { icon() }
+    Box(Modifier.size(18.dp).background(MarkGround, Corner), contentAlignment = Alignment.Center) { icon() }
 }
+
+/** What the marks over a picture stand on: dark enough for white signs to read on any photo. */
+private val MarkGround = Color(0xD9000000)
 
 private val SkippedRed = Color(0xFFE53E3E)
 
