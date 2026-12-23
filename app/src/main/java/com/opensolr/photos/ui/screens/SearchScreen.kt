@@ -1072,12 +1072,13 @@ fun SearchScreen(state: UiState, viewModel: AppViewModel) {
                                             hit.isPdfPage && searched && hit.pages > 1 && row.extra.size + 1 < hit.pages -> stringResource(R.string.mark_found_pages, pagesFound(row.all))
                                             hit.isPdfPage && hit.pages > 1 -> stringResource(R.string.mark_pages, Actions.formatCount(hit.pages.toLong()))
                                             hit.isPdfPage -> "PDF"
-                                            hit.isVideo -> com.opensolr.photos.ui.Images.duration(hit.durationMs)
                                             else -> null
                                         },
-                                        labelIcon = when { hit.isPdfPage -> R.drawable.ic_pdf; hit.isVideo -> R.drawable.ic_play; else -> null },
+                                        labelIcon = if (hit.isPdfPage) R.drawable.ic_pdf else null,
                                         modifier = Modifier.align(Alignment.TopEnd).padding(start = 4.dp, end = 4.dp, bottom = 4.dp, top = if (state.selecting) TICK_CLEARANCE else 4.dp),
                                     )
+                                    // a clip says how long it is in its own corner
+                                    if (hit.isVideo) LabelMark(com.opensolr.photos.ui.Images.duration(hit.durationMs), R.drawable.ic_play, Modifier.align(Alignment.BottomEnd).padding(4.dp))
                                 }
                                 if (anchor) {
                                     Text(
@@ -4078,16 +4079,20 @@ private val HEADING_HEIGHTS = listOf(38.dp, 32.dp, 30.dp)
 private fun headingLabel(row: GridRow.Heading): String =
     row.text.substringBefore(" \u00b7 ").substringBefore(" (").trim().ifBlank { row.name }
 
+/** A few words over a picture, on the same dark ground as its marks. */
+@Composable
+private fun LabelMark(label: String, icon: Int?, modifier: Modifier = Modifier) {
+    Row(modifier.heightIn(min = 18.dp).background(Color(0x99000000), Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        icon?.let { Icon(painterResource(it), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp)) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
+    }
+}
+
 @Composable
 private fun PhotoMarks(hasPlace: Boolean, hasPeople: Boolean, hasTags: Boolean, cloud: Boolean = false, label: String? = null, labelIcon: Int? = null, modifier: Modifier = Modifier) {
     if (!hasPlace && !hasPeople && !hasTags && !cloud && label == null) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (label != null) {
-            Row(Modifier.heightIn(min = 18.dp).background(Color(0x99000000), Corner).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                labelIcon?.let { Icon(painterResource(it), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp)) }
-                Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
-            }
-        }
+        if (label != null) LabelMark(label, labelIcon)
         if (cloud) {
             PhotoMark {
                 Icon(painterResource(R.drawable.ic_cloud), contentDescription = stringResource(R.string.stg_mark), tint = Color.White, modifier = Modifier.size(12.dp))
