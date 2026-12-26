@@ -116,7 +116,12 @@ fun Dock(
 ) {
     val p = LocalPalette.current
     val onPhoto = dark
-    val line = if (onPhoto) Color.White.copy(alpha = 0.22f) else p.hairline
+    // on dark glass the plain hairline melts into the lit upper half
+    val line = when {
+        onPhoto -> Color.White.copy(alpha = 0.22f)
+        p.paper.luminance() < 0.5f -> lerp(p.hairline, Color.White, 0.14f)
+        else -> p.hairline
+    }
     val edge = Color.White.copy(alpha = 0.22f)
     val seams = remember { mutableStateOf(IntArray(0)) }
     // inside another dock it is one of its rows and draws no frame
