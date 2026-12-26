@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sl_copy_link">リンクをコピー</string>
-    <string name="sl_copy_link_sub">リンクを知っている人が見られる、閲覧専用のページ</string>
     <string name="sl_files">ファイル</string>
     <string name="sl_files_sub">動画と PDF をそのまま</string>
     <string name="sl_album_title">アルバムのリンク</string>

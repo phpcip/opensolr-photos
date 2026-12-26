@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">Viel schneller</string>
+    <string name="sp_link_sub">Sofort fertig, egal wie viele oder wie groß. Nichts zu laden und nichts zu senden: Wer den Link hat, öffnet ihn im Browser.</string>
+    <string name="sp_title">Teilen wird vorbereitet</string>
+    <string name="sp_ready_title">Bereit zum Teilen</string>
+    <string name="sp_partial_title">Einige sind nicht bereit</string>
+    <string name="sp_refused_title">Zu viele Dateien auf einmal</string>
+    <string name="sp_refused_text">Android konnte so viele Dateien nicht auf einmal übergeben. Ein Link hat diese Grenze nicht.</string>
+    <string name="sp_count">%1$s von %2$s bereit</string>
+    <string name="sp_failed">%1$s fehlgeschlagen</string>
+    <string name="sp_of">%1$s von %2$s</string>
+    <string name="sp_left">noch etwa %1$s</string>
+    <string name="sp_waiting">Wartet</string>
+    <string name="sp_asking">Wird aus dem Backup angefordert</string>
+    <string name="sp_making">Die 1024-px-Kopie wird erstellt</string>
+    <string name="sp_ready">Bereit</string>
+    <string name="sp_again">Neuer Versuch (%1$d von %2$d)</string>
+    <string name="sp_not_found">Weder auf diesem Telefon noch im Backup</string>
+    <string name="sp_unreadable">Dieses Telefon konnte die Datei nicht lesen</string>
+    <string name="sp_stalled">Es ging nicht weiter</string>
+    <string name="sp_dropped">Die Verbindung wurde unterbrochen</string>
+    <string name="sp_no_space">Nicht genug freier Platz auf diesem Telefon</string>
+    <string name="sp_retry">Erneut versuchen</string>
+    <string name="sp_send_copies">720-px-Kopien senden</string>
+    <string name="sp_send_ready">Fertige teilen (%1$s)</string>
+    <plurals name="sp_from_backup">
+        <item quantity="one">%1$s kommt erst aus dem Backup, das dauert länger</item>
+        <item quantity="other">%1$s kommen erst aus dem Backup, das dauert länger</item>
+    </plurals>
+</resources>

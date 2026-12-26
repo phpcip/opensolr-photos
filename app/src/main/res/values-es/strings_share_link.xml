@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sl_copy_link">Copiar enlace</string>
-    <string name="sl_copy_link_sub">Una página de solo lectura con esto, para quien tenga el enlace</string>
     <string name="sl_files">Los archivos</string>
     <string name="sl_files_sub">Los vídeos y los PDF tal como son</string>
     <string name="sl_album_title">Enlace del álbum</string>

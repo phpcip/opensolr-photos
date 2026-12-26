@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">快得多</string>
+    <string name="sp_link_sub">无论多少、多大，片刻即可就绪。无需下载，也无需发送：有链接的人在浏览器中打开即可。</string>
+    <string name="sp_title">正在准备分享</string>
+    <string name="sp_ready_title">可以分享了</string>
+    <string name="sp_partial_title">部分项目未就绪</string>
+    <string name="sp_refused_title">一次的文件太多</string>
+    <string name="sp_refused_text">Android 无法一次传递这么多文件。链接没有这个限制。</string>
+    <string name="sp_count">已就绪 %1$s / %2$s</string>
+    <string name="sp_failed">%1$s 个失败</string>
+    <string name="sp_of">%1$s / %2$s</string>
+    <string name="sp_left">约剩 %1$s</string>
+    <string name="sp_waiting">等待中</string>
+    <string name="sp_asking">正在向备份请求</string>
+    <string name="sp_making">正在制作 1024 像素副本</string>
+    <string name="sp_ready">已就绪</string>
+    <string name="sp_again">正在重试（%1$d / %2$d）</string>
+    <string name="sp_not_found">本机和备份中都没有</string>
+    <string name="sp_unreadable">本机无法读取</string>
+    <string name="sp_stalled">传输停住了</string>
+    <string name="sp_dropped">连接已断开</string>
+    <string name="sp_no_space">本机可用空间不足</string>
+    <string name="sp_retry">重试</string>
+    <string name="sp_send_copies">改为发送 720 像素副本</string>
+    <string name="sp_send_ready">分享已就绪的（%1$s）</string>
+    <plurals name="sp_from_backup">
+        <item quantity="other">%1$s 个需先从备份取回，耗时更长</item>
+    </plurals>
+</resources>

@@ -33,7 +33,7 @@ already runs it.
 | **Similar photos** | A slider goes from photos with the same faces to exact copies of the same file. *Select 1 of each group* ticks one photo per group and leaves the first alone. |
 | **A map** | Every photo and clip with a position, grouped on OpenStreetMap. Tap a group to see its photos, or search the area on screen. |
 | **Stats** | Your library in numbers: years, months, days, hours, people, tags, things, places, cameras. Tap a line to open its photos. |
-| **Viewer and editor** | A swipe walks your search results in their own order. Zoom, edit, share originals or 1024 px copies, set as wallpaper, delete. |
+| **Viewer and editor** | A swipe walks your search results in their own order. Zoom, edit, share a link, the originals or 1024 px copies with progress for every item, set as wallpaper, delete. |
 | **Backup to your own storage** | Optional: your photos, videos and PDFs copied from the phone to your S3 bucket or WebDAV folder, as originals or 1080p. |
 | **A new phone gets your library back** | With a backup set, sign in and every photo comes back as a small copy with a cloud mark. *Download* brings the full file. People, tags, text and places are already there. |
 | **Delete everywhere** | Delete a photo from the phone, the index and your backup at once, after a warning. |

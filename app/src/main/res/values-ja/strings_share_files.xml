@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">はるかに速い</string>
+    <string name="sp_link_sub">何件でも、どれだけ大きくても、すぐに準備できます。ダウンロードも送信も不要で、リンクを知っている人がブラウザーで開けます。</string>
+    <string name="sp_title">共有の準備中</string>
+    <string name="sp_ready_title">共有の準備ができました</string>
+    <string name="sp_partial_title">一部は準備できませんでした</string>
+    <string name="sp_refused_title">一度に扱えるファイル数を超えています</string>
+    <string name="sp_refused_text">Android は一度にこれだけのファイルを渡せませんでした。リンクにはこの制限がありません。</string>
+    <string name="sp_count">%2$s 件中 %1$s 件が準備完了</string>
+    <string name="sp_failed">%1$s 件失敗</string>
+    <string name="sp_of">%1$s / %2$s</string>
+    <string name="sp_left">残り約 %1$s</string>
+    <string name="sp_waiting">順番待ち</string>
+    <string name="sp_asking">バックアップに要求中</string>
+    <string name="sp_making">1024 px のコピーを作成中</string>
+    <string name="sp_ready">準備完了</string>
+    <string name="sp_again">再試行中（%1$d / %2$d）</string>
+    <string name="sp_not_found">この端末にもバックアップにもありません</string>
+    <string name="sp_unreadable">この端末では読み取れませんでした</string>
+    <string name="sp_stalled">進まなくなりました</string>
+    <string name="sp_dropped">接続が切れました</string>
+    <string name="sp_no_space">この端末の空き容量が足りません</string>
+    <string name="sp_retry">再試行</string>
+    <string name="sp_send_copies">720 px のコピーを送る</string>
+    <string name="sp_send_ready">準備できたものを共有（%1$s）</string>
+    <plurals name="sp_from_backup">
+        <item quantity="other">%1$s 件は先にバックアップから取り寄せるため、時間がかかります</item>
+    </plurals>
+</resources>

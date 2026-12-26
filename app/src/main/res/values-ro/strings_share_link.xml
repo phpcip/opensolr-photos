@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sl_copy_link">Copiază linkul</string>
-    <string name="sl_copy_link_sub">O pagină cu acestea, doar de văzut, pentru oricine are linkul</string>
     <string name="sl_files">Fișierele</string>
     <string name="sl_files_sub">Clipurile și PDF-urile, așa cum sunt</string>
     <string name="sl_album_title">Link de album</string>

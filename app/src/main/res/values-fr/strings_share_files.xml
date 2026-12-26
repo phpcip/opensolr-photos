@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">Beaucoup plus rapide</string>
+    <string name="sp_link_sub">Prêt en un instant, quels que soient le nombre et la taille. Rien à télécharger, rien à envoyer : qui a le lien l\'ouvre dans un navigateur.</string>
+    <string name="sp_title">Préparation du partage</string>
+    <string name="sp_ready_title">Prêt à partager</string>
+    <string name="sp_partial_title">Certains ne sont pas prêts</string>
+    <string name="sp_refused_title">Trop de fichiers à la fois</string>
+    <string name="sp_refused_text">Android n\'a pas pu transmettre autant de fichiers à la fois. Un lien n\'a pas cette limite.</string>
+    <string name="sp_count">%1$s sur %2$s prêts</string>
+    <string name="sp_failed">%1$s en échec</string>
+    <string name="sp_of">%1$s sur %2$s</string>
+    <string name="sp_left">encore environ %1$s</string>
+    <string name="sp_waiting">En attente</string>
+    <string name="sp_asking">Demande à votre sauvegarde</string>
+    <string name="sp_making">Création de la copie de 1024 px</string>
+    <string name="sp_ready">Prêt</string>
+    <string name="sp_again">Nouvel essai (%1$d sur %2$d)</string>
+    <string name="sp_not_found">Ni sur ce téléphone ni dans la sauvegarde</string>
+    <string name="sp_unreadable">Ce téléphone n\'a pas pu le lire</string>
+    <string name="sp_stalled">Le transfert n\'avançait plus</string>
+    <string name="sp_dropped">La connexion a été coupée</string>
+    <string name="sp_no_space">Pas assez d\'espace libre sur ce téléphone</string>
+    <string name="sp_retry">Réessayer</string>
+    <string name="sp_send_copies">Envoyer les copies de 720 px</string>
+    <string name="sp_send_ready">Partager ceux qui sont prêts (%1$s)</string>
+    <plurals name="sp_from_backup">
+        <item quantity="one">%1$s vient d\'abord de la sauvegarde, c\'est plus long</item>
+        <item quantity="many">%1$s viennent d\'abord de la sauvegarde, c\'est plus long</item>
+        <item quantity="other">%1$s viennent d\'abord de la sauvegarde, c\'est plus long</item>
+    </plurals>
+</resources>

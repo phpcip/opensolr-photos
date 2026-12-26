@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">Mucho más rápido</string>
+    <string name="sp_link_sub">Listo en un momento, sean cuantos sean y pesen lo que pesen. Nada que descargar ni que enviar: quien tenga el enlace lo abre en el navegador.</string>
+    <string name="sp_title">Preparando para compartir</string>
+    <string name="sp_ready_title">Listo para compartir</string>
+    <string name="sp_partial_title">Algunos no están listos</string>
+    <string name="sp_refused_title">Demasiados archivos a la vez</string>
+    <string name="sp_refused_text">Android no pudo entregar tantos archivos a la vez. Un enlace no tiene ese límite.</string>
+    <string name="sp_count">%1$s de %2$s listos</string>
+    <string name="sp_failed">%1$s con error</string>
+    <string name="sp_of">%1$s de %2$s</string>
+    <string name="sp_left">quedan unos %1$s</string>
+    <string name="sp_waiting">Esperando su turno</string>
+    <string name="sp_asking">Pidiéndolo a tu copia de seguridad</string>
+    <string name="sp_making">Creando la copia de 1024 px</string>
+    <string name="sp_ready">Listo</string>
+    <string name="sp_again">Probando de nuevo (%1$d de %2$d)</string>
+    <string name="sp_not_found">No está en este teléfono ni en la copia de seguridad</string>
+    <string name="sp_unreadable">Este teléfono no pudo leerlo</string>
+    <string name="sp_stalled">Dejó de avanzar</string>
+    <string name="sp_dropped">Se cortó la conexión</string>
+    <string name="sp_no_space">No hay espacio libre suficiente en este teléfono</string>
+    <string name="sp_retry">Reintentar</string>
+    <string name="sp_send_copies">Enviar las copias de 720 px</string>
+    <string name="sp_send_ready">Compartir los listos (%1$s)</string>
+    <plurals name="sp_from_backup">
+        <item quantity="one">%1$s viene antes de la copia de seguridad y tarda más</item>
+        <item quantity="many">%1$s vienen antes de la copia de seguridad y tardan más</item>
+        <item quantity="other">%1$s vienen antes de la copia de seguridad y tardan más</item>
+    </plurals>
+</resources>

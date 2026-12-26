@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">Mult mai rapid</string>
+    <string name="sp_link_sub">Gata într-o clipă, oricâte ar fi și oricât de mari. Nimic de descărcat și nimic de trimis: cine are linkul îl deschide în browser.</string>
+    <string name="sp_title">Se pregătește partajarea</string>
+    <string name="sp_ready_title">Gata de partajat</string>
+    <string name="sp_partial_title">Unele nu sunt gata</string>
+    <string name="sp_refused_title">Prea multe fișiere deodată</string>
+    <string name="sp_refused_text">Android nu a putut preda atâtea fișiere deodată. Un link nu are această limită.</string>
+    <string name="sp_count">%1$s din %2$s gata</string>
+    <string name="sp_failed">%1$s nereușite</string>
+    <string name="sp_of">%1$s din %2$s</string>
+    <string name="sp_left">încă aproximativ %1$s</string>
+    <string name="sp_waiting">Își așteaptă rândul</string>
+    <string name="sp_asking">Se cere din backup</string>
+    <string name="sp_making">Se face copia de 1024 px</string>
+    <string name="sp_ready">Gata</string>
+    <string name="sp_again">Se încearcă din nou (%1$d din %2$d)</string>
+    <string name="sp_not_found">Nu e nici pe acest telefon, nici în backup</string>
+    <string name="sp_unreadable">Telefonul nu a putut să îl citească</string>
+    <string name="sp_stalled">Nu a mai înaintat</string>
+    <string name="sp_dropped">Conexiunea s-a întrerupt</string>
+    <string name="sp_no_space">Spațiu liber insuficient pe acest telefon</string>
+    <string name="sp_retry">Încearcă din nou</string>
+    <string name="sp_send_copies">Trimite copiile de 720 px</string>
+    <string name="sp_send_ready">Partajează ce e gata (%1$s)</string>
+    <plurals name="sp_from_backup">
+        <item quantity="one">%1$s vine întâi din backup și durează mai mult</item>
+        <item quantity="few">%1$s vin întâi din backup și durează mai mult</item>
+        <item quantity="other">%1$s vin întâi din backup și durează mai mult</item>
+    </plurals>
+</resources>

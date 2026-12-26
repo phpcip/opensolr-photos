@@ -1,0 +1,4 @@
+- Share asks first: a link, ready at once however many items there are, or the files themselves.
+- Files that have to be prepared show their progress one by one, with the overall progress on top.
+- Photos kept only in your backup are now shared as their full originals, not as small copies.
+- A file that stops moving is asked for again by itself. What could not be prepared says why.

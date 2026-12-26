@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sl_copy_link">复制链接</string>
-    <string name="sl_copy_link_sub">包含这些内容的只读页面，有链接的人都能看</string>
     <string name="sl_files">文件</string>
     <string name="sl_files_sub">原样的视频和 PDF</string>
     <string name="sl_album_title">相册链接</string>

@@ -156,50 +156,16 @@ object Actions {
         }
     }
 
-    fun sharePhotos(context: Context, hits: List<PhotoHit>) {
-        val items = shareItems(hits)
-        val uris = ArrayList(contentUris(context, items))
+    /** [uris] of [hits] handed to the share sheet; false when Android refuses that many at once. */
+    fun shareReady(context: Context, hits: List<PhotoHit>, uris: List<Uri>): Boolean {
         if (uris.isEmpty()) {
             toast(context, R.string.ac_photos_gone)
-            return
+            return true
         }
-        startShare(context, uris, shareType(items))
+        return startShare(context, ArrayList(uris), shareType(hits))
     }
 
-    /**
-     * Smaller copies of [hits] (long edge [edge] px) written to the app's cache and shared from there; the copies
-     * of the share before are removed first. [progress] gets (done, total). Runs off the main thread.
-     */
-    suspend fun shareCopies(context: Context, hits: List<PhotoHit>, edge: Int, progress: (Int, Int) -> Unit = { _, _ -> }) {
-        // only photos are made smaller; clips and PDFs always go as their own files
-        val items = shareItems(hits)
-        val photos = items.filter { it.mediaKind == com.opensolr.photos.media.Kind.PHOTO }
-        val files = contentUris(context, items.filter { it.mediaKind != com.opensolr.photos.media.Kind.PHOTO })
-        val sources = contentUris(context, photos)
-        if (sources.isEmpty() && files.isEmpty()) {
-            toast(context, R.string.ac_photos_gone)
-            return
-        }
-        val dir = java.io.File(context.cacheDir, SHARE_DIR).apply { deleteRecursively(); mkdirs() }
-        val authority = context.packageName + ".share"
-        val uris = ArrayList<Uri>(sources.size)
-        sources.forEachIndexed { i, source ->
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            val file = java.io.File(dir, "photo_" + (i + 1) + ".jpg")
-            if (com.opensolr.photos.media.PhotoReader.shareCopy(context, source, file, edge)) {
-                uris += androidx.core.content.FileProvider.getUriForFile(context, authority, file)
-            }
-            progress(i + 1, sources.size)
-        }
-        uris += files
-        if (uris.isEmpty()) {
-            toast(context, R.string.ac_photos_gone)
-            return
-        }
-        startShare(context, uris, if (files.isEmpty()) "image/jpeg" else "*/*")
-    }
-
-    private fun startShare(context: Context, uris: ArrayList<Uri>, type: String) {
+    private fun startShare(context: Context, uris: ArrayList<Uri>, type: String): Boolean {
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
         } else {
@@ -213,7 +179,11 @@ object Actions {
             context.startActivity(Intent.createChooser(intent, AppText.s(if (type.startsWith("image/")) R.string.ac_share_photos else R.string.ac_share_files)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
             toast(context, R.string.ac_no_share)
+        } catch (e: RuntimeException) {
+            // too many addresses for one hand-over
+            return false
         }
+        return true
     }
 
     /** The photo upright, at the phone's wallpaper size, on the home screen, the lock screen, or both ([which] = WallpaperManager flags). */
@@ -258,7 +228,7 @@ object Actions {
     }
 
     const val SHARE_EDGE_PX = 1024
-    private const val SHARE_DIR = "share"
+    internal const val SHARE_DIR = "share"
 
     /** Addresses given by plain file id become photo or clip addresses where the file is one: Android asks about those only. */
     private fun typed(context: Context, uris: List<Uri>): List<Uri> {

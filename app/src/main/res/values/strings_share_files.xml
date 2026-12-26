@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sp_fast">Much faster</string>
+    <string name="sp_link_sub">Ready in a moment, however many or however large. Nothing to download and nothing to send: whoever has the link opens it in a browser.</string>
+    <string name="sp_title">Preparing to share</string>
+    <string name="sp_ready_title">Ready to share</string>
+    <string name="sp_partial_title">Some are not ready</string>
+    <string name="sp_refused_title">Too many files at once</string>
+    <string name="sp_refused_text">Android could not hand over this many files at once. A link has no such limit.</string>
+    <string name="sp_count">%1$s of %2$s ready</string>
+    <string name="sp_failed">%1$s failed</string>
+    <string name="sp_of">%1$s of %2$s</string>
+    <string name="sp_left">about %1$s left</string>
+    <string name="sp_waiting">Waiting its turn</string>
+    <string name="sp_asking">Asking your backup for it</string>
+    <string name="sp_making">Making the 1024 px copy</string>
+    <string name="sp_ready">Ready</string>
+    <string name="sp_again">Trying again (%1$d of %2$d)</string>
+    <string name="sp_not_found">Not on this phone and not in the backup</string>
+    <string name="sp_unreadable">This phone could not read it</string>
+    <string name="sp_stalled">It stopped moving</string>
+    <string name="sp_dropped">The connection dropped</string>
+    <string name="sp_no_space">Not enough free space on this phone</string>
+    <string name="sp_retry">Try again</string>
+    <string name="sp_send_copies">Send 720 px copies instead</string>
+    <string name="sp_send_ready">Share the ready ones (%1$s)</string>
+    <plurals name="sp_from_backup">
+        <item quantity="one">%1$s comes from your backup first, which takes longer</item>
+        <item quantity="other">%1$s come from your backup first, which takes longer</item>
+    </plurals>
+</resources>
